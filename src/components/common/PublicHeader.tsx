@@ -6,6 +6,7 @@ import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { fetchNotifications } from '../../services/api.ts';
 import type { AppNotification } from '../../types/index.ts';
 import { formatBengaliDate } from '../../utils/format.ts';
+import { PWAInstallButton } from '../pwa/PWAInstallButton.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 
 const DESKTOP_NAV = [
@@ -67,6 +68,7 @@ export function PublicHeader() {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="pill" />
             <button
               type="button"
               onClick={() => setNotifOpen(true)}

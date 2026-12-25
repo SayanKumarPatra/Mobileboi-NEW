@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
@@ -118,6 +119,7 @@ export function Profile() {
 
       {/* Settings List */}
       <div className="mt-6 divide-y divide-[#E2E8F0] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white dark:divide-[#24395A] dark:border-[#24395A] dark:bg-[#13223A]">
+        <PWAInstallButton variant="row" />
         <button
           type="button"
           onClick={toggleTheme}

@@ -16,12 +16,36 @@ import type {
   SortOrder,
 } from '../types/index.ts';
 
+const NON_JSON_ERROR =
+  'এই হোস্টিংয়ে ব্যাকএন্ড API (/api) সংযুক্ত নেই। দয়া করে সার্ভার বা ব্যাকএন্ড কনফিগার করুন।';
+
+async function safeJson<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') || '';
+  const text = await res.text();
+  const trimmed = text.trimStart();
+  if (
+    contentType.includes('text/html') ||
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<!DOCTYPE') ||
+    trimmed.startsWith('<html')
+  ) {
+    throw new Error(NON_JSON_ERROR);
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error('সার্ভারের উত্তর সঠিকভাবে পড়া যায়নি। আবার চেষ্টা করুন।');
+  }
+}
+
 async function parseError(res: Response): Promise<string> {
   try {
-    const data = (await res.json()) as { error?: string };
+    const data = await safeJson<{ error?: string }>(res);
     if (data?.error) return data.error;
-  } catch {
-    // ignore JSON parse failure
+  } catch (err) {
+    if (err instanceof Error && err.message === NON_JSON_ERROR) {
+      return err.message;
+    }
   }
   return 'অনুরোধটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।';
 }
@@ -35,13 +59,13 @@ const DEFAULT_HEADERS = {
 export async function fetchSiteSettings(): Promise<SiteSettings> {
   const res = await fetch('/api/settings', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<SiteSettings>(res);
 }
 
 export async function fetchHomeData(): Promise<HomeDataResponse> {
   const res = await fetch('/api/home', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<HomeDataResponse>(res);
 }
 
 export async function fetchPublicBooks(params: {
@@ -62,7 +86,7 @@ export async function fetchPublicBooks(params: {
   const qs = search.toString();
   const res = await fetch(`/api/books${qs ? `?${qs}` : ''}`, { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<BooksListResponse>(res);
 }
 
 export async function fetchPublicBookDetail(
@@ -70,7 +94,7 @@ export async function fetchPublicBookDetail(
 ): Promise<{ book: Book; related: Book[] }> {
   const res = await fetch(`/api/books/${encodeURIComponent(slug)}`, { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<{ book: Book; related: Book[] }>(res);
 }
 
 export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
@@ -79,10 +103,14 @@ export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
 }
 
 export async function fetchNotifications(): Promise<AppNotification[]> {
-  const res = await fetch('/api/notifications', { credentials: 'include' });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { notifications: AppNotification[] };
-  return data.notifications;
+  try {
+    const res = await fetch('/api/notifications', { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = await safeJson<{ notifications: AppNotification[] }>(res);
+    return data.notifications;
+  } catch {
+    return [];
+  }
 }
 
 // ---------------- Reader Auth & Library Sync ----------------
@@ -96,9 +124,13 @@ export interface ReaderMeResponse {
 }
 
 export async function fetchReaderMe(): Promise<ReaderMeResponse> {
-  const res = await fetch('/api/auth/me', { credentials: 'include' });
-  if (!res.ok) return { authenticated: false, user: null };
-  return res.json();
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'include' });
+    if (!res.ok) return { authenticated: false, user: null };
+    return await safeJson<ReaderMeResponse>(res);
+  } catch {
+    return { authenticated: false, user: null };
+  }
 }
 
 export async function registerReader(
@@ -113,7 +145,7 @@ export async function registerReader(
     body: JSON.stringify({ name, email, password }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: ReaderUser };
+  const data = await safeJson<{ user: ReaderUser }>(res);
   return data.user;
 }
 
@@ -125,7 +157,7 @@ export async function loginReader(email: string, password: string): Promise<Read
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: ReaderUser };
+  const data = await safeJson<{ user: ReaderUser }>(res);
   return data.user;
 }
 
@@ -144,7 +176,7 @@ export async function requestPasswordHelp(email: string): Promise<string> {
     headers: { 'Content-Type': 'application/json', ...DEFAULT_HEADERS },
     body: JSON.stringify({ email }),
   });
-  const data = (await res.json()) as { message?: string };
+  const data = await safeJson<{ message?: string }>(res);
   return data.message || 'সাপোর্ট ইমেইলে যোগাযোগ করুন।';
 }
 
@@ -156,7 +188,7 @@ export async function updateReaderProfile(name: string): Promise<ReaderUser> {
     body: JSON.stringify({ name }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: ReaderUser };
+  const data = await safeJson<{ user: ReaderUser }>(res);
   return data.user;
 }
 
@@ -176,9 +208,13 @@ export async function syncReaderLibrary(payload: {
 // ---------------- Admin Auth ----------------
 
 export async function fetchAdminMe(): Promise<AdminAuthStatus> {
-  const res = await fetch('/api/admin/me', { credentials: 'include' });
-  if (!res.ok) return { authenticated: false, needsSetup: false, user: null };
-  return res.json();
+  try {
+    const res = await fetch('/api/admin/me', { credentials: 'include' });
+    if (!res.ok) return { authenticated: false, needsSetup: false, user: null };
+    return await safeJson<AdminAuthStatus>(res);
+  } catch {
+    return { authenticated: false, needsSetup: false, user: null };
+  }
 }
 
 export async function setupFirstAdmin(email: string, password: string): Promise<AdminUser> {
@@ -189,7 +225,7 @@ export async function setupFirstAdmin(email: string, password: string): Promise<
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: AdminUser };
+  const data = await safeJson<{ user: AdminUser }>(res);
   return data.user;
 }
 
@@ -201,7 +237,7 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: AdminUser };
+  const data = await safeJson<{ user: AdminUser }>(res);
   return data.user;
 }
 
@@ -218,13 +254,13 @@ export async function logoutAdmin(): Promise<void> {
 export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
   const res = await fetch('/api/admin/books', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<AdminBooksResponse>(res);
 }
 
 export async function fetchAdminBook(id: number): Promise<Book> {
   const res = await fetch(`/api/admin/books/${id}`, { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { book: Book };
+  const data = await safeJson<{ book: Book }>(res);
   return data.book;
 }
 
@@ -272,7 +308,7 @@ export async function updateBook(id: number, formData: FormData): Promise<Book> 
     body: formData,
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { book: Book };
+  const data = await safeJson<{ book: Book }>(res);
   return data.book;
 }
 
@@ -287,7 +323,7 @@ export async function updateBookStatus(
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { book: Book };
+  const data = await safeJson<{ book: Book }>(res);
   return data.book;
 }
 
@@ -308,7 +344,7 @@ export async function fetchAdminHomepage(): Promise<{
 }> {
   const res = await fetch('/api/admin/homepage', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<{ banners: BannerItem[]; sections: HomepageSectionConfig[] }>(res);
 }
 
 export async function saveHomepageSections(
@@ -321,7 +357,7 @@ export async function saveHomepageSections(
     body: JSON.stringify({ sections }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { sections: HomepageSectionConfig[] };
+  const data = await safeJson<{ sections: HomepageSectionConfig[] }>(res);
   return data.sections;
 }
 
@@ -333,7 +369,7 @@ export async function createBanner(formData: FormData): Promise<BannerItem> {
     body: formData,
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { banner: BannerItem };
+  const data = await safeJson<{ banner: BannerItem }>(res);
   return data.banner;
 }
 
@@ -348,7 +384,7 @@ export async function updateBanner(
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { banner: BannerItem };
+  const data = await safeJson<{ banner: BannerItem }>(res);
   return data.banner;
 }
 
@@ -370,7 +406,7 @@ export interface AdminUserRow extends ReaderUser {
 export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
   const res = await fetch('/api/admin/users', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { users: AdminUserRow[] };
+  const data = await safeJson<{ users: AdminUserRow[] }>(res);
   return data.users;
 }
 
@@ -385,7 +421,7 @@ export async function updateAdminUserStatus(
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { user: ReaderUser };
+  const data = await safeJson<{ user: ReaderUser }>(res);
   return data.user;
 }
 
@@ -394,7 +430,7 @@ export async function updateAdminUserStatus(
 export async function fetchAdminAds(): Promise<AdSlotConfig> {
   const res = await fetch('/api/admin/ads', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { ads: AdSlotConfig };
+  const data = await safeJson<{ ads: AdSlotConfig }>(res);
   return data.ads;
 }
 
@@ -406,14 +442,14 @@ export async function updateAdminAds(ads: AdSlotConfig): Promise<AdSlotConfig> {
     body: JSON.stringify(ads),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { ads: AdSlotConfig };
+  const data = await safeJson<{ ads: AdSlotConfig }>(res);
   return data.ads;
 }
 
 export async function fetchAdminNotifications(): Promise<AppNotification[]> {
   const res = await fetch('/api/admin/notifications', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { notifications: AppNotification[] };
+  const data = await safeJson<{ notifications: AppNotification[] }>(res);
   return data.notifications;
 }
 
@@ -428,7 +464,7 @@ export async function createNotification(
     body: JSON.stringify({ title, message }),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as { notification: AppNotification };
+  const data = await safeJson<{ notification: AppNotification }>(res);
   return data.notification;
 }
 
@@ -446,7 +482,7 @@ export async function deleteNotification(id: number): Promise<void> {
 export async function fetchAdminSettings(): Promise<SiteSettings> {
   const res = await fetch('/api/admin/settings', { credentials: 'include' });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<SiteSettings>(res);
 }
 
 export async function updateAdminSettings(formData: FormData): Promise<SiteSettings> {
@@ -457,5 +493,5 @@ export async function updateAdminSettings(formData: FormData): Promise<SiteSetti
     body: formData,
   });
   if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
+  return safeJson<SiteSettings>(res);
 }

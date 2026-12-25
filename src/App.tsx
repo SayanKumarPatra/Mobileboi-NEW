@@ -13,6 +13,8 @@ import { Settings } from './admin/Settings.tsx';
 import { UserManagement } from './admin/UserManagement.tsx';
 import { PublicLayout } from './components/common/PublicLayout.tsx';
 import { SplashScreen } from './components/onboarding/SplashScreen.tsx';
+import { OfflineBanner } from './components/pwa/OfflineBanner.tsx';
+import { PWAUpdateBanner } from './components/pwa/PWAUpdateBanner.tsx';
 import { AppStateProvider, useAppState } from './hooks/useAppState.tsx';
 import { SiteSettingsProvider } from './hooks/useSiteSettings.tsx';
 import { About } from './pages/About.tsx';
@@ -65,6 +67,8 @@ function AppRouter() {
 
   return (
     <>
+      <OfflineBanner />
+      <PWAUpdateBanner />
       {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
       <BrowserRouter>
         <Routes>

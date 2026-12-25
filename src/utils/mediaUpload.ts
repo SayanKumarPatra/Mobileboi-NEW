@@ -10,7 +10,19 @@ export function isValidImageSource(raw: string): boolean {
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
+    return parsed.protocol === 'https:' && trimmed.length <= 2048;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidOptionalLinkUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
@@ -59,8 +71,13 @@ function loadImageElement(file: File): Promise<HTMLImageElement> {
 
 export async function compressImageToDataUrl(
   file: File,
-  opts: { maxWidth?: number; maxHeight?: number; quality?: number } = {}
-): Promise<{ dataUrl: string; sizeBytes: number }> {
+  opts: {
+    maxWidth?: number;
+    maxHeight?: number;
+    quality?: number;
+    onProgress?: (percent: number, stage: string) => void;
+  } = {}
+): Promise<{ dataUrl: string; sizeBytes: number; width: number; height: number; format: 'webp' | 'jpeg' }> {
   if (!file.type.startsWith('image/')) {
     throw new Error('শুধুমাত্র ছবির ফাইল (JPG, PNG, WebP) আপলোড করা যাবে।');
   }
@@ -68,6 +85,7 @@ export async function compressImageToDataUrl(
     throw new Error('ছবির ফাইলটি অনেক বড় (সর্বোচ্চ 12 MB নির্বাচন করুন)।');
   }
 
+  opts.onProgress?.(15, 'ছবি পড়া হচ্ছে...');
   const maxWidth = opts.maxWidth ?? 720;
   const maxHeight = opts.maxHeight ?? 960;
   const img = await loadImageElement(file);
@@ -82,8 +100,10 @@ export async function compressImageToDataUrl(
     throw new Error('ব্রাউজারে ছবি প্রসেস করা যায়নি।');
   }
 
+  opts.onProgress?.(45, 'রিসাইজ ও WebP কম্প্রেশন চলছে...');
   let quality = opts.quality ?? 0.82;
   let dataUrl = '';
+  let format: 'webp' | 'jpeg' = 'webp';
 
   // Iteratively shrink quality / dimensions so output fits cleanly in RTDB Spark plan
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -93,14 +113,21 @@ export async function compressImageToDataUrl(
     ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
     dataUrl = canvas.toDataURL('image/webp', quality);
-    if (!dataUrl.startsWith('data:image/webp')) {
+    if (dataUrl.startsWith('data:image/webp')) {
+      format = 'webp';
+    } else {
+      ctx.fillStyle = '#102447';
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+      ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
       dataUrl = canvas.toDataURL('image/jpeg', quality);
+      format = 'jpeg';
     }
 
     if (dataUrl.length <= MAX_IMAGE_DATA_URL_LENGTH) {
       break;
     }
 
+    opts.onProgress?.(Math.min(90, 55 + attempt * 8), 'ফাইলের সাইজ কমানো হচ্ছে...');
     quality = Math.max(0.45, quality - 0.12);
     targetWidth = Math.max(240, Math.round(targetWidth * 0.8));
     targetHeight = Math.max(240, Math.round(targetHeight * 0.8));
@@ -110,8 +137,9 @@ export async function compressImageToDataUrl(
     throw new Error('ছবিটি সংকুচিত করার পরও বড় রয়ে গেছে। অপেক্ষাকৃত ছোট ছবি বাছাই করুন।');
   }
 
+  opts.onProgress?.(100, 'ছবি প্রস্তুত');
   const approxBytes = Math.round((dataUrl.length * 3) / 4);
-  return { dataUrl, sizeBytes: approxBytes };
+  return { dataUrl, sizeBytes: approxBytes, width: targetWidth, height: targetHeight, format };
 }
 
 export function readPdfToDataUrl(

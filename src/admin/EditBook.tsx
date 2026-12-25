@@ -1,5 +1,5 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { fetchAdminBook, updateBookInFirestore } from '../services/api.ts';
@@ -47,6 +47,7 @@ export function EditBook() {
   const [chapters, setChapters] = useState<BookChapter[]>([]);
 
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -148,7 +149,7 @@ export function EditBook() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!book) return;
+    if (!book || savingRef.current || processingCover || processingPdf) return;
     setError('');
     setSuccess('');
 
@@ -162,6 +163,7 @@ export function EditBook() {
     }
 
     const parsedPages = Number.parseInt(pageCount.trim(), 10);
+    savingRef.current = true;
     setSaving(true);
     try {
       const updated = await updateBookInFirestore(book.id, {
@@ -182,10 +184,12 @@ export function EditBook() {
       setBook(updated);
       setPdfUrl(updated.pdfUrl);
       setPdfFileName('');
+      setPdfSizeBytes(updated.fileSizeBytes ?? null);
       setSuccess('পরিবর্তনগুলো সফলভাবে সংরক্ষিত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'বই আপডেট করা যায়নি।');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -589,7 +593,7 @@ export function EditBook() {
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || processingCover || processingPdf}
             className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
           >
             <Save className="h-4 w-4" />

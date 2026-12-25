@@ -44,6 +44,12 @@ export function Home() {
     void load();
   }, []);
 
+  useEffect(() => {
+    if (homeData?.bannersError) {
+      console.warn('Banner load issue:', homeData.bannersError);
+    }
+  }, [homeData?.bannersError]);
+
   const handleSearch = (event: FormEvent) => {
     event.preventDefault();
     const q = searchQuery.trim();

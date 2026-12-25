@@ -1,5 +1,5 @@
 import { Bell, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import {
   createNotification,
@@ -15,6 +15,7 @@ export function NotificationManagement() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [toDelete, setToDelete] = useState<AppNotification | null>(null);
@@ -39,10 +40,12 @@ export function NotificationManagement() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     if (!title.trim() || !message.trim()) {
       setError('শিরোনাম ও বার্তা দুটিই আবশ্যক।');
       return;
     }
+    submittingRef.current = true;
     setSubmitting(true);
     setError('');
     setSuccess('');
@@ -55,6 +58,7 @@ export function NotificationManagement() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'নোটিফিকেশন তৈরি করা যায়নি।');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

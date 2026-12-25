@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { BannerItem } from '../../types/index.ts';
 import { isSafeHttpUrl } from '../../utils/format.ts';
@@ -11,23 +11,46 @@ interface BannerCarouselProps {
 export function BannerCarousel({ banners }: BannerCarouselProps) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, true>>({});
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  const count = banners.length;
+  const activeBanners = useMemo(
+    () => banners.filter((b) => b && b.active !== false && b.title.trim().length > 0),
+    [banners]
+  );
+
+  const count = activeBanners.length;
   const activeIdx = count > 0 ? index % count : 0;
 
   useEffect(() => {
-    if (count <= 1 || paused) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (count <= 1 || paused || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % count);
     }, 4800);
     return () => window.clearInterval(timer);
-  }, [count, paused]);
+  }, [count, paused, prefersReducedMotion]);
 
   if (count === 0) return null;
 
-  const current = banners[activeIdx];
-  const isExternal = current.ctaUrl.startsWith('http') && isSafeHttpUrl(current.ctaUrl);
+  const current = activeBanners[activeIdx];
+  const rawCtaUrl = (current.ctaUrl ?? '').trim();
+  const isExternal = rawCtaUrl.startsWith('http') && isSafeHttpUrl(rawCtaUrl);
+  const isInternal = rawCtaUrl.startsWith('/') && !rawCtaUrl.startsWith('//');
+  const hasValidLink = isExternal || isInternal;
+
+  const imageSrc = (current.imageUrl ?? '').trim();
+  const imageKey = imageSrc ? `${current.id}:${imageSrc.slice(0, 32)}:${imageSrc.slice(-24)}:${imageSrc.length}` : '';
+  const showImage = Boolean(imageSrc) && !failedImages[imageKey];
 
   const handlePrev = () => {
     setPaused(true);
@@ -50,25 +73,43 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
         setPaused(true);
       }}
       onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-        if (dx > 40) handlePrev();
-        else if (dx < -40) handleNext();
+        if (touchStartX.current !== null) {
+          const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+          if (dx > 40) handlePrev();
+          else if (dx < -40) handleNext();
+        }
         touchStartX.current = null;
+        setPaused(false);
+      }}
+      onTouchCancel={() => {
+        touchStartX.current = null;
+        setPaused(false);
       }}
     >
       <div className="relative min-h-[190px] overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:min-h-[240px] lg:min-h-[280px]">
-        {/* Background Editorial Artwork with Measured Deep Navy Scrim */}
-        <img
-          key={current.id}
-          src={current.imageUrl}
-          alt={current.title}
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55 transition-opacity duration-500"
-        />
+        {/* Background Artwork (never renders empty or broken <img>) */}
+        {showImage && (
+          <img
+            key={imageKey}
+            src={imageSrc}
+            alt={current.title}
+            referrerPolicy="no-referrer"
+            onError={() =>
+              setFailedImages((prev) => ({
+                ...prev,
+                [imageKey]: true,
+              }))
+            }
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-opacity duration-500"
+          />
+        )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#0B192C]/95 via-[#102447]/80 to-[#102447]/30"
+          className={
+            showImage
+              ? 'absolute inset-0 bg-gradient-to-r from-[#0B192C]/92 via-[#102447]/72 to-[#102447]/20'
+              : 'absolute inset-0 bg-gradient-to-br from-[#0B192C] via-[#102447] to-[#1D3E72]'
+          }
         />
 
         <div className="relative z-10 flex h-full min-h-[190px] flex-col justify-center p-5 sm:min-h-[240px] sm:p-8 lg:min-h-[280px] lg:p-11">
@@ -81,27 +122,29 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 {current.subtitle}
               </p>
             )}
-            <div className="mt-4 sm:mt-6">
-              {isExternal ? (
-                <a
-                  href={current.ctaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
-                >
-                  <span>{current.ctaLabel || 'বই দেখুন'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </a>
-              ) : (
-                <Link
-                  to={current.ctaUrl || '/explore'}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
-                >
-                  <span>{current.ctaLabel || 'বই দেখুন'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-            </div>
+            {hasValidLink && (
+              <div className="mt-4 sm:mt-6">
+                {isExternal ? (
+                  <a
+                    href={rawCtaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
+                  >
+                    <span>{current.ctaLabel || 'বই দেখুন'}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </a>
+                ) : (
+                  <Link
+                    to={rawCtaUrl}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
+                  >
+                    <span>{current.ctaLabel || 'বই দেখুন'}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -128,15 +171,18 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
         )}
       </div>
 
-      {/* Animated Pagination Dots */}
+      {/* Pagination Indicators */}
       {count > 1 && (
-        <div className="mt-3 flex items-center justify-center gap-1.5">
-          {banners.map((b, i) => {
+        <div className="mt-3 flex items-center justify-center gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
+          {activeBanners.map((b, i) => {
             const active = i === activeIdx;
             return (
               <button
                 key={b.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? 'true' : undefined}
                 aria-label={`ব্যানার ${i + 1}`}
                 onClick={() => {
                   setPaused(true);

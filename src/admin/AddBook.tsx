@@ -1,5 +1,5 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { createBookInFirestore } from '../services/api.ts';
@@ -43,6 +43,7 @@ export function AddBook() {
   const [chapters, setChapters] = useState<BookChapter[]>([]);
 
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState('');
 
   const addChapter = () => {
@@ -114,6 +115,7 @@ export function AddBook() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current || processingCover || processingPdf) return;
     setError('');
 
     if (!title.trim() || !author.trim()) {
@@ -130,6 +132,7 @@ export function AddBook() {
     }
 
     const parsedPages = Number.parseInt(pageCount.trim(), 10);
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       await createBookInFirestore({
@@ -151,6 +154,7 @@ export function AddBook() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'বই সংরক্ষণ করা যায়নি।');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -572,7 +576,7 @@ export function AddBook() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || processingCover || processingPdf}
           className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
         >
           <Save className="h-4 w-4" />

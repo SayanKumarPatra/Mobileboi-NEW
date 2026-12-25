@@ -31,6 +31,7 @@ import {
 import {
   isRtdbPdfPointer,
   isValidImageSource,
+  isValidOptionalLinkUrl,
   isValidPdfSource,
   RTDB_PDF_POINTER_PREFIX,
 } from '../utils/mediaUpload.ts';
@@ -185,15 +186,16 @@ function normalizeBook(key: string, data: Record<string, unknown>): Book {
 }
 
 function normalizeBanner(key: string, data: Record<string, unknown>, fallbackIdx = 0): BannerItem {
+  const rawCtaUrl = typeof data.ctaUrl === 'string' ? data.ctaUrl.trim() : '';
   return {
-    id: typeof data.id === 'number' ? data.id : numericIdFromUid(key),
+    id: typeof data.id === 'number' && Number.isFinite(data.id) ? data.id : numericIdFromUid(key),
     title: typeof data.title === 'string' ? data.title : '',
     subtitle: typeof data.subtitle === 'string' ? data.subtitle : '',
-    ctaLabel: typeof data.ctaLabel === 'string' ? data.ctaLabel : 'বই দেখুন',
-    ctaUrl: typeof data.ctaUrl === 'string' ? data.ctaUrl : '/explore',
+    ctaLabel: typeof data.ctaLabel === 'string' ? data.ctaLabel : '',
+    ctaUrl: rawCtaUrl ? sanitizeLinkUrl(rawCtaUrl) : '',
     imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
     active: data.active !== false,
-    orderIndex: typeof data.orderIndex === 'number' ? data.orderIndex : fallbackIdx,
+    orderIndex: typeof data.orderIndex === 'number' && Number.isFinite(data.orderIndex) ? data.orderIndex : fallbackIdx,
   };
 }
 
@@ -365,7 +367,15 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
     : [];
   const sections: HomepageSectionConfig[] =
     rawSections.length > 0
-      ? rawSections.sort((a, b) => a.orderIndex - b.orderIndex)
+      ? (() => {
+          const valid = rawSections.filter((s) => s && typeof s.id === 'string');
+          const seen = new Set(valid.map((s) => s.id));
+          const merged = [...valid];
+          for (const def of DEFAULT_HOMEPAGE_SECTIONS) {
+            if (!seen.has(def.id)) merged.push(def);
+          }
+          return merged.sort((a, b) => a.orderIndex - b.orderIndex);
+        })()
       : DEFAULT_HOMEPAGE_SECTIONS;
 
   const ads: AdSlotConfig = adsSnap?.exists()
@@ -893,7 +903,12 @@ export async function updateBookInFirestore(
   id: number,
   payload: Partial<BookInputPayload>
 ): Promise<Book> {
-  const found = await findBookById(id);
+  let found;
+  try {
+    found = await findBookById(id);
+  } catch (err) {
+    handleDatabaseError(err, OperationType.GET, `books?id=${id}`);
+  }
   if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
 
   const updates: Record<string, unknown> = {
@@ -951,6 +966,7 @@ export async function updateBookInFirestore(
       updates.pdfKey = cleanPdf;
       if (!isRtdbPdfPointer(cleanPdf) && isRtdbPdfPointer(found.book.pdfUrl)) {
         shouldDeleteOldBookFile = true;
+        updates.fileSizeBytes = null;
       }
     }
   }
@@ -975,7 +991,12 @@ export async function updateBookStatus(
 }
 
 export async function deleteBook(id: number): Promise<void> {
-  const found = await findBookById(id);
+  let found;
+  try {
+    found = await findBookById(id);
+  } catch (err) {
+    handleDatabaseError(err, OperationType.GET, `books?id=${id}`);
+  }
   if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
   try {
     await remove(ref(rtdb, `bookFiles/${found.key}`)).catch(() => {});
@@ -1008,7 +1029,15 @@ export async function fetchAdminHomepage(): Promise<{
       : [];
     const sections: HomepageSectionConfig[] =
       rawSections.length > 0
-        ? rawSections.sort((a, b) => a.orderIndex - b.orderIndex)
+        ? (() => {
+            const valid = rawSections.filter((s) => s && typeof s.id === 'string');
+            const seen = new Set(valid.map((s) => s.id));
+            const merged = [...valid];
+            for (const def of DEFAULT_HOMEPAGE_SECTIONS) {
+              if (!seen.has(def.id)) merged.push(def);
+            }
+            return merged.sort((a, b) => a.orderIndex - b.orderIndex);
+          })()
         : DEFAULT_HOMEPAGE_SECTIONS;
 
     return { banners, sections };
@@ -1021,7 +1050,12 @@ export async function saveHomepageSections(
   sections: HomepageSectionConfig[]
 ): Promise<HomepageSectionConfig[]> {
   try {
-    const cleaned = sections.map((s, idx) => ({ ...s, orderIndex: idx }));
+    const cleaned = sections.map((s, idx) => ({
+      id: s.id,
+      label: s.label,
+      visible: Boolean(s.visible),
+      orderIndex: idx,
+    }));
     await set(ref(rtdb, 'settings/homepage'), {
       sections: cleaned,
       updatedAt: serverTimestamp(),
@@ -1032,35 +1066,64 @@ export async function saveHomepageSections(
   }
 }
 
+async function findBannerEntryById(id: number): Promise<{ key: string; data: Record<string, unknown> } | null> {
+  const q = query(ref(rtdb, 'banners'), orderByChild('id'), equalTo(id));
+  const snap = await get(q);
+  if (snap.exists()) {
+    const first = toEntries(snap.val())[0];
+    if (first) return { key: first[0], data: first[1] };
+  }
+  const directSnap = await get(ref(rtdb, `banners/banner-${id}`));
+  if (directSnap.exists() && typeof directSnap.val() === 'object' && directSnap.val() !== null) {
+    return { key: `banner-${id}`, data: directSnap.val() as Record<string, unknown> };
+  }
+  return null;
+}
+
 export async function createBannerFromData(payload: {
   title: string;
-  subtitle: string;
-  ctaLabel: string;
-  ctaUrl: string;
-  imageUrl: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  imageUrl?: string;
+  active?: boolean;
   orderIndex: number;
+  clientId?: number;
 }): Promise<BannerItem> {
-  if (!payload.title.trim()) throw new Error('ব্যানারের শিরোনাম আবশ্যক।');
-  const safeImg = payload.imageUrl.trim();
+  const cleanTitle = payload.title.trim().slice(0, 140);
+  if (!cleanTitle) throw new Error('ব্যানারের শিরোনাম আবশ্যক।');
+
+  const safeImg = (payload.imageUrl ?? '').trim();
   if (safeImg && !isValidImageSource(safeImg)) {
     throw new Error('ব্যানার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
-  const id = Date.now();
+
+  const rawCtaUrl = (payload.ctaUrl ?? '').trim();
+  if (rawCtaUrl && !isValidOptionalLinkUrl(rawCtaUrl)) {
+    throw new Error('Redirect Link সঠিক নয়। /explore অথবা https:// দিয়ে শুরু হওয়া লিংক দিন।');
+  }
+  const cleanCtaUrl = rawCtaUrl ? sanitizeLinkUrl(rawCtaUrl) : '';
+
+  const id =
+    typeof payload.clientId === 'number' && Number.isFinite(payload.clientId) && payload.clientId > 0
+      ? payload.clientId
+      : Date.now();
   const docId = `banner-${id}`;
   const banner: BannerItem = {
     id,
-    title: payload.title.trim().slice(0, 140),
-    subtitle: payload.subtitle.trim().slice(0, 260),
-    ctaLabel: payload.ctaLabel.trim().slice(0, 60) || 'বই দেখুন',
-    ctaUrl: sanitizeLinkUrl(payload.ctaUrl) || '/explore',
+    title: cleanTitle,
+    subtitle: (payload.subtitle ?? '').trim().slice(0, 260),
+    ctaLabel: cleanCtaUrl ? (payload.ctaLabel ?? '').trim().slice(0, 60) || 'বই দেখুন' : (payload.ctaLabel ?? '').trim().slice(0, 60),
+    ctaUrl: cleanCtaUrl,
     imageUrl: safeImg,
-    active: true,
-    orderIndex: payload.orderIndex,
+    active: payload.active !== false,
+    orderIndex: Number.isFinite(payload.orderIndex) ? Math.max(0, Math.floor(payload.orderIndex)) : 0,
   };
   try {
     await set(ref(rtdb, `banners/${docId}`), {
       ...banner,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
     return banner;
   } catch (err) {
@@ -1072,29 +1135,71 @@ export async function updateBanner(
   id: number,
   payload: Partial<BannerItem>
 ): Promise<BannerItem> {
-  const q = query(ref(rtdb, 'banners'), orderByChild('id'), equalTo(id));
-  const snap = await get(q);
-  const first = snap.exists() ? toEntries(snap.val())[0] : null;
-  if (!first) throw new Error('ব্যানার পাওয়া যায়নি।');
-  const [key] = first;
+  let found;
   try {
-    await update(ref(rtdb, `banners/${key}`), { ...payload, updatedAt: serverTimestamp() });
-    const fresh = await get(ref(rtdb, `banners/${key}`));
-    return normalizeBanner(key, (fresh.val() as Record<string, unknown>) || {});
+    found = await findBannerEntryById(id);
   } catch (err) {
-    handleDatabaseError(err, OperationType.UPDATE, `banners/${key}`);
+    handleDatabaseError(err, OperationType.GET, `banners?id=${id}`);
+  }
+  if (!found) throw new Error('ব্যানারটি ডাটাবেসে পাওয়া যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।');
+
+  const updates: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (payload.title !== undefined) {
+    const cleanTitle = payload.title.trim().slice(0, 140);
+    if (!cleanTitle) throw new Error('ব্যানারের শিরোনাম খালি রাখা যাবে না।');
+    updates.title = cleanTitle;
+  }
+  if (payload.subtitle !== undefined) {
+    updates.subtitle = payload.subtitle.trim().slice(0, 260);
+  }
+  if (payload.ctaLabel !== undefined) {
+    updates.ctaLabel = payload.ctaLabel.trim().slice(0, 60);
+  }
+  if (payload.ctaUrl !== undefined) {
+    const rawCtaUrl = payload.ctaUrl.trim();
+    if (rawCtaUrl && !isValidOptionalLinkUrl(rawCtaUrl)) {
+      throw new Error('Redirect Link সঠিক নয়। /explore অথবা https:// দিয়ে শুরু হওয়া লিংক দিন।');
+    }
+    updates.ctaUrl = rawCtaUrl ? sanitizeLinkUrl(rawCtaUrl) : '';
+  }
+  if (payload.imageUrl !== undefined) {
+    const safeImg = payload.imageUrl.trim();
+    if (safeImg && !isValidImageSource(safeImg)) {
+      throw new Error('ব্যানার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
+    }
+    updates.imageUrl = safeImg;
+  }
+  if (payload.active !== undefined) {
+    updates.active = Boolean(payload.active);
+  }
+  if (payload.orderIndex !== undefined && Number.isFinite(payload.orderIndex)) {
+    updates.orderIndex = Math.max(0, Math.floor(payload.orderIndex));
+  }
+
+  try {
+    await update(ref(rtdb, `banners/${found.key}`), updates);
+    const fresh = await get(ref(rtdb, `banners/${found.key}`));
+    return normalizeBanner(found.key, (fresh.val() as Record<string, unknown>) || { ...found.data, ...updates });
+  } catch (err) {
+    handleDatabaseError(err, OperationType.UPDATE, `banners/${found.key}`);
   }
 }
 
 export async function deleteBanner(id: number): Promise<void> {
-  const q = query(ref(rtdb, 'banners'), orderByChild('id'), equalTo(id));
-  const snap = await get(q);
-  const first = snap.exists() ? toEntries(snap.val())[0] : null;
-  if (!first) throw new Error('ব্যানার পাওয়া যায়নি।');
+  let found;
   try {
-    await remove(ref(rtdb, `banners/${first[0]}`));
+    found = await findBannerEntryById(id);
   } catch (err) {
-    handleDatabaseError(err, OperationType.DELETE, `banners/${first[0]}`);
+    handleDatabaseError(err, OperationType.GET, `banners?id=${id}`);
+  }
+  if (!found) throw new Error('ব্যানারটি ডাটাবেসে পাওয়া যায়নি।');
+  try {
+    await remove(ref(rtdb, `banners/${found.key}`));
+  } catch (err) {
+    handleDatabaseError(err, OperationType.DELETE, `banners/${found.key}`);
   }
 }
 
@@ -1218,9 +1323,14 @@ export async function createNotification(
 }
 
 export async function deleteNotification(id: number): Promise<void> {
-  const q = query(ref(rtdb, 'notifications'), orderByChild('id'), equalTo(id));
-  const snap = await get(q);
-  const first = snap.exists() ? toEntries(snap.val())[0] : null;
+  let first;
+  try {
+    const q = query(ref(rtdb, 'notifications'), orderByChild('id'), equalTo(id));
+    const snap = await get(q);
+    first = snap.exists() ? toEntries(snap.val())[0] : null;
+  } catch (err) {
+    handleDatabaseError(err, OperationType.GET, `notifications?id=${id}`);
+  }
   if (!first) throw new Error('নোটিফিকেশন পাওয়া যায়নি।');
   try {
     await remove(ref(rtdb, `notifications/${first[0]}`));
@@ -1240,8 +1350,18 @@ export async function updateAdminSettingsData(data: Partial<SiteSettings>): Prom
     throw new Error('লোগো ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
   const merged: SiteSettings = {
-    ...DEFAULT_SITE_SETTINGS,
-    ...data,
+    siteName: (data.siteName ?? DEFAULT_SITE_SETTINGS.siteName).trim() || DEFAULT_SITE_SETTINGS.siteName,
+    siteLogoUrl: (data.siteLogoUrl ?? DEFAULT_SITE_SETTINGS.siteLogoUrl).trim(),
+    contactEmail: (data.contactEmail ?? DEFAULT_SITE_SETTINGS.contactEmail).trim(),
+    facebookUrl: sanitizeLinkUrl(data.facebookUrl ?? DEFAULT_SITE_SETTINGS.facebookUrl),
+    youtubeUrl: sanitizeLinkUrl(data.youtubeUrl ?? DEFAULT_SITE_SETTINGS.youtubeUrl),
+    twitterUrl: sanitizeLinkUrl(data.twitterUrl ?? DEFAULT_SITE_SETTINGS.twitterUrl),
+    footerTagline: (data.footerTagline ?? DEFAULT_SITE_SETTINGS.footerTagline).trim(),
+    primaryColor: data.primaryColor || DEFAULT_SITE_SETTINGS.primaryColor,
+    seoDescription: (data.seoDescription ?? DEFAULT_SITE_SETTINGS.seoDescription ?? '').trim(),
+    privacyPolicy: (data.privacyPolicy ?? DEFAULT_SITE_SETTINGS.privacyPolicy ?? '').trim(),
+    termsText: (data.termsText ?? DEFAULT_SITE_SETTINGS.termsText ?? '').trim(),
+    maintenanceMode: Boolean(data.maintenanceMode),
   };
   try {
     await set(ref(rtdb, 'settings/site'), {

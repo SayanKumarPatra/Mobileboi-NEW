@@ -73,12 +73,26 @@ export function handleDatabaseError(
 
   const msg = errInfo.error.toLowerCase();
   if (msg.includes('permission_denied') || msg.includes('permission-denied') || msg.includes('permission denied')) {
-    if (path && (path.startsWith('bookFiles/') || path.startsWith('books/') || path.startsWith('banners/'))) {
+    if (path && (path.startsWith('bookFiles/') || path.startsWith('books/') || path.startsWith('banners'))) {
       throw new Error(
-        `এই কাজটি করার অনুমতি নেই (${path})। Firebase Console → Realtime Database → Rules-এ সর্বশেষ database.rules.json পেস্ট করে Publish করুন।`
+        `এই কাজটি করার অনুমতি নেই (${path})। Firebase Console → Realtime Database → Rules-এ সর্বশেষ database.rules.json পেস্ট করে Publish করুন এবং অ্যাডমিন হিসেবে লগইন আছেন কি না যাচাই করুন।`
       );
     }
     throw new Error('এই কাজটি করার অনুমতি নেই। দয়া করে Realtime Database Rules অথবা লগইন অবস্থা যাচাই করুন।');
+  }
+  if (msg.includes('contains undefined')) {
+    throw new Error('অসম্পূর্ণ বা ভুল ডেটার কারণে সংরক্ষণ করা যায়নি। অনুগ্রহ করে সব প্রয়োজনীয় তথ্য আবার যাচাই করুন।');
+  }
+  if (msg.includes('index not defined') || msg.includes('unspecified index')) {
+    throw new Error(
+      'ডেটাবেস Index যুক্ত নেই। Firebase Console → Realtime Database → Rules-এ database.rules.json পেস্ট করে Publish করুন।'
+    );
+  }
+  if (msg.includes('payload') || msg.includes('too large') || msg.includes('data exceeded')) {
+    throw new Error('ছবি বা ফাইলের সাইজ ডেটাবেস সীমার চেয়ে বড়। অপেক্ষাকৃত ছোট ছবি বা HTTPS লিংক ব্যবহার করুন।');
+  }
+  if (msg.includes('quota') || msg.includes('limit')) {
+    throw new Error('Firebase ফ্রি প্ল্যানের ডেটা সীমা সাময়িকভাবে পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
   }
   if (msg.includes('disconnected') || msg.includes('network') || msg.includes('offline')) {
     throw new Error('ইন্টারনেট সংযোগ অথবা Firebase Realtime Database-এ পৌঁছানো যাচ্ছে না।');

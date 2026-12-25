@@ -35,40 +35,42 @@ export function Contact() {
         </p>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Official Email Card */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-7">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#102447]/10 text-[#102447] dark:bg-[#C4A46B]/20 dark:text-[#C4A46B]">
-              <Mail className="h-5 w-5" />
+      <div
+        className={`mt-8 grid grid-cols-1 gap-6 ${settings.contactEmail ? 'md:grid-cols-2' : ''}`}
+      >
+        {/* Official Email Card (shown only when configured) */}
+        {settings.contactEmail && (
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-7">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#102447]/10 text-[#102447] dark:bg-[#C4A46B]/20 dark:text-[#C4A46B]">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-[#0B192C] dark:text-[#F1F5F9]">
+                  অফিশিয়াল ইমেইল
+                </h2>
+                <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">সাধারণ জিজ্ঞাসা ও সহায়তা</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-[#0B192C] dark:text-[#F1F5F9]">
-                অফিশিয়াল ইমেইল
-              </h2>
-              <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">সাধারণ জিজ্ঞাসা ও সহায়তা</p>
+
+            <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 py-2.5 dark:border-[#253B5E] dark:bg-[#0B1526]">
+              <span className="truncate font-mono text-[13px] font-medium text-[#0B192C] dark:text-[#F1F5F9]">
+                {settings.contactEmail}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyEmail()}
+                aria-label="ইমেইল কপি করুন"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-white hover:text-[#102447] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-[#C4A46B]"
+              >
+                {copied ? (
+                  <Check className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+              </button>
             </div>
-          </div>
 
-          <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 py-2.5 dark:border-[#253B5E] dark:bg-[#0B1526]">
-            <span className="truncate font-mono text-[13px] font-medium text-[#0B192C] dark:text-[#F1F5F9]">
-              {settings.contactEmail || 'contact@mobileboi.org'}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleCopyEmail()}
-              aria-label="ইমেইল কপি করুন"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-white hover:text-[#102447] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-[#C4A46B]"
-            >
-              {copied ? (
-                <Check className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-
-          {settings.contactEmail && (
             <a
               href={`mailto:${settings.contactEmail}`}
               className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#17365D]"
@@ -76,8 +78,8 @@ export function Contact() {
               <Send className="h-4 w-4" />
               <span>ইমেইল পাঠান</span>
             </a>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* Social Media Links */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-7">

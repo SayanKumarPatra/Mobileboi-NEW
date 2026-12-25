@@ -37,12 +37,7 @@ export function PublicFooter() {
           </nav>
         </div>
 
-        <div className="mt-4 flex flex-col gap-1 border-t border-[#E2E8F0] pt-4 text-[13px] text-[#64748B] sm:mt-6 sm:flex-row sm:items-center sm:justify-between dark:border-[#24395A] dark:text-[#94A3B8]">
-          {settings.contactEmail && (
-            <a href={`mailto:${settings.contactEmail}`} className="font-mono hover:text-[#102447] dark:hover:text-white">
-              {settings.contactEmail}
-            </a>
-          )}
+        <div className="mt-4 flex flex-col gap-1 border-t border-[#E2E8F0] pt-4 text-[13px] text-[#64748B] sm:mt-6 sm:flex-row sm:items-center sm:justify-center dark:border-[#24395A] dark:text-[#94A3B8]">
           <p>© ২০২৬ {settings.siteName}। সর্বস্বত্ব সংরক্ষিত।</p>
         </div>
       </div>

@@ -5,7 +5,7 @@ import type { SiteSettings } from '../types/index.ts';
 const FALLBACK_SETTINGS: SiteSettings = {
   siteName: 'MOBILE BOI',
   siteLogoUrl: '',
-  contactEmail: 'contact@mobileboi.org',
+  contactEmail: '',
   facebookUrl: 'https://facebook.com/mobileboi',
   youtubeUrl: 'https://youtube.com/@mobileboi',
   twitterUrl: 'https://x.com/mobileboi',

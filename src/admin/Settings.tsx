@@ -187,7 +187,7 @@ export function Settings() {
               type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              placeholder="contact@mobileboi.org"
+              placeholder="example@email.com"
               className={`${inputClass} font-mono text-[14px]`}
             />
           </div>

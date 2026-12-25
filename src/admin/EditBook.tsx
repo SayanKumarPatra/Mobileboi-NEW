@@ -1,12 +1,20 @@
-import { ArrowLeft, Link2, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { isValidHttpsUrl } from '../lib/firebase.ts';
 import { fetchAdminBook, updateBookInFirestore } from '../services/api.ts';
 import type { Book, BookChapter } from '../types/index.ts';
+import {
+  compressImageToDataUrl,
+  formatFileSizeLabel,
+  isRtdbPdfPointer,
+  isValidImageSource,
+  isValidPdfSource,
+  readPdfToDataUrl,
+} from '../utils/mediaUpload.ts';
 
 type PublishMode = 'publish' | 'draft';
+type MediaMode = 'upload' | 'url';
 
 export function EditBook() {
   const { id } = useParams<{ id: string }>();
@@ -20,8 +28,19 @@ export function EditBook() {
   const [description, setDescription] = useState('');
   const [copyrightNote, setCopyrightNote] = useState('');
   const [pageCount, setPageCount] = useState('');
+
+  const [coverMode, setCoverMode] = useState<MediaMode>('upload');
   const [coverUrl, setCoverUrl] = useState('');
+  const [coverFileName, setCoverFileName] = useState('');
+  const [coverSizeBytes, setCoverSizeBytes] = useState<number | null>(null);
+  const [processingCover, setProcessingCover] = useState(false);
+
+  const [pdfMode, setPdfMode] = useState<MediaMode>('upload');
   const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfFileName, setPdfFileName] = useState('');
+  const [pdfSizeBytes, setPdfSizeBytes] = useState<number | null>(null);
+  const [processingPdf, setProcessingPdf] = useState(false);
+
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
@@ -52,7 +71,10 @@ export function EditBook() {
         setCopyrightNote(fetched.copyrightNote ?? '');
         setPageCount(fetched.pageCount ? String(fetched.pageCount) : '');
         setCoverUrl(fetched.coverUrl);
+        setCoverMode(fetched.coverUrl.startsWith('http') ? 'url' : 'upload');
         setPdfUrl(fetched.pdfUrl);
+        setPdfMode(fetched.pdfUrl.startsWith('http') ? 'url' : 'upload');
+        setPdfSizeBytes(fetched.fileSizeBytes ?? null);
         setPublishMode(fetched.published ? 'publish' : 'draft');
         setIsFeatured(fetched.isFeatured);
         setIsPopular(Boolean(fetched.isPopular));
@@ -84,18 +106,58 @@ export function EditBook() {
     setChapters((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const handleCoverFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingCover(true);
+    try {
+      const result = await compressImageToDataUrl(file, {
+        maxWidth: 640,
+        maxHeight: 860,
+        quality: 0.82,
+      });
+      setCoverUrl(result.dataUrl);
+      setCoverFileName(file.name);
+      setCoverSizeBytes(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'কভার ছবিটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingCover(false);
+    }
+  };
+
+  const handlePdfFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingPdf(true);
+    try {
+      const result = await readPdfToDataUrl(file);
+      setPdfUrl(result.dataUrl);
+      setPdfFileName(result.fileName);
+      setPdfSizeBytes(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'PDF ফাইলটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingPdf(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!book) return;
     setError('');
     setSuccess('');
 
-    if (!isValidHttpsUrl(coverUrl)) {
-      setError('বৈধ HTTPS কভার ছবির লিংক দিন।');
+    if (!isValidImageSource(coverUrl)) {
+      setError('বৈধ কভার ছবি আপলোড করুন অথবা HTTPS লিংক দিন।');
       return;
     }
-    if (!isValidHttpsUrl(pdfUrl)) {
-      setError('বৈধ HTTPS PDF ফাইলের লিংক দিন।');
+    if (!isValidPdfSource(pdfUrl)) {
+      setError('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা HTTPS লিংক দিন।');
       return;
     }
 
@@ -109,6 +171,7 @@ export function EditBook() {
         description: description.trim(),
         copyrightNote: copyrightNote.trim(),
         pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
+        fileSizeBytes: pdfSizeBytes ?? undefined,
         coverUrl: coverUrl.trim(),
         pdfUrl: pdfUrl.trim(),
         published: publishMode === 'publish',
@@ -117,6 +180,8 @@ export function EditBook() {
         chapters: chapters.filter((ch) => ch.title.trim()),
       });
       setBook(updated);
+      setPdfUrl(updated.pdfUrl);
+      setPdfFileName('');
       setSuccess('পরিবর্তনগুলো সফলভাবে সংরক্ষিত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'বই আপডেট করা যায়নি।');
@@ -135,6 +200,9 @@ export function EditBook() {
       </div>
     );
   }
+
+  const hasStoredRtdbPdf = isRtdbPdfPointer(pdfUrl);
+  const hasNewDataPdf = pdfUrl.startsWith('data:application/pdf;base64,');
 
   return (
     <div className="max-w-2xl">
@@ -214,48 +282,167 @@ export function EditBook() {
             />
           </div>
 
+          {/* Cover Image */}
           <div>
-            <label htmlFor="edit-cover-url" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              কভার ছবির HTTPS লিংক
-            </label>
-            <div className="mt-1.5 flex items-start gap-3">
-              {isValidHttpsUrl(coverUrl) && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                বইয়ের কভার ছবি
+              </span>
+              <LiquidTabs<MediaMode>
+                ariaLabel="কভার ছবির মাধ্যম"
+                value={coverMode}
+                onChange={(mode) => setCoverMode(mode)}
+                options={[
+                  { value: 'upload', label: 'ছবি আপলোড' },
+                  { value: 'url', label: 'HTTPS লিংক' },
+                ]}
+              />
+            </div>
+
+            {coverMode === 'upload' ? (
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-5 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+                <ImagePlus className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
+                <span className="mt-1.5 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                  {processingCover ? 'ছবি সংকুচিত হচ্ছে...' : 'নতুন কভার ছবি পরিবর্তন করুন'}
+                </span>
+                <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  JPG, PNG বা WebP (স্বয়ংক্রিয়ভাবে হালকা সাইজে সংরক্ষিত হবে)
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleCoverFileChange(e)}
+                  disabled={processingCover}
+                  className="sr-only"
+                />
+              </label>
+            ) : (
+              <div className="relative">
+                <Link2 className="pointer-events-none absolute top-[20px] left-3.5 h-4 w-4 text-[#64748B]" />
+                <input
+                  id="edit-cover-url"
+                  type="url"
+                  value={coverUrl.startsWith('data:') ? '' : coverUrl}
+                  onChange={(e) => {
+                    setCoverUrl(e.target.value);
+                    setCoverFileName('');
+                    setCoverSizeBytes(null);
+                  }}
+                  placeholder="https://example.com/covers/book.webp"
+                  className={`${inputClass} mt-0 pl-10 font-mono text-[13px]`}
+                />
+              </div>
+            )}
+
+            {isValidImageSource(coverUrl) && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
                 <img
                   src={coverUrl.trim()}
                   alt={book.title}
                   referrerPolicy="no-referrer"
                   className="h-20 w-14 shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
                 />
-              )}
-              <div className="relative flex-1">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                    {coverFileName || 'বর্তমান কভার ছবি'}
+                  </p>
+                  {coverSizeBytes && (
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      নতুন সাইজ: {formatFileSizeLabel(coverSizeBytes)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* PDF File */}
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                PDF ফাইল
+              </span>
+              <LiquidTabs<MediaMode>
+                ariaLabel="PDF ফাইলের মাধ্যম"
+                value={pdfMode}
+                onChange={(mode) => setPdfMode(mode)}
+                options={[
+                  { value: 'upload', label: 'PDF আপলোড' },
+                  { value: 'url', label: 'HTTPS লিংক' },
+                ]}
+              />
+            </div>
+
+            {pdfMode === 'upload' ? (
+              <>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-5 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+                  <Upload className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
+                  <span className="mt-1.5 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                    {processingPdf ? 'PDF ফাইল পড়া হচ্ছে...' : 'নতুন PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB)'}
+                  </span>
+                  <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    আগের PDF অপরিবর্তিত রাখতে নতুন ফাইল নির্বাচন করবেন না
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(e) => void handlePdfFileChange(e)}
+                    disabled={processingPdf}
+                    className="sr-only"
+                  />
+                </label>
+
+                {(hasStoredRtdbPdf || hasNewDataPdf) && (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-600/25 bg-emerald-50/70 p-3 dark:bg-emerald-900/20">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText className="h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                          {hasNewDataPdf
+                            ? pdfFileName || 'নতুন PDF আপলোডের জন্য প্রস্তুত'
+                            : 'সরাসরি আপলোডকৃত PDF সংরক্ষিত আছে'}
+                        </p>
+                        {pdfSizeBytes && (
+                          <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
+                            {formatFileSizeLabel(pdfSizeBytes)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {hasNewDataPdf && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPdfUrl(book.pdfUrl);
+                          setPdfFileName('');
+                          setPdfSizeBytes(book.fileSizeBytes ?? null);
+                        }}
+                        aria-label="নতুন PDF বাতিল করুন"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="relative">
                 <Link2 className="pointer-events-none absolute top-[20px] left-3.5 h-4 w-4 text-[#64748B]" />
                 <input
-                  id="edit-cover-url"
+                  id="edit-pdf-url"
                   type="url"
-                  required
-                  value={coverUrl}
-                  onChange={(e) => setCoverUrl(e.target.value)}
+                  value={pdfUrl.startsWith('http') ? pdfUrl : ''}
+                  onChange={(e) => {
+                    setPdfUrl(e.target.value);
+                    setPdfFileName('');
+                    setPdfSizeBytes(null);
+                  }}
+                  placeholder="https://example.com/books/book.pdf"
                   className={`${inputClass} mt-0 pl-10 font-mono text-[13px]`}
                 />
               </div>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="edit-pdf-url" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              PDF ফাইলের HTTPS লিংক
-            </label>
-            <div className="relative">
-              <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
-              <input
-                id="edit-pdf-url"
-                type="url"
-                required
-                value={pdfUrl}
-                onChange={(e) => setPdfUrl(e.target.value)}
-                className={`${inputClass} pl-10 font-mono text-[13px]`}
-              />
-            </div>
+            )}
           </div>
 
           <div>

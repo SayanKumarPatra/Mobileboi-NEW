@@ -1,12 +1,19 @@
-import { ArrowLeft, Link2, Plus, Save, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { isValidHttpsUrl } from '../lib/firebase.ts';
 import { createBookInFirestore } from '../services/api.ts';
 import type { BookChapter } from '../types/index.ts';
+import {
+  compressImageToDataUrl,
+  formatFileSizeLabel,
+  isValidImageSource,
+  isValidPdfSource,
+  readPdfToDataUrl,
+} from '../utils/mediaUpload.ts';
 
 type PublishMode = 'publish' | 'draft';
+type MediaMode = 'upload' | 'url';
 
 export function AddBook() {
   const navigate = useNavigate();
@@ -17,8 +24,19 @@ export function AddBook() {
   const [description, setDescription] = useState('');
   const [copyrightNote, setCopyrightNote] = useState('');
   const [pageCount, setPageCount] = useState('');
+
+  const [coverMode, setCoverMode] = useState<MediaMode>('upload');
   const [coverUrl, setCoverUrl] = useState('');
+  const [coverFileName, setCoverFileName] = useState('');
+  const [coverSizeBytes, setCoverSizeBytes] = useState<number | null>(null);
+  const [processingCover, setProcessingCover] = useState(false);
+
+  const [pdfMode, setPdfMode] = useState<MediaMode>('upload');
   const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfFileName, setPdfFileName] = useState('');
+  const [pdfSizeBytes, setPdfSizeBytes] = useState<number | null>(null);
+  const [processingPdf, setProcessingPdf] = useState(false);
+
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
@@ -42,6 +60,58 @@ export function AddBook() {
     setChapters((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const handleCoverFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingCover(true);
+    try {
+      const result = await compressImageToDataUrl(file, {
+        maxWidth: 640,
+        maxHeight: 860,
+        quality: 0.82,
+      });
+      setCoverUrl(result.dataUrl);
+      setCoverFileName(file.name);
+      setCoverSizeBytes(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'কভার ছবিটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingCover(false);
+    }
+  };
+
+  const handlePdfFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingPdf(true);
+    try {
+      const result = await readPdfToDataUrl(file);
+      setPdfUrl(result.dataUrl);
+      setPdfFileName(result.fileName);
+      setPdfSizeBytes(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'PDF ফাইলটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingPdf(false);
+    }
+  };
+
+  const handleClearCover = () => {
+    setCoverUrl('');
+    setCoverFileName('');
+    setCoverSizeBytes(null);
+  };
+
+  const handleClearPdf = () => {
+    setPdfUrl('');
+    setPdfFileName('');
+    setPdfSizeBytes(null);
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
@@ -50,12 +120,12 @@ export function AddBook() {
       setError('বইয়ের শিরোনাম এবং লেখকের নাম আবশ্যক।');
       return;
     }
-    if (!isValidHttpsUrl(coverUrl)) {
-      setError('বৈধ HTTPS কভার ছবির লিংক দিন (https:// দিয়ে শুরু হতে হবে)।');
+    if (!isValidImageSource(coverUrl)) {
+      setError('কভার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
       return;
     }
-    if (!isValidHttpsUrl(pdfUrl)) {
-      setError('বৈধ HTTPS PDF ফাইলের লিংক দিন (https:// দিয়ে শুরু হতে হবে)।');
+    if (!isValidPdfSource(pdfUrl)) {
+      setError('PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
       return;
     }
 
@@ -69,6 +139,7 @@ export function AddBook() {
         description: description.trim(),
         copyrightNote: copyrightNote.trim(),
         pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
+        fileSizeBytes: pdfSizeBytes ?? undefined,
         coverUrl: coverUrl.trim(),
         pdfUrl: pdfUrl.trim(),
         published: publishMode === 'publish',
@@ -87,7 +158,8 @@ export function AddBook() {
   const inputClass =
     'mt-1.5 min-h-[46px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15 dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9] dark:focus:border-[#C4A46B]';
 
-  const validPreview = isValidHttpsUrl(coverUrl);
+  const validPreview = isValidImageSource(coverUrl);
+  const hasUploadedPdf = pdfUrl.startsWith('data:application/pdf;base64,');
 
   return (
     <div className="max-w-2xl">
@@ -153,64 +225,190 @@ export function AddBook() {
           />
         </div>
 
-        {/* HTTPS Cover URL (Spark Plan — no paid Cloud Storage) */}
+        {/* Cover Image: Direct Upload or HTTPS URL */}
         <div>
-          <label
-            htmlFor="book-cover-url"
-            className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-          >
-            কভার ছবির HTTPS লিংক <span className="text-[#BA1A1A]">*</span>
-          </label>
-          <div className="relative">
-            <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
-            <input
-              id="book-cover-url"
-              type="url"
-              required
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="https://example.com/covers/book.webp"
-              className={`${inputClass} pl-10 font-mono text-[13px]`}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              বইয়ের কভার ছবি <span className="text-[#BA1A1A]">*</span>
+            </span>
+            <LiquidTabs<MediaMode>
+              ariaLabel="কভার ছবির মাধ্যম"
+              value={coverMode}
+              onChange={(mode) => {
+                setCoverMode(mode);
+                if (mode === 'url' && coverUrl.startsWith('data:')) {
+                  handleClearCover();
+                } else if (mode === 'upload' && coverUrl.startsWith('http')) {
+                  handleClearCover();
+                }
+              }}
+              options={[
+                { value: 'upload', label: 'ছবি আপলোড' },
+                { value: 'url', label: 'HTTPS লিংক' },
+              ]}
             />
           </div>
-          {validPreview && (
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
-              <img
-                src={coverUrl.trim()}
-                alt="কভার প্রিভিউ"
-                referrerPolicy="no-referrer"
-                className="h-20 w-14 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
-              />
-              <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                লাইভ কভার প্রিভিউ (Spark প্ল্যানের জন্য অনুমোদিত HTTPS লিংক)
+
+          {coverMode === 'upload' ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-6 text-center transition-colors hover:border-[#102447] hover:bg-[#E8EEF7]/40 dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+              <ImagePlus className="h-7 w-7 text-[#102447] dark:text-[#C4A46B]" />
+              <span className="mt-2 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                {processingCover ? 'ছবি সংকুচিত হচ্ছে...' : 'ফোন বা কম্পিউটার থেকে কভার ছবি বাছাই করুন'}
               </span>
+              <span className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                JPG, PNG বা WebP (স্বয়ংক্রিয়ভাবে হালকা সাইজে সংরক্ষিত হবে)
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleCoverFileChange(e)}
+                disabled={processingCover}
+                className="sr-only"
+              />
+            </label>
+          ) : (
+            <div className="relative">
+              <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
+              <input
+                id="book-cover-url"
+                type="url"
+                value={coverUrl}
+                onChange={(e) => {
+                  setCoverUrl(e.target.value);
+                  setCoverFileName('');
+                  setCoverSizeBytes(null);
+                }}
+                placeholder="https://example.com/covers/book.webp"
+                className={`${inputClass} pl-10 font-mono text-[13px]`}
+              />
+            </div>
+          )}
+
+          {validPreview && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={coverUrl.trim()}
+                  alt="কভার প্রিভিউ"
+                  referrerPolicy="no-referrer"
+                  className="h-20 w-14 shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                    {coverFileName || 'কভার প্রিভিউ প্রস্তুত'}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {coverSizeBytes
+                      ? `সংরক্ষণের সাইজ: ${formatFileSizeLabel(coverSizeBytes)}`
+                      : 'বৈধ HTTPS ছবির লিংক'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClearCover}
+                aria-label="কভার ছবি সরান"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A] hover:bg-[#FFDAD6]/40"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
           )}
         </div>
 
-        {/* HTTPS PDF URL */}
+        {/* PDF File: Direct Upload (<= 2 MB) or HTTPS URL */}
         <div>
-          <label
-            htmlFor="book-pdf-url"
-            className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-          >
-            PDF ফাইলের HTTPS লিংক <span className="text-[#BA1A1A]">*</span>
-          </label>
-          <div className="relative">
-            <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
-            <input
-              id="book-pdf-url"
-              type="url"
-              required
-              value={pdfUrl}
-              onChange={(e) => setPdfUrl(e.target.value)}
-              placeholder="https://example.com/books/book.pdf"
-              className={`${inputClass} pl-10 font-mono text-[13px]`}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              PDF ফাইল <span className="text-[#BA1A1A]">*</span>
+            </span>
+            <LiquidTabs<MediaMode>
+              ariaLabel="PDF ফাইলের মাধ্যম"
+              value={pdfMode}
+              onChange={(mode) => {
+                setPdfMode(mode);
+                if (mode === 'url' && pdfUrl.startsWith('data:')) {
+                  handleClearPdf();
+                } else if (mode === 'upload' && pdfUrl.startsWith('http')) {
+                  handleClearPdf();
+                }
+              }}
+              options={[
+                { value: 'upload', label: 'PDF আপলোড' },
+                { value: 'url', label: 'HTTPS লিংক' },
+              ]}
             />
           </div>
-          <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-            3D ফ্লিপবুক রিডারে পড়ার জন্য PDF হোস্টে CORS অনুমতি থাকা প্রয়োজন। সরাসরি ডাউনলোডও এই লিংক থেকেই হবে।
-          </p>
+
+          {pdfMode === 'upload' ? (
+            <>
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-6 text-center transition-colors hover:border-[#102447] hover:bg-[#E8EEF7]/40 dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+                <Upload className="h-7 w-7 text-[#102447] dark:text-[#C4A46B]" />
+                <span className="mt-2 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                  {processingPdf ? 'PDF ফাইল পড়া হচ্ছে...' : 'PDF ফাইল (.pdf) নির্বাচন করুন'}
+                </span>
+                <span className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  ফ্রি প্ল্যানে সরাসরি আপলোডের সীমা সর্বোচ্চ ২ MB
+                </span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => void handlePdfFileChange(e)}
+                  disabled={processingPdf}
+                  className="sr-only"
+                />
+              </label>
+
+              {hasUploadedPdf && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-600/25 bg-emerald-50/70 p-3 dark:bg-emerald-900/20">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FileText className="h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                        {pdfFileName || 'নির্বাচিত PDF ফাইল'}
+                      </p>
+                      <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
+                        {pdfSizeBytes ? formatFileSizeLabel(pdfSizeBytes) : 'আপলোডের জন্য প্রস্তুত'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClearPdf}
+                    aria-label="PDF ফাইল সরান"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A] hover:bg-[#FFDAD6]/40"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                ২ MB-এর বড় PDF ফাইল রাখতে পাশের “HTTPS লিংক” ট্যাবটি ব্যবহার করুন। সরাসরি আপলোডকৃত PDF আলাদা নোডে সংরক্ষিত হয়, তাই হোমপেজ দ্রুত লোড হবে।
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="relative">
+                <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
+                <input
+                  id="book-pdf-url"
+                  type="url"
+                  value={pdfUrl}
+                  onChange={(e) => {
+                    setPdfUrl(e.target.value);
+                    setPdfFileName('');
+                    setPdfSizeBytes(null);
+                  }}
+                  placeholder="https://example.com/books/book.pdf"
+                  className={`${inputClass} pl-10 font-mono text-[13px]`}
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                3D ফ্লিপবুক রিডারে পড়ার জন্য PDF হোস্টে CORS অনুমতি থাকা প্রয়োজন। সরাসরি ডাউনলোডও এই লিংক থেকেই হবে।
+              </p>
+            </>
+          )}
         </div>
 
         <div>

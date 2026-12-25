@@ -1,8 +1,12 @@
-import { Save } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ImagePlus, Save, X } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { BrandLogo } from '../components/common/BrandLogo.tsx';
+import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { fetchAdminSettings, updateAdminSettingsData } from '../services/api.ts';
+import { compressImageToDataUrl, formatFileSizeLabel } from '../utils/mediaUpload.ts';
+
+type MediaMode = 'upload' | 'url';
 
 export function Settings() {
   const { setSettings } = useSiteSettings();
@@ -19,7 +23,10 @@ export function Settings() {
   const [termsText, setTermsText] = useState('');
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
+  const [logoMode, setLogoMode] = useState<MediaMode>('upload');
   const [logoUrl, setLogoUrl] = useState('');
+  const [logoFileSize, setLogoFileSize] = useState<number | null>(null);
+  const [processingLogo, setProcessingLogo] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,6 +51,7 @@ export function Settings() {
         setTermsText(data.termsText || '');
         setMaintenanceMode(Boolean(data.maintenanceMode));
         setLogoUrl(data.siteLogoUrl);
+        if (data.siteLogoUrl.startsWith('http')) setLogoMode('url');
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'সেটিংস লোড করা যায়নি।');
       } finally {
@@ -55,6 +63,27 @@ export function Settings() {
       active = false;
     };
   }, []);
+
+  const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingLogo(true);
+    try {
+      const result = await compressImageToDataUrl(file, {
+        maxWidth: 512,
+        maxHeight: 512,
+        quality: 0.88,
+      });
+      setLogoUrl(result.dataUrl);
+      setLogoFileSize(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'লোগো ছবিটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingLogo(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -148,11 +177,22 @@ export function Settings() {
         </div>
 
         <div>
-          <span className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-            অফিশিয়াল লোগো
-          </span>
-          <div className="mt-1.5 flex items-center gap-4 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3.5 dark:border-[#253B5E] dark:bg-[#0B1526]">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#102447]">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              অফিশিয়াল লোগো
+            </span>
+            <LiquidTabs<MediaMode>
+              ariaLabel="লোগোর মাধ্যম"
+              value={logoMode}
+              onChange={setLogoMode}
+              options={[
+                { value: 'upload', label: 'ছবি আপলোড' },
+                { value: 'url', label: 'HTTPS লিংক' },
+              ]}
+            />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-4 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3.5 dark:border-[#253B5E] dark:bg-[#0B1526]">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#102447]">
               {displayLogo ? (
                 <img
                   src={displayLogo}
@@ -164,14 +204,57 @@ export function Settings() {
                 <BrandLogo compact hideText siteName={siteName} />
               )}
             </div>
-            <input
-              type="url"
-              value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-              placeholder="https://example.com/logo.png (খালি রাখলে অফিশিয়াল MB লোগো)"
-              className="min-h-[42px] flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3.5 font-mono text-[13px] text-[#0B192C] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
-            />
+
+            {logoMode === 'upload' ? (
+              <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#102447]/25 bg-white px-4 text-sm font-semibold text-[#102447] hover:bg-[#E8EEF7]/60 dark:border-[#3A5580] dark:bg-[#162C4E] dark:text-[#F1F5F9]">
+                  <ImagePlus className="h-4 w-4" />
+                  <span>{processingLogo ? 'প্রক্রিয়া হচ্ছে...' : 'লোগো আপলোড করুন'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handleLogoUpload(e)}
+                    disabled={processingLogo}
+                    className="sr-only"
+                  />
+                </label>
+                {logoFileSize && (
+                  <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {formatFileSizeLabel(logoFileSize)}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <input
+                type="url"
+                value={logoUrl.startsWith('data:') ? '' : logoUrl}
+                onChange={(e) => {
+                  setLogoUrl(e.target.value);
+                  setLogoFileSize(null);
+                }}
+                placeholder="https://example.com/logo.png"
+                className="min-h-[42px] flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3.5 font-mono text-[13px] text-[#0B192C] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
+              />
+            )}
+
+            {displayLogo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoUrl('');
+                  setLogoFileSize(null);
+                }}
+                aria-label="ডিফল্ট লোগোতে ফিরুন"
+                title="ডিফল্ট MB লোগো ব্যবহার করুন"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
+          <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            খালি রাখলে অফিশিয়াল MB লোগো প্রদর্শিত হবে।
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

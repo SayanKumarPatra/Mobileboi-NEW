@@ -14,6 +14,7 @@ import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchHomeData, fetchPublicBookDetail, trackBookDownloadCount } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
+import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 
 function formatFileSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return 'অজানা';
@@ -85,7 +86,7 @@ export function BookDetails() {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
     trackBookDownloadCount(book.slug);
     recordDownload({
@@ -96,6 +97,9 @@ export function BookDetails() {
       fileSizeBytes: book.fileSizeBytes,
       status: 'completed',
     });
+    if (triggerPdfDownload(book.pdfUrl, `${book.slug}.pdf`)) {
+      event.preventDefault();
+    }
   };
 
   if (loading) {
@@ -189,7 +193,7 @@ export function BookDetails() {
             </Link>
 
             <a
-              href={book.pdfUrl.startsWith('/api/') ? `${book.pdfUrl}?download=1` : book.pdfUrl}
+              href={book.pdfUrl.startsWith('data:') ? '#' : book.pdfUrl}
               target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
               rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
               download={`${book.slug}.pdf`}

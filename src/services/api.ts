@@ -24,11 +24,16 @@ import {
   formatFirebaseAuthError,
   googleProvider,
   handleDatabaseError,
-  isValidHttpsUrl,
   OperationType,
   rtdb,
   sanitizeLinkUrl,
 } from '../lib/firebase.ts';
+import {
+  isRtdbPdfPointer,
+  isValidImageSource,
+  isValidPdfSource,
+  RTDB_PDF_POINTER_PREFIX,
+} from '../utils/mediaUpload.ts';
 import type {
   AdSlotConfig,
   AdminAuthStatus,
@@ -458,6 +463,28 @@ export async function fetchPublicBookDetail(
 
   const book = normalizeBook(safeSlug, raw);
 
+  if (isRtdbPdfPointer(book.pdfUrl)) {
+    const fileKey = sanitizeKey(book.pdfUrl.slice(RTDB_PDF_POINTER_PREFIX.length) || safeSlug);
+    let fileSnap;
+    try {
+      fileSnap = await get(ref(rtdb, `bookFiles/${fileKey}`));
+    } catch (err) {
+      handleDatabaseError(err, OperationType.GET, `bookFiles/${fileKey}`);
+    }
+    if (!fileSnap.exists()) {
+      throw new Error('বইটির PDF ফাইলটি পাওয়া যায়নি।');
+    }
+    const fileData = fileSnap.val() as Record<string, unknown>;
+    const dataUrl = typeof fileData.dataUrl === 'string' ? fileData.dataUrl : '';
+    if (!dataUrl.startsWith('data:application/pdf;base64,')) {
+      throw new Error('বইটির PDF ফাইলটি সঠিক ফরম্যাটে নেই।');
+    }
+    book.pdfUrl = dataUrl;
+    if (typeof fileData.sizeBytes === 'number' && fileData.sizeBytes > 0) {
+      book.fileSizeBytes = fileData.sizeBytes;
+    }
+  }
+
   const relatedSnap = await get(
     query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))
   ).catch(() => null);
@@ -664,7 +691,24 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
   } catch (err) {
     throw new Error(formatFirebaseAuthError(err));
   }
-  const isAdmin = await checkIsAdminUid(cred.user.uid);
+
+  let snap;
+  try {
+    snap = await get(ref(rtdb, `admins/${cred.user.uid}`));
+  } catch (err) {
+    await signOut(auth).catch(() => {});
+    const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+    if (msg.includes('permission_denied') || msg.includes('permission denied')) {
+      throw new Error(
+        'ডেটাবেস Rules এখনো Publish হয়নি। Firebase Console → Realtime Database → Rules-এ database.rules.json পেস্ট করে Publish করুন।'
+      );
+    }
+    throw new Error('ডেটাবেস যাচাই করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।');
+  }
+
+  const val = snap.exists() ? snap.val() : null;
+  const isAdmin =
+    val === true || (!!val && typeof val === 'object' && (val as Record<string, unknown>).active === true);
   if (!isAdmin) {
     await signOut(auth).catch(() => {});
     throw new Error('প্রবেশের অনুমতি নেই। অনুমোদিত ইমেইল ও পাসওয়ার্ড ব্যবহার করুন।');
@@ -752,6 +796,7 @@ export interface BookInputPayload {
   description?: string;
   copyrightNote?: string;
   pageCount?: number | null;
+  fileSizeBytes?: number;
   coverUrl: string;
   pdfUrl: string;
   published: boolean;
@@ -764,11 +809,11 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
   if (!payload.title.trim() || !payload.author.trim()) {
     throw new Error('বইয়ের শিরোনাম এবং লেখকের নাম আবশ্যক।');
   }
-  if (!isValidHttpsUrl(payload.coverUrl)) {
-    throw new Error('বৈধ HTTPS কভার ইমেজ URL দিন (https:// দিয়ে শুরু হতে হবে)।');
+  if (!isValidImageSource(payload.coverUrl)) {
+    throw new Error('কভার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
-  if (!isValidHttpsUrl(payload.pdfUrl)) {
-    throw new Error('বৈধ HTTPS PDF URL দিন (https:// দিয়ে শুরু হতে হবে)।');
+  if (!isValidPdfSource(payload.pdfUrl)) {
+    throw new Error('PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
   }
 
   const baseSlug = makeSlug(payload.title);
@@ -778,8 +823,30 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     slug = `${baseSlug}-${Date.now().toString().slice(-5)}`;
   }
 
+  const rawPdf = payload.pdfUrl.trim();
+  let storedPdfUrl = rawPdf;
+  let storedFileSizeBytes = payload.fileSizeBytes;
+
+  if (rawPdf.startsWith('data:application/pdf;base64,')) {
+    const approxBytes =
+      payload.fileSizeBytes && payload.fileSizeBytes > 0
+        ? payload.fileSizeBytes
+        : Math.round(((rawPdf.split(',')[1] || '').length * 3) / 4);
+    try {
+      await set(ref(rtdb, `bookFiles/${slug}`), {
+        dataUrl: rawPdf,
+        sizeBytes: approxBytes,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleDatabaseError(err, OperationType.WRITE, `bookFiles/${slug}`);
+    }
+    storedPdfUrl = `${RTDB_PDF_POINTER_PREFIX}${slug}`;
+    storedFileSizeBytes = approxBytes;
+  }
+
   const numericId = Date.now();
-  const docData = {
+  const docData: Record<string, unknown> = {
     id: numericId,
     slug,
     title: payload.title.trim().slice(0, 200),
@@ -787,10 +854,10 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     authorBio: (payload.authorBio ?? '').trim().slice(0, 2000),
     description: (payload.description ?? '').trim().slice(0, 4000),
     copyrightNote: (payload.copyrightNote ?? '').trim().slice(0, 500),
-    coverKey: payload.coverUrl.trim(),
+    coverKey: payload.coverUrl.trim().startsWith('data:image/') ? `rtdb-cover:${slug}` : payload.coverUrl.trim(),
     coverUrl: payload.coverUrl.trim(),
-    pdfKey: payload.pdfUrl.trim(),
-    pdfUrl: payload.pdfUrl.trim(),
+    pdfKey: storedPdfUrl,
+    pdfUrl: storedPdfUrl,
     pageCount: payload.pageCount && payload.pageCount > 0 ? payload.pageCount : null,
     fileFormat: 'PDF',
     chapters: payload.chapters.filter((c) => c.title.trim()).slice(0, 100),
@@ -803,6 +870,10 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     updatedAt: serverTimestamp(),
   };
 
+  if (storedFileSizeBytes && storedFileSizeBytes > 0) {
+    docData.fileSizeBytes = storedFileSizeBytes;
+  }
+
   try {
     await set(ref(rtdb, `books/${slug}`), docData);
     return normalizeBook(slug, {
@@ -811,6 +882,9 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
       updatedAt: Date.now(),
     });
   } catch (err) {
+    if (rawPdf.startsWith('data:application/pdf;base64,')) {
+      await remove(ref(rtdb, `bookFiles/${slug}`)).catch(() => {});
+    }
     handleDatabaseError(err, OperationType.CREATE, `books/${slug}`);
   }
 }
@@ -840,22 +914,52 @@ export async function updateBookInFirestore(
     updates.chapters = payload.chapters.filter((c) => c.title.trim()).slice(0, 100);
 
   if (payload.coverUrl !== undefined && payload.coverUrl.trim()) {
-    if (!isValidHttpsUrl(payload.coverUrl)) {
-      throw new Error('বৈধ HTTPS কভার ইমেজ URL দিন।');
+    if (!isValidImageSource(payload.coverUrl)) {
+      throw new Error('বৈধ কভার ছবি আপলোড করুন অথবা HTTPS লিংক দিন।');
     }
-    updates.coverUrl = payload.coverUrl.trim();
-    updates.coverKey = payload.coverUrl.trim();
+    const cleanCover = payload.coverUrl.trim();
+    updates.coverUrl = cleanCover;
+    updates.coverKey = cleanCover.startsWith('data:image/') ? `rtdb-cover:${found.key}` : cleanCover;
   }
+
+  let shouldDeleteOldBookFile = false;
   if (payload.pdfUrl !== undefined && payload.pdfUrl.trim()) {
-    if (!isValidHttpsUrl(payload.pdfUrl)) {
-      throw new Error('বৈধ HTTPS PDF URL দিন।');
+    const cleanPdf = payload.pdfUrl.trim();
+    if (!isValidPdfSource(cleanPdf)) {
+      throw new Error('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা HTTPS লিংক দিন।');
     }
-    updates.pdfUrl = payload.pdfUrl.trim();
-    updates.pdfKey = payload.pdfUrl.trim();
+    if (cleanPdf.startsWith('data:application/pdf;base64,')) {
+      const approxBytes =
+        payload.fileSizeBytes && payload.fileSizeBytes > 0
+          ? payload.fileSizeBytes
+          : Math.round(((cleanPdf.split(',')[1] || '').length * 3) / 4);
+      try {
+        await set(ref(rtdb, `bookFiles/${found.key}`), {
+          dataUrl: cleanPdf,
+          sizeBytes: approxBytes,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleDatabaseError(err, OperationType.WRITE, `bookFiles/${found.key}`);
+      }
+      const pointer = `${RTDB_PDF_POINTER_PREFIX}${found.key}`;
+      updates.pdfUrl = pointer;
+      updates.pdfKey = pointer;
+      updates.fileSizeBytes = approxBytes;
+    } else {
+      updates.pdfUrl = cleanPdf;
+      updates.pdfKey = cleanPdf;
+      if (!isRtdbPdfPointer(cleanPdf) && isRtdbPdfPointer(found.book.pdfUrl)) {
+        shouldDeleteOldBookFile = true;
+      }
+    }
   }
 
   try {
     await update(ref(rtdb, `books/${found.key}`), updates);
+    if (shouldDeleteOldBookFile) {
+      await remove(ref(rtdb, `bookFiles/${found.key}`)).catch(() => {});
+    }
     const updatedSnap = await get(ref(rtdb, `books/${found.key}`));
     return normalizeBook(found.key, (updatedSnap.val() as Record<string, unknown>) || {});
   } catch (err) {
@@ -874,6 +978,7 @@ export async function deleteBook(id: number): Promise<void> {
   const found = await findBookById(id);
   if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
   try {
+    await remove(ref(rtdb, `bookFiles/${found.key}`)).catch(() => {});
     await remove(ref(rtdb, `books/${found.key}`));
   } catch (err) {
     handleDatabaseError(err, OperationType.DELETE, `books/${found.key}`);
@@ -937,8 +1042,8 @@ export async function createBannerFromData(payload: {
 }): Promise<BannerItem> {
   if (!payload.title.trim()) throw new Error('ব্যানারের শিরোনাম আবশ্যক।');
   const safeImg = payload.imageUrl.trim();
-  if (safeImg && !isValidHttpsUrl(safeImg)) {
-    throw new Error('ব্যানার ছবির জন্য বৈধ HTTPS URL দিন।');
+  if (safeImg && !isValidImageSource(safeImg)) {
+    throw new Error('ব্যানার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
   const id = Date.now();
   const docId = `banner-${id}`;
@@ -1131,8 +1236,8 @@ export async function fetchAdminSettings(): Promise<SiteSettings> {
 }
 
 export async function updateAdminSettingsData(data: Partial<SiteSettings>): Promise<SiteSettings> {
-  if (data.siteLogoUrl && data.siteLogoUrl.trim() && !isValidHttpsUrl(data.siteLogoUrl)) {
-    throw new Error('লোগোর জন্য বৈধ HTTPS URL দিন।');
+  if (data.siteLogoUrl && data.siteLogoUrl.trim() && !isValidImageSource(data.siteLogoUrl)) {
+    throw new Error('লোগো ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
   const merged: SiteSettings = {
     ...DEFAULT_SITE_SETTINGS,

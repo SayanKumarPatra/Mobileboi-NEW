@@ -3,12 +3,16 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
+  ImagePlus,
+  Link2,
   Plus,
   Save,
   Trash2,
+  X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
+import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import {
   createBannerFromData,
   deleteBanner,
@@ -17,6 +21,13 @@ import {
   updateBanner,
 } from '../services/api.ts';
 import type { BannerItem, HomepageSectionConfig } from '../types/index.ts';
+import {
+  compressImageToDataUrl,
+  formatFileSizeLabel,
+  isValidImageSource,
+} from '../utils/mediaUpload.ts';
+
+type MediaMode = 'upload' | 'url';
 
 export function HomepageManagement() {
   const [banners, setBanners] = useState<BannerItem[]>([]);
@@ -31,7 +42,11 @@ export function HomepageManagement() {
   const [subtitle, setSubtitle] = useState('');
   const [ctaLabel, setCtaLabel] = useState('বই দেখুন');
   const [ctaUrl, setCtaUrl] = useState('/explore');
+  const [bannerImageMode, setBannerImageMode] = useState<MediaMode>('upload');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
+  const [bannerImageFileName, setBannerImageFileName] = useState('');
+  const [bannerImageSize, setBannerImageSize] = useState<number | null>(null);
+  const [processingBannerImage, setProcessingBannerImage] = useState(false);
   const [creatingBanner, setCreatingBanner] = useState(false);
   const [bannerToDelete, setBannerToDelete] = useState<BannerItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -84,6 +99,34 @@ export function HomepageManagement() {
     }
   };
 
+  const handleBannerImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setProcessingBannerImage(true);
+    try {
+      const result = await compressImageToDataUrl(file, {
+        maxWidth: 1200,
+        maxHeight: 540,
+        quality: 0.82,
+      });
+      setBannerImageUrl(result.dataUrl);
+      setBannerImageFileName(file.name);
+      setBannerImageSize(result.sizeBytes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ব্যানার ছবিটি প্রক্রিয়া করা যায়নি।');
+    } finally {
+      setProcessingBannerImage(false);
+    }
+  };
+
+  const handleClearBannerImage = () => {
+    setBannerImageUrl('');
+    setBannerImageFileName('');
+    setBannerImageSize(null);
+  };
+
   const handleCreateBanner = async (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim()) {
@@ -107,7 +150,7 @@ export function HomepageManagement() {
       setSubtitle('');
       setCtaLabel('বই দেখুন');
       setCtaUrl('/explore');
-      setBannerImageUrl('');
+      handleClearBannerImage();
       setSuccess('নতুন ব্যানার যুক্ত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ব্যানার যুক্ত করা যায়নি।');
@@ -401,16 +444,92 @@ export function HomepageManagement() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-            ব্যানার ছবির HTTPS URL (ঐচ্ছিক)
-          </label>
-          <input
-            type="url"
-            value={bannerImageUrl}
-            onChange={(e) => setBannerImageUrl(e.target.value)}
-            placeholder="https://example.com/banner.webp"
-            className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-          />
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              ব্যানার ছবি (ঐচ্ছিক)
+            </span>
+            <LiquidTabs<MediaMode>
+              ariaLabel="ব্যানার ছবির মাধ্যম"
+              value={bannerImageMode}
+              onChange={(mode) => {
+                setBannerImageMode(mode);
+                if (mode === 'url' && bannerImageUrl.startsWith('data:')) {
+                  handleClearBannerImage();
+                } else if (mode === 'upload' && bannerImageUrl.startsWith('http')) {
+                  handleClearBannerImage();
+                }
+              }}
+              options={[
+                { value: 'upload', label: 'ছবি আপলোড' },
+                { value: 'url', label: 'HTTPS লিংক' },
+              ]}
+            />
+          </div>
+
+          {bannerImageMode === 'upload' ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-5 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+              <ImagePlus className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
+              <span className="mt-1.5 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                {processingBannerImage ? 'ব্যানার ছবি সংকুচিত হচ্ছে...' : 'ব্যানার ছবি আপলোড করুন'}
+              </span>
+              <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                JPG, PNG বা WebP (প্রস্থ ১২০০px পর্যন্ত স্বয়ংক্রিয়ভাবে রিসাইজ হবে)
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleBannerImageUpload(e)}
+                disabled={processingBannerImage}
+                className="sr-only"
+              />
+            </label>
+          ) : (
+            <div className="relative">
+              <Link2 className="pointer-events-none absolute top-[18px] left-3.5 h-4 w-4 text-[#64748B]" />
+              <input
+                type="url"
+                value={bannerImageUrl}
+                onChange={(e) => {
+                  setBannerImageUrl(e.target.value);
+                  setBannerImageFileName('');
+                  setBannerImageSize(null);
+                }}
+                placeholder="https://example.com/banner.webp"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 pl-10 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
+              />
+            </div>
+          )}
+
+          {isValidImageSource(bannerImageUrl) && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={bannerImageUrl.trim()}
+                  alt="ব্যানার প্রিভিউ"
+                  referrerPolicy="no-referrer"
+                  className="h-14 w-28 shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                    {bannerImageFileName || 'ব্যানার প্রিভিউ'}
+                  </p>
+                  {bannerImageSize && (
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      সাইজ: {formatFileSizeLabel(bannerImageSize)}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClearBannerImage}
+                aria-label="ব্যানার ছবি সরান"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         <button

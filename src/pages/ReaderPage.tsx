@@ -14,6 +14,7 @@ import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchPublicBookBySlug, trackBookDownloadCount } from '../services/api.ts';
 import type { Book, ReaderTheme } from '../types/index.ts';
+import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 
 const READER_THEME_KEY = 'mobileboi_reader_theme';
 
@@ -110,7 +111,7 @@ export function ReaderPage() {
     [book, recordReadingProgress]
   );
 
-  const handleDownloadClick = () => {
+  const handleDownloadClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
     trackBookDownloadCount(book.slug);
     recordDownload({
@@ -121,6 +122,9 @@ export function ReaderPage() {
       fileSizeBytes: book.fileSizeBytes,
       status: 'completed',
     });
+    if (triggerPdfDownload(book.pdfUrl, `${book.slug}.pdf`)) {
+      event.preventDefault();
+    }
   };
 
   const surfaceClass =
@@ -218,7 +222,7 @@ export function ReaderPage() {
               </div>
 
               <a
-                href={book.pdfUrl.startsWith('/api/') ? `${book.pdfUrl}?download=1` : book.pdfUrl}
+                href={book.pdfUrl.startsWith('data:') ? '#' : book.pdfUrl}
                 target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
                 rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
                 download={`${book.slug}.pdf`}

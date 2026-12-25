@@ -14,6 +14,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReaderTheme } from '../../types/index.ts';
+import { dataUrlToUint8Array } from '../../utils/mediaUpload.ts';
 import { playPageFlipSound, unlockFlipAudio } from '../../utils/pageFlipSound.ts';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -245,11 +246,15 @@ export function FlipbookReader({
       setTotalPages(0);
 
       try {
-        const loadingTask = pdfjsLib.getDocument({
-          url: pdfUrl,
-          rangeChunkSize: 65536,
-          withCredentials: true,
-        });
+        const loadingTask = pdfUrl.startsWith('data:application/pdf;base64,')
+          ? pdfjsLib.getDocument({
+              data: dataUrlToUint8Array(pdfUrl),
+            })
+          : pdfjsLib.getDocument({
+              url: pdfUrl,
+              rangeChunkSize: 65536,
+              withCredentials: false,
+            });
         loadingTaskRef.current = loadingTask;
 
         const pdfDoc = await loadingTask.promise;

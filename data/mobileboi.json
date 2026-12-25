@@ -1,0 +1,248 @@
+{
+  "books": [
+    {
+      "id": 1,
+      "slug": "gitanjali",
+      "title": "গীতাঞ্জলি",
+      "author": "রবীন্দ্রনাথ ঠাকুর",
+      "description": "রবীন্দ্রনাথ ঠাকুরের নোবেল পুরস্কারপ্রাপ্ত কালজয়ী কাব্যগ্রন্থ। ভক্তি, প্রকৃতি ও মানবতাবাদের অসাধারণ সুর ও বাণীতে সমৃদ্ধ।",
+      "cover_key": "covers/gitanjali.jpg",
+      "pdf_key": "books/gitanjali.pdf",
+      "page_count": 8,
+      "published": 1,
+      "is_featured": 1,
+      "created_at": "2026-12-20T09:00:00.000Z",
+      "updated_at": "2026-12-20T09:00:00.000Z",
+      "views_count": 1
+    },
+    {
+      "id": 2,
+      "slug": "pather-panchali",
+      "title": "পথের পাঁচালী",
+      "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+      "description": "গ্রামবাংলার নিসর্গ, শৈশবের বিস্ময় ও অপু-দুর্গার অবিস্মরণীয় জীবনগাথা নিয়ে রচিত বাংলা সাহিত্যের অনন্য উপন্যাস।",
+      "cover_key": "covers/pather-panchali.jpg",
+      "pdf_key": "books/pather-panchali.pdf",
+      "page_count": 6,
+      "published": 1,
+      "is_featured": 0,
+      "created_at": "2026-12-18T09:00:00.000Z",
+      "updated_at": "2026-12-18T09:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "slug": "shesher-kobita",
+      "title": "শেষের কবিতা",
+      "author": "রবীন্দ্রনাথ ঠাকুর",
+      "description": "শিলং-এর কুয়াশাঘেরা পাহাড়ে অমিত ও লাবণ্যের প্রেম, দর্শন এবং কাব্যিক সংলাপের অনবদ্য উপন্যাস।",
+      "cover_key": "covers/shesher-kobita.jpg",
+      "pdf_key": "books/shesher-kobita.pdf",
+      "page_count": 6,
+      "published": 1,
+      "is_featured": 0,
+      "created_at": "2026-12-16T09:00:00.000Z",
+      "updated_at": "2026-12-16T09:00:00.000Z"
+    },
+    {
+      "id": 4,
+      "slug": "agnibeena",
+      "title": "অগ্নিবীণা",
+      "author": "কাজী নজরুল ইসলাম",
+      "description": "বিদ্রোহ, সাম্য ও নবজাগরণের অগ্নিমন্ত্রে রচিত কাজী নজরুল ইসলামের প্রথম ও সর্বাধিক পরিচিত কাব্যগ্রন্থ।",
+      "cover_key": "covers/agnibeena.jpg",
+      "pdf_key": "books/agnibeena.pdf",
+      "page_count": 6,
+      "published": 1,
+      "is_featured": 0,
+      "created_at": "2026-12-14T09:00:00.000Z",
+      "updated_at": "2026-12-14T09:00:00.000Z"
+    },
+    {
+      "id": 5,
+      "slug": "aranyak",
+      "title": "আরণ্যক",
+      "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+      "description": "অরণ্যের নিস্তব্ধতা, প্রকৃতির রূপ-রস ও মানুষের অস্তিত্বের গভীর উপলব্ধিময় এক অনন্য সাহিত্যকীর্তি।",
+      "cover_key": "covers/aranyak.jpg",
+      "pdf_key": "books/aranyak.pdf",
+      "page_count": 6,
+      "published": 1,
+      "is_featured": 1,
+      "created_at": "2026-12-12T09:00:00.000Z",
+      "updated_at": "2026-12-12T09:00:00.000Z"
+    },
+    {
+      "id": 6,
+      "slug": "padma-nodir-majhi",
+      "title": "পদ্মা নদীর মাঝি",
+      "author": "মানিক বন্দ্যোপাধ্যায়",
+      "description": "পদ্মা পাড়ের জেলেদের জীবনসংগ্রাম, স্বপ্ন ও বাস্তবতার নির্মোহ চিত্রায়ণ নিয়ে রচিত কালজয়ী উপন্যাস।",
+      "cover_key": "covers/padma-nodir-majhi.jpg",
+      "pdf_key": "books/padma-nodir-majhi.pdf",
+      "page_count": 6,
+      "published": 1,
+      "is_featured": 1,
+      "created_at": "2026-12-10T09:00:00.000Z",
+      "updated_at": "2026-12-10T09:00:00.000Z"
+    },
+    {
+      "id": 7,
+      "slug": "chander-pahar",
+      "title": "চাঁদের পাহাড়",
+      "author": "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+      "description": "আফ্রিকার গভীর অরণ্য ও পর্বতমালায় শঙ্করের দুঃসাহসিক অভিযানের রোমাঞ্চকর উপন্যাস।",
+      "cover_key": "covers/chander-pahar.jpg",
+      "pdf_key": "books/chander-pahar.pdf",
+      "page_count": 4,
+      "published": 0,
+      "is_featured": 0,
+      "created_at": "2026-12-15T09:00:00.000Z",
+      "updated_at": "2026-12-15T09:00:00.000Z"
+    }
+  ],
+  "admins": [],
+  "users": [],
+  "banners": [
+    {
+      "id": 1,
+      "title": "বাংলা সাহিত্যের অমূল্য সংগ্রহ",
+      "subtitle": "সম্পূর্ণ বিনামূল্যে পড়ুন ও মূল PDF ডাউনলোড করুন।",
+      "ctaLabel": "বই দেখুন",
+      "ctaUrl": "/explore",
+      "imageUrl": "/api/books/gitanjali/cover",
+      "active": true,
+      "orderIndex": 0
+    },
+    {
+      "id": 2,
+      "title": "ক্লাসিক উপন্যাসের নতুন অভিজ্ঞতা",
+      "subtitle": "৩ডি ফ্লিপবুক রিডারে স্বাচ্ছন্দ্যে পাতা উল্টে পড়ুন।",
+      "ctaLabel": "পড়া শুরু করুন",
+      "ctaUrl": "/book/pather-panchali",
+      "imageUrl": "/api/books/pather-panchali/cover",
+      "active": true,
+      "orderIndex": 1
+    },
+    {
+      "id": 3,
+      "title": "নিজের ডিজিটাল পাঠাগার গড়ুন",
+      "subtitle": "পছন্দের বই সংরক্ষণ করুন এবং যেখানে থেমেছিলেন সেখান থেকে পড়ুন।",
+      "ctaLabel": "লাইব্রেরি দেখুন",
+      "ctaUrl": "/library",
+      "imageUrl": "/api/books/aranyak/cover",
+      "active": true,
+      "orderIndex": 2
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1,
+      "title": "MOBILE BOI-তে স্বাগতম",
+      "message": "এখন গেস্ট মোডেও সংরক্ষিত বই ও পড়ার অগ্রগতি স্বয়ংক্রিয়ভাবে সংরক্ষণ করতে পারবেন।",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "active": true
+    }
+  ],
+  "homepage_sections": [
+    {
+      "id": "banners",
+      "label": "স্লাইডিং ব্যানার",
+      "visible": true,
+      "orderIndex": 0
+    },
+    {
+      "id": "continueReading",
+      "label": "পড়া চালিয়ে যান",
+      "visible": true,
+      "orderIndex": 1
+    },
+    {
+      "id": "popular",
+      "label": "জনপ্রিয় বই",
+      "visible": true,
+      "orderIndex": 2
+    },
+    {
+      "id": "newBooks",
+      "label": "নতুন সংযোজন",
+      "visible": true,
+      "orderIndex": 3
+    },
+    {
+      "id": "featured",
+      "label": "নির্বাচিত বই",
+      "visible": true,
+      "orderIndex": 4
+    },
+    {
+      "id": "adSlot",
+      "label": "বিজ্ঞাপন স্লট",
+      "visible": false,
+      "orderIndex": 5
+    }
+  ],
+  "ads_config": {
+    "enabled": false,
+    "homeBelowBanner": false,
+    "homeMidFeed": false,
+    "exploreFeed": false,
+    "bookDetailsBottom": false,
+    "providerName": "",
+    "adLabel": "বিজ্ঞাপন",
+    "adTitle": "",
+    "adDescription": "",
+    "adTargetUrl": ""
+  },
+  "site_settings": [
+    {
+      "id": 1,
+      "setting_key": "siteName",
+      "setting_value": "MobileBoi",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 2,
+      "setting_key": "siteLogoKey",
+      "setting_value": "",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 3,
+      "setting_key": "contactEmail",
+      "setting_value": "contact@mobileboi.org",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 4,
+      "setting_key": "facebookUrl",
+      "setting_value": "https://facebook.com/mobileboi",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 5,
+      "setting_key": "youtubeUrl",
+      "setting_value": "https://youtube.com/@mobileboi",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 6,
+      "setting_key": "twitterUrl",
+      "setting_value": "https://x.com/mobileboi",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    },
+    {
+      "id": 7,
+      "setting_key": "footerTagline",
+      "setting_value": "বিনামূল্যে বাংলা ই-বুক পড়া ও PDF ডাউনলোডের ডিজিটাল পাঠাগার।",
+      "updated_at": "2026-12-25T07:25:33.708Z"
+    }
+  ],
+  "counters": {
+    "books": 7,
+    "admins": 0,
+    "users": 0,
+    "banners": 3,
+    "notifications": 1,
+    "site_settings": 7
+  }
+}

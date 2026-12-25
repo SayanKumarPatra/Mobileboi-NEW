@@ -1,0 +1,304 @@
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, UserCircle2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
+import { useAppState } from '../hooks/useAppState.tsx';
+import { requestPasswordHelp } from '../services/api.ts';
+
+type AuthMode = 'login' | 'register';
+
+export function AuthPage() {
+  const navigate = useNavigate();
+  const { login, register, completeOnboardingAsGuest, showToast } = useAppState();
+
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
+
+  const handleGuestContinue = () => {
+    completeOnboardingAsGuest();
+    navigate('/', { replace: true });
+  };
+
+  const handleForgot = async () => {
+    setError('');
+    const msg = await requestPasswordHelp(email);
+    setInfoMessage(msg);
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setInfoMessage('');
+
+    if (mode === 'register') {
+      if (!name.trim()) {
+        setError('আপনার নাম লিখুন।');
+        return;
+      }
+      if (password.length < 6) {
+        setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('পাসওয়ার্ড দুটি মিলছে না।');
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await login(email.trim(), password);
+      } else {
+        await register(name.trim(), email.trim(), password);
+      }
+      if (rememberMe) {
+        try {
+          localStorage.setItem('mobileboi_onboarding_done', '1');
+        } catch {
+          // ignore
+        }
+      }
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'প্রবেশ সম্পন্ন করা যায়নি।');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F7F8FA] text-[#0B192C]">
+      {/* Curved Deep Navy Header */}
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#17365D] via-[#102447] to-[#0B192C] px-5 pt-6 pb-14 text-white">
+        <div className="mx-auto flex max-w-md items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="পিছনে ফিরে যান"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <span className="text-xs font-medium text-white/75">
+            {mode === 'login' ? 'অ্যাকাউন্টে প্রবেশ' : 'নতুন অ্যাকাউন্ট'}
+          </span>
+          <span className="w-10" />
+        </div>
+
+        <div className="mt-5 flex justify-center">
+          <img
+            src="/assets/aistudio/MB_LOGO__526c0376.png"
+            alt="MOBILE BOI"
+            referrerPolicy="no-referrer"
+            className="h-14 w-auto object-contain sm:h-16"
+          />
+        </div>
+
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 80"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute right-0 -bottom-1 left-0 h-10 w-full text-[#F7F8FA]"
+        >
+          <path d="M0 30C420 85 1020 -10 1440 35V80H0V30Z" fill="currentColor" />
+        </svg>
+      </div>
+
+      {/* Main Card */}
+      <div className="mx-auto -mt-4 max-w-md px-5 pb-12">
+        <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-[0_12px_32px_rgba(16,36,71,0.06)]">
+          <LiquidTabs<AuthMode>
+            ariaLabel="লগইন বা নতুন অ্যাকাউন্ট নির্বাচন"
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setError('');
+              setInfoMessage('');
+            }}
+            options={[
+              { value: 'login', label: 'লগইন' },
+              { value: 'register', label: 'নতুন অ্যাকাউন্ট' },
+            ]}
+          />
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-4 py-3 text-sm font-medium text-[#93000A]"
+              >
+                {error}
+              </div>
+            )}
+
+            {infoMessage && (
+              <div
+                role="status"
+                className="rounded-xl border border-[#102447]/20 bg-[#E8EEF7] px-4 py-3 text-sm font-medium text-[#102447]"
+              >
+                {infoMessage}
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="auth-name" className="sr-only">
+                  আপনার নাম
+                </label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                  <input
+                    id="auth-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="আপনার নাম"
+                    className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] pr-4 pl-10 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="auth-email" className="sr-only">
+                ইমেইল ঠিকানা
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ইমেইল ঠিকানা"
+                  className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] pr-4 pl-10 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="sr-only">
+                পাসওয়ার্ড
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={mode === 'register' ? 6 : 1}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="পাসওয়ার্ড"
+                  className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] pr-11 pl-10 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                  className="absolute top-1/2 right-1.5 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#E2E8F0]/60"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="auth-confirm" className="sr-only">
+                  পাসওয়ার্ড নিশ্চিত করুন
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                  <input
+                    id="auth-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                    className="min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] pr-4 pl-10 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mode === 'login' && (
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[#475569]">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#102447]"
+                  />
+                  <span>আমাকে মনে রাখুন</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleForgot()}
+                  className="font-semibold text-[#17365D] hover:underline"
+                >
+                  পাসওয়ার্ড ভুলে গেছেন?
+                </button>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-2 inline-flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#102447] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(16,36,71,0.18)] transition-colors hover:bg-[#17365D] disabled:opacity-60"
+            >
+              {submitting
+                ? 'অপেক্ষা করুন...'
+                : mode === 'login'
+                  ? 'লগইন করুন'
+                  : 'অ্যাকাউন্ট তৈরি করুন'}
+            </button>
+          </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-[1px] flex-1 bg-[#E2E8F0]" />
+            <span className="text-xs font-medium text-[#64748B]">অথবা</span>
+            <span className="h-[1px] flex-1 bg-[#E2E8F0]" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGuestContinue}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#E8EEF7]/75 px-4 py-3 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#E8EEF7]"
+          >
+            <UserCircle2 className="h-4 w-4" />
+            <span>অ্যাকাউন্ট ছাড়াই ব্যবহার করুন</span>
+          </button>
+
+          <p className="mt-5 text-center text-xs text-[#64748B]">
+            অ্যাডমিন প্যানেলে প্রবেশ করতে{' '}
+            <Link
+              to="/admin/login"
+              onClick={() => showToast('অ্যাডমিন লগইন খুলছে')}
+              className="font-semibold text-[#102447] underline-offset-2 hover:underline"
+            >
+              এখানে ক্লিক করুন
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

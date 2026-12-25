@@ -1,0 +1,347 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  fetchReaderMe,
+  loginReader,
+  logoutReader,
+  registerReader,
+  syncReaderLibrary,
+  updateReaderProfile,
+} from '../services/api.ts';
+import type { DownloadRecord, ReaderUser, ReadingProgressItem } from '../types/index.ts';
+
+const ONBOARDING_KEY = 'mobileboi_onboarding_done';
+const GUEST_KEY = 'mobileboi_guest_mode';
+const THEME_KEY = 'mobileboi_theme';
+const LIBRARY_KEY = 'mobileboi_library_v1';
+
+interface LocalLibraryState {
+  savedSlugs: string[];
+  readingHistory: ReadingProgressItem[];
+  downloads: DownloadRecord[];
+}
+
+const EMPTY_LIBRARY: LocalLibraryState = {
+  savedSlugs: [],
+  readingHistory: [],
+  downloads: [],
+};
+
+function readLocalLibrary(): LocalLibraryState {
+  try {
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    if (!raw) return EMPTY_LIBRARY;
+    const parsed = JSON.parse(raw) as Partial<LocalLibraryState>;
+    return {
+      savedSlugs: Array.isArray(parsed.savedSlugs) ? parsed.savedSlugs : [],
+      readingHistory: Array.isArray(parsed.readingHistory) ? parsed.readingHistory : [],
+      downloads: Array.isArray(parsed.downloads) ? parsed.downloads : [],
+    };
+  } catch {
+    return EMPTY_LIBRARY;
+  }
+}
+
+interface AppContextValue {
+  // Onboarding & Mode
+  hasCompletedOnboarding: boolean;
+  isGuest: boolean;
+  completeOnboardingAsGuest: () => void;
+  markOnboardingDone: () => void;
+
+  // Theme
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
+  setTheme: (next: 'light' | 'dark') => void;
+
+  // Reader User Auth
+  user: ReaderUser | null;
+  authChecked: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  updateName: (name: string) => Promise<void>;
+
+  // Personal Library & Downloads (works in both Guest Mode & Registered Account)
+  savedSlugs: string[];
+  readingHistory: ReadingProgressItem[];
+  downloads: DownloadRecord[];
+  toggleSaved: (slug: string) => void;
+  recordReadingProgress: (item: Omit<ReadingProgressItem, 'updatedAt'>) => void;
+  recordDownload: (item: Omit<DownloadRecord, 'downloadedAt'>) => void;
+  removeDownloadRecord: (slug: string) => void;
+
+  // Toast
+  toastMessage: string;
+  showToast: (message: string) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ONBOARDING_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [isGuest, setIsGuest] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GUEST_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [theme, setThemeState] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const [user, setUser] = useState<ReaderUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [library, setLibrary] = useState<LocalLibraryState>(readLocalLibrary);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((current) => (current === message ? '' : current));
+    }, 2600);
+  }, []);
+
+  // Apply dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  // Persist local library for Guest Mode & instant hydration
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
+    } catch {
+      // ignore
+    }
+    if (user) {
+      void syncReaderLibrary(library);
+    }
+  }, [library, user]);
+
+  // Check active reader session on mount
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      try {
+        const res = await fetchReaderMe();
+        if (!active) return;
+        if (res.authenticated && res.user) {
+          setUser(res.user);
+          setIsGuest(false);
+          setHasCompletedOnboarding(true);
+          try {
+            localStorage.setItem(ONBOARDING_KEY, '1');
+            localStorage.removeItem(GUEST_KEY);
+          } catch {
+            // ignore
+          }
+          // Merge server library with local library without losing local progress
+          setLibrary((prev) => ({
+            savedSlugs: Array.from(new Set([...(res.savedSlugs ?? []), ...prev.savedSlugs])),
+            readingHistory:
+              (res.readingHistory?.length ?? 0) >= prev.readingHistory.length
+                ? (res.readingHistory ?? [])
+                : prev.readingHistory,
+            downloads:
+              (res.downloads?.length ?? 0) >= prev.downloads.length
+                ? (res.downloads ?? [])
+                : prev.downloads,
+          }));
+        }
+      } catch {
+        // stay offline-safe
+      } finally {
+        if (active) setAuthChecked(true);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const markOnboardingDone = useCallback(() => {
+    setHasCompletedOnboarding(true);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const completeOnboardingAsGuest = useCallback(() => {
+    setHasCompletedOnboarding(true);
+    setIsGuest(true);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1');
+      localStorage.setItem(GUEST_KEY, '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const logged = await loginReader(email, password);
+    setUser(logged);
+    setIsGuest(false);
+    setHasCompletedOnboarding(true);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1');
+      localStorage.removeItem(GUEST_KEY);
+    } catch {
+      // ignore
+    }
+    showToast(`স্বাগতম, ${logged.name}`);
+  }, [showToast]);
+
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const created = await registerReader(name, email, password);
+    setUser(created);
+    setIsGuest(false);
+    setHasCompletedOnboarding(true);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1');
+      localStorage.removeItem(GUEST_KEY);
+    } catch {
+      // ignore
+    }
+    showToast('আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে');
+  }, [showToast]);
+
+  const logout = useCallback(async () => {
+    await logoutReader();
+    setUser(null);
+    setIsGuest(true);
+    try {
+      localStorage.setItem(GUEST_KEY, '1');
+    } catch {
+      // ignore
+    }
+    showToast('সফলভাবে লগআউট হয়েছে');
+  }, [showToast]);
+
+  const updateName = useCallback(async (name: string) => {
+    const updated = await updateReaderProfile(name);
+    setUser(updated);
+    showToast('প্রোফাইল আপডেট করা হয়েছে');
+  }, [showToast]);
+
+  const toggleSaved = useCallback((slug: string) => {
+    setLibrary((prev) => {
+      const exists = prev.savedSlugs.includes(slug);
+      showToast(exists ? 'লাইব্রেরি থেকে সরানো হয়েছে' : 'লাইব্রেরিতে সংরক্ষণ করা হয়েছে');
+      return {
+        ...prev,
+        savedSlugs: exists
+          ? prev.savedSlugs.filter((s) => s !== slug)
+          : [slug, ...prev.savedSlugs],
+      };
+    });
+  }, [showToast]);
+
+  const recordReadingProgress = useCallback(
+    (item: Omit<ReadingProgressItem, 'updatedAt'>) => {
+      const now = new Date().toISOString();
+      setLibrary((prev) => {
+        const filtered = prev.readingHistory.filter((h) => h.slug !== item.slug);
+        return {
+          ...prev,
+          readingHistory: [{ ...item, updatedAt: now }, ...filtered].slice(0, 60),
+        };
+      });
+    },
+    []
+  );
+
+  const recordDownload = useCallback((item: Omit<DownloadRecord, 'downloadedAt'>) => {
+    const now = new Date().toISOString();
+    setLibrary((prev) => {
+      const filtered = prev.downloads.filter((d) => d.slug !== item.slug);
+      return {
+        ...prev,
+        downloads: [{ ...item, downloadedAt: now }, ...filtered].slice(0, 60),
+      };
+    });
+    showToast(`“${item.title}” ডাউনলোড শুরু হয়েছে`);
+  }, [showToast]);
+
+  const removeDownloadRecord = useCallback((slug: string) => {
+    setLibrary((prev) => ({
+      ...prev,
+      downloads: prev.downloads.filter((d) => d.slug !== slug),
+    }));
+  }, []);
+
+  const setTheme = useCallback((next: 'light' | 'dark') => {
+    setThemeState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
+  return (
+    <AppContext.Provider
+      value={{
+        hasCompletedOnboarding,
+        isGuest,
+        completeOnboardingAsGuest,
+        markOnboardingDone,
+        theme,
+        toggleTheme,
+        setTheme,
+        user,
+        authChecked,
+        login,
+        register,
+        logout,
+        updateName,
+        savedSlugs: library.savedSlugs,
+        readingHistory: library.readingHistory,
+        downloads: library.downloads,
+        toggleSaved,
+        recordReadingProgress,
+        recordDownload,
+        removeDownloadRecord,
+        toastMessage,
+        showToast,
+      }}
+    >
+      {children}
+      {/* Global subtle toast feedback */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[calc(78px+env(safe-area-inset-bottom))] left-1/2 z-[60] -translate-x-1/2 rounded-full bg-[#0B192C] px-5 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-6"
+        >
+          {toastMessage}
+        </div>
+      )}
+    </AppContext.Provider>
+  );
+}
+
+export function useAppState(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useAppState must be used inside AppStateProvider');
+  return ctx;
+}

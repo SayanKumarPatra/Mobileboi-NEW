@@ -1,0 +1,239 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy: #102447;
+  --color-navy-secondary: #17365d;
+  --color-navy-deep: #0b192c;
+  --color-paper: #f7f8fa;
+  --color-surface-card: #ffffff;
+  --color-border-subtle: #e2e8f0;
+  --color-ink: #0b192c;
+  --color-ink-muted: #64748b;
+  --color-gold: #c4a46b;
+  --color-sepia: #f3ead7;
+  --color-danger: #ba1a1a;
+
+  /* Backward-friendly semantic tokens */
+  --color-primary: #102447;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #17365d;
+  --color-secondary-container: #e8eef7;
+  --color-outline-variant: #e2e8f0;
+
+  --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Noto Serif Bengali", "Hind Siliguri", Georgia, serif;
+  --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --mb-navy: #102447;
+  --mb-navy-2: #17365d;
+  --mb-dark: #0b192c;
+  --mb-white: #ffffff;
+  --mb-bg: #f7f8fa;
+  --mb-border: #e2e8f0;
+  --mb-muted: #64748b;
+  --mb-gold: #c4a46b;
+  --mb-sepia: #f3ead7;
+}
+
+.dark {
+  color-scheme: dark;
+  --mb-bg: #0b1526;
+  --mb-white: #13223a;
+  --mb-dark: #f1f5f9;
+  --mb-border: #24395a;
+  --mb-muted: #94a3b8;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--mb-bg);
+  color: var(--mb-dark);
+  font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid #102447;
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial book card with restrained shadow and subtle border */
+.mb-card {
+  background-color: var(--mb-white);
+  border: 1px solid var(--mb-border);
+  box-shadow: 0 2px 10px rgba(16, 36, 71, 0.04);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mb-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 10px 28px rgba(16, 36, 71, 0.09);
+  }
+}
+
+.dark .mb-card:hover {
+  border-color: #3a5580;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+/* Desktop-only 3D tilt card */
+.tilt-stage {
+  perspective: 900px;
+}
+
+.tilt-inner {
+  transform-style: preserve-3d;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+}
+
+/* Official Splash Logo Animation Sequence (0-1800ms) */
+@keyframes mb-splash-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mb-mask-rise {
+  from {
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(10px) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes mb-tap-pulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94);
+  }
+  70% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes mb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mb-progress-bar {
+  0% {
+    transform: scaleX(0.08);
+  }
+  60% {
+    transform: scaleX(0.72);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-mb-bg {
+  animation: mb-splash-reveal 400ms ease-out both;
+}
+
+.animate-mb-logo {
+  animation: mb-mask-rise 500ms cubic-bezier(0.2, 0, 0, 1) 360ms both,
+    mb-tap-pulse 320ms cubic-bezier(0.2, 0, 0, 1) 900ms both;
+}
+
+.animate-mb-tagline {
+  animation: mb-fade-up 340ms ease-out 1350ms both;
+}
+
+.animate-mb-progress {
+  transform-origin: left center;
+  animation: mb-progress-bar 1700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* StPageFlip realism (preserved intact) */
+.stf__parent {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+
+.flipbook-page {
+  background-color: #ffffff;
+  box-shadow: inset 0 0 24px rgba(16, 36, 71, 0.05);
+  overflow: hidden;
+}
+
+.flipbook-page.--left {
+  border-right: 1px solid rgba(16, 36, 71, 0.08);
+}
+
+.flipbook-page.--right {
+  border-left: 1px solid rgba(16, 36, 71, 0.08);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes mb-sheet-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-up {
+  animation: mb-sheet-up 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .tilt-inner {
+    transform: none !important;
+  }
+}

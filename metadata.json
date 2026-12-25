@@ -1,0 +1,6 @@
+{
+  "name": "MobileBoi",
+  "description": "বিনামূল্যে বাংলা ই-বুক পড়া ও মূল PDF ডাউনলোডের ডিজিটাল পাঠাগার — ৩ডি ফ্লিপবুক রিডার ও অ্যাডমিন প্যানেলসহ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

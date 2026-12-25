@@ -1,0 +1,160 @@
+export interface BookChapter {
+  title: string;
+  page: number;
+}
+
+export interface Book {
+  id: number;
+  slug: string;
+  title: string;
+  author: string;
+  authorBio?: string;
+  description: string;
+  coverKey: string;
+  coverUrl: string;
+  pdfKey: string;
+  pdfUrl: string;
+  pageCount: number | null;
+  fileSizeBytes?: number;
+  fileFormat?: string;
+  copyrightNote?: string;
+  chapters?: BookChapter[];
+  viewsCount?: number;
+  downloadsCount?: number;
+  published: boolean;
+  isFeatured: boolean;
+  isPopular?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BooksListResponse {
+  books: Book[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+export interface BannerItem {
+  id: number;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  imageUrl: string;
+  active: boolean;
+  orderIndex: number;
+}
+
+export interface HomepageSectionConfig {
+  id: 'banners' | 'continueReading' | 'popular' | 'newBooks' | 'featured' | 'adSlot';
+  label: string;
+  visible: boolean;
+  orderIndex: number;
+}
+
+export interface AdSlotConfig {
+  enabled: boolean;
+  homeBelowBanner: boolean;
+  homeMidFeed: boolean;
+  exploreFeed: boolean;
+  bookDetailsBottom: boolean;
+  providerName: string;
+  adLabel: string;
+  adTitle: string;
+  adDescription: string;
+  adTargetUrl: string;
+}
+
+export interface AppNotification {
+  id: number;
+  title: string;
+  message: string;
+  createdAt: string;
+  active: boolean;
+}
+
+export interface AdminStats {
+  totalBooks: number;
+  publishedBooks: number;
+  unpublishedBooks: number;
+  totalUsers: number;
+  activeReaders: number;
+  totalDownloads: number;
+  totalViews: number;
+}
+
+export interface AdminBooksResponse {
+  books: Book[];
+  stats: AdminStats;
+}
+
+export interface SiteSettings {
+  siteName: string;
+  siteLogoUrl: string;
+  contactEmail: string;
+  facebookUrl: string;
+  youtubeUrl: string;
+  twitterUrl: string;
+  footerTagline: string;
+  primaryColor?: string;
+  seoDescription?: string;
+  privacyPolicy?: string;
+  termsText?: string;
+  maintenanceMode?: boolean;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  createdAt: string;
+}
+
+export interface ReaderUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'reader' | 'admin';
+  status: 'active' | 'blocked';
+  createdAt: string;
+}
+
+export interface AdminAuthStatus {
+  authenticated: boolean;
+  needsSetup: boolean;
+  user: AdminUser | null;
+}
+
+export interface ReadingProgressItem {
+  slug: string;
+  title: string;
+  author: string;
+  coverUrl: string;
+  currentPage: number;
+  totalPages: number;
+  updatedAt: string;
+}
+
+export interface DownloadRecord {
+  slug: string;
+  title: string;
+  author: string;
+  coverUrl: string;
+  fileSizeBytes?: number;
+  status: 'completed' | 'failed';
+  downloadedAt: string;
+}
+
+export interface HomeDataResponse {
+  banners: BannerItem[];
+  popularBooks: Book[];
+  newBooks: Book[];
+  featuredBooks: Book[];
+  sections: HomepageSectionConfig[];
+  ads: AdSlotConfig;
+  notifications: AppNotification[];
+}
+
+export type SortOrder = 'latest' | 'oldest' | 'popular';
+export type ReaderTheme = 'light' | 'sepia' | 'dark';

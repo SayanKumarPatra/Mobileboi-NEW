@@ -1,0 +1,21 @@
+{
+  "name": "mobileboi-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mobileboi-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "LIBRARY_BUCKET",
+      "bucket_name": "mobileboi-library"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://mobileboi.pages.dev"
+  }
+}

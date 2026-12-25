@@ -2,7 +2,9 @@ import { AtSign, Globe, Mail, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { isSafeHttpUrl } from '../../utils/format.ts';
+import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
+import { VisitorCounter } from './VisitorCounter.tsx';
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
@@ -33,6 +35,7 @@ export function PublicFooter() {
               {settings.footerTagline ||
                 'বাংলা পাঠকদের জন্য একটি সহজ, নির্ভরযোগ্য ও বিনামূল্যের ডিজিটাল ই-বুক পাঠাগার।'}
             </p>
+            <FooterAppDownloadBadge />
           </div>
 
           {/* Mobile 2-column compact link grid / Desktop separate columns */}
@@ -156,9 +159,12 @@ export function PublicFooter() {
           )}
         </div>
 
-        <div className="mt-6 border-t border-[#E2E8F0] pt-4 text-center text-[12.5px] text-[#64748B] sm:mt-8 sm:flex sm:items-center sm:justify-between sm:text-left dark:border-[#24395A] dark:text-[#94A3B8]">
+        <div className="mt-6 flex flex-col items-center gap-2 border-t border-[#E2E8F0] pt-4 text-center text-[12.5px] text-[#64748B] sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:text-left dark:border-[#24395A] dark:text-[#94A3B8]">
           <p>© ২০২৬ {settings.siteName}। সর্বস্বত্ব সংরক্ষিত।</p>
-          <p className="mt-1 sm:mt-0">বিনামূল্যে বাংলা ই-বুক পাঠাগার</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-end">
+            <VisitorCounter />
+            <p className="hidden sm:block">বিনামূল্যে বাংলা ই-বুক পাঠাগার</p>
+          </div>
         </div>
       </div>
     </footer>

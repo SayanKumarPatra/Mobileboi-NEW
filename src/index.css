@@ -302,6 +302,11 @@ h4 {
     radial-gradient(ellipse 88% 72% at 50% 38%, #1c3252 0%, #132540 52%, #0e1c31 85%, #0b1526 100%);
 }
 
+.mb3d-stage--plain {
+  background: transparent;
+  overflow: visible;
+}
+
 .mb3d-scene {
   position: relative;
   width: 100%;
@@ -311,6 +316,11 @@ h4 {
   justify-content: flex-end;
   padding-top: 26px;
   padding-bottom: 36px;
+}
+
+.mb3d-stage--plain .mb3d-scene {
+  padding-top: 8px;
+  padding-bottom: 22px;
 }
 
 /* ---- Circular 3D Elliptical Pedestal ---- */

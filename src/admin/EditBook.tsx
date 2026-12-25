@@ -1,6 +1,7 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PdfUrlPreviewField } from '../components/admin/PdfUrlPreviewField.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { fetchAdminBook, updateBookInFirestore } from '../services/api.ts';
 import type { Book, BookChapter } from '../types/index.ts';
@@ -431,21 +432,27 @@ export function EditBook() {
                 )}
               </>
             ) : (
-              <div className="relative">
-                <Link2 className="pointer-events-none absolute top-[20px] left-3.5 h-4 w-4 text-[#64748B]" />
-                <input
-                  id="edit-pdf-url"
-                  type="url"
-                  value={pdfUrl.startsWith('http') ? pdfUrl : ''}
-                  onChange={(e) => {
-                    setPdfUrl(e.target.value);
-                    setPdfFileName('');
-                    setPdfSizeBytes(null);
-                  }}
-                  placeholder="https://example.com/books/book.pdf"
-                  className={`${inputClass} mt-0 pl-10 font-mono text-[13px]`}
+              <>
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute top-[20px] left-3.5 h-4 w-4 text-[#64748B]" />
+                  <input
+                    id="edit-pdf-url"
+                    type="url"
+                    value={pdfUrl.startsWith('http') ? pdfUrl : ''}
+                    onChange={(e) => {
+                      setPdfUrl(e.target.value);
+                      setPdfFileName('');
+                      setPdfSizeBytes(null);
+                    }}
+                    placeholder="https://example.com/books/book.pdf"
+                    className={`${inputClass} mt-0 pl-10 font-mono text-[13px]`}
+                  />
+                </div>
+                <PdfUrlPreviewField
+                  pdfUrl={pdfUrl.startsWith('http') ? pdfUrl : ''}
+                  bookTitle={title.trim() || book.title}
                 />
-              </div>
+              </>
             )}
           </div>
 

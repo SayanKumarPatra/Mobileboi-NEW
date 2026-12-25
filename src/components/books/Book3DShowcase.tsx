@@ -19,9 +19,9 @@ export interface Book3DShowcaseProps {
 }
 
 const SIZE_CONFIG = {
-  sm: { width: 132, depth: 18, pedestalWidth: 210, pedestalHeight: 42, pedestalDepth: 11 },
-  md: { width: 184, depth: 26, pedestalWidth: 296, pedestalHeight: 58, pedestalDepth: 15 },
-  lg: { width: 220, depth: 32, pedestalWidth: 356, pedestalHeight: 68, pedestalDepth: 18 },
+  sm: { width: 146, depth: 20, pedestalWidth: 234, pedestalHeight: 46, pedestalDepth: 12 },
+  md: { width: 170, depth: 24, pedestalWidth: 274, pedestalHeight: 54, pedestalDepth: 14 },
+  lg: { width: 214, depth: 30, pedestalWidth: 344, pedestalHeight: 66, pedestalDepth: 17 },
 } as const;
 
 const DEFAULT_RATIO = 0.71; // Natural portrait hardcover proportion
@@ -115,7 +115,7 @@ export function Book3DShowcase({
       onPointerUp={interactive ? resetTilt : undefined}
       onPointerCancel={interactive ? resetTilt : undefined}
       onPointerLeave={interactive ? resetTilt : undefined}
-      className={`mb3d-stage rounded-2xl ${showStudioBackdrop ? 'mb3d-stage--studio' : ''} ${className}`}
+      className={`mb3d-stage ${showStudioBackdrop ? 'mb3d-stage--studio rounded-2xl' : 'mb3d-stage--plain'} ${className}`}
     >
       <div className="mb3d-scene">
         {/* 3D Hardcover Book */}

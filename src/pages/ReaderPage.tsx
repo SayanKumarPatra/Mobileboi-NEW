@@ -11,9 +11,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
+import { GoogleDrivePdfPreview } from '../components/reader/GoogleDrivePdfPreview.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchPublicBookBySlug, trackBookDownloadCount } from '../services/api.ts';
 import type { Book, ReaderTheme } from '../types/index.ts';
+import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 
 const READER_THEME_KEY = 'mobileboi_reader_theme';
@@ -96,6 +98,14 @@ export function ReaderPage() {
     []
   );
 
+  const handleDriveStatusChange = useCallback(
+    (stage: 'loading-pdf' | 'ready' | 'error', message: string) => {
+      setReaderStage(stage);
+      setStatusMessage(message);
+    },
+    []
+  );
+
   const handlePageChange = useCallback(
     (page: number, total: number) => {
       if (!book) return;
@@ -140,6 +150,15 @@ export function ReaderPage() {
       : readerTheme === 'dark'
         ? 'border-[#1E3150] bg-[#0F213D] text-[#C4A46B]'
         : 'border-[#E2E8F0] bg-white text-[#102447]';
+
+  const driveInfo = book ? parseGoogleDrivePdfUrl(book.pdfUrl) : null;
+  const isGoogleDrivePdf = Boolean(driveInfo?.isGoogleDrive);
+  const downloadHref = book
+    ? book.pdfUrl.startsWith('data:')
+      ? '#'
+      : getPdfDownloadUrl(book.pdfUrl)
+    : '#';
+  const isExternalDownload = downloadHref.startsWith('http');
 
   return (
     <div ref={rootRef} className={`flex min-h-screen flex-col transition-colors ${surfaceClass}`}>
@@ -222,12 +241,12 @@ export function ReaderPage() {
               </div>
 
               <a
-                href={book.pdfUrl.startsWith('data:') ? '#' : book.pdfUrl}
-                target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
-                rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                download={`${book.slug}.pdf`}
+                href={downloadHref}
+                target={isExternalDownload ? '_blank' : undefined}
+                rel={isExternalDownload ? 'noopener noreferrer' : undefined}
+                download={isGoogleDrivePdf ? undefined : `${book.slug}.pdf`}
                 onClick={handleDownloadClick}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-[#102447] whitespace-nowrap transition-colors hover:bg-[#F7F8FA] sm:px-4"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-[#102447] whitespace-nowrap transition-colors hover:bg-[#F7F8FA] sm:px-4"
               >
                 <Download className="h-4 w-4" />
                 <span className="hidden sm:inline">PDF ডাউনলোড</span>
@@ -239,16 +258,20 @@ export function ReaderPage() {
 
         {/* Status Bar */}
         <div className={`border-t transition-colors ${statusBarClass}`}>
-          <div className="mx-auto flex h-9 max-w-[1400px] items-center justify-between px-3 text-[12px] sm:px-6 sm:text-[13px]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
+          <div className="mx-auto flex h-9 max-w-[1400px] items-center justify-between gap-2 px-3 text-[12px] sm:px-6 sm:text-[13px]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
               {loading || readerStage === 'loading-pdf' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : readerStage === 'ready' && !error ? (
-                <CheckCircle2 className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               ) : null}
-              <span>{error ? 'বই পাওয়া যায়নি' : statusMessage}</span>
+              <span className="truncate">{error ? 'বই পাওয়া যায়নি' : statusMessage}</span>
             </span>
-            <span className="font-mono text-[12px] tabular-nums opacity-80">{zoomPercent}%</span>
+            {!isGoogleDrivePdf && (
+              <span className="shrink-0 font-mono text-[12px] tabular-nums opacity-80">
+                {zoomPercent}%
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -284,6 +307,14 @@ export function ReaderPage() {
             </div>
           </div>
         </div>
+      ) : isGoogleDrivePdf && driveInfo ? (
+        <GoogleDrivePdfPreview
+          previewUrl={driveInfo.previewUrl}
+          openUrl={driveInfo.openUrl}
+          title={book.title}
+          readerTheme={readerTheme}
+          onStatusChange={handleDriveStatusChange}
+        />
       ) : (
         <FlipbookReader
           pdfUrl={book.pdfUrl}

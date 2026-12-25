@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  ChevronDown,
-  Download,
-  Heart,
-  Share2,
-} from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, FileText, Share2, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
@@ -15,10 +8,11 @@ import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchHomeData, fetchPublicBookDetail, trackBookDownloadCount } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
+import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 
 function formatFileSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return 'অজানা';
+  if (!bytes || bytes <= 0) return '';
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
@@ -26,19 +20,13 @@ function formatFileSize(bytes?: number): string {
 export function BookDetails() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const {
-    savedSlugs,
-    toggleSaved,
-    recordDownload,
-    showToast,
-  } = useAppState();
+  const { recordDownload, showToast } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [related, setRelated] = useState<Book[]>([]);
   const [ads, setAds] = useState<AdSlotConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [openSection, setOpenSection] = useState<'desc' | 'author' | 'toc' | null>('desc');
 
   useEffect(() => {
     if (!slug) return;
@@ -71,12 +59,19 @@ export function BookDetails() {
   const handleShare = async () => {
     if (!book) return;
     const url = window.location.href;
-    if (navigator.share) {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: book.title, text: `${book.title} — ${book.author}`, url });
+        await navigator.share({
+          title: book.title,
+          text: `${book.title} — ${book.author}`,
+          url,
+        });
         return;
-      } catch {
-        // user cancelled
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        // Native share failed for another reason; fall through to clipboard copy
       }
     }
     try {
@@ -105,20 +100,33 @@ export function BookDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1160px] px-4 py-12 sm:px-6">
-        <div className="h-80 animate-pulse rounded-3xl bg-[#E2E8F0] dark:bg-[#13223A]" />
+      <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8">
+        <div className="h-5 w-16 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
+        <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-12">
+          <div className="mx-auto h-64 w-48 animate-pulse rounded-xl bg-[#E2E8F0] lg:mx-0 dark:bg-[#13223A]" />
+          <div className="flex-1 space-y-3">
+            <div className="h-8 w-3/4 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
+            <div className="h-5 w-1/3 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
+            <div className="mt-4 flex gap-3">
+              <div className="h-11 w-36 animate-pulse rounded-xl bg-[#E2E8F0] dark:bg-[#13223A]" />
+              <div className="h-11 w-36 animate-pulse rounded-xl bg-[#E2E8F0] dark:bg-[#13223A]" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !book) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <h1 className="text-2xl font-bold text-[#0B192C] dark:text-white">বইটি পাওয়া যায়নি</h1>
-        <p className="mt-2 text-sm text-[#64748B]">{error}</p>
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h1 className="text-xl font-semibold text-[#0B192C] dark:text-white">বইটি পাওয়া যায়নি</h1>
+        {error && (
+          <p className="mt-2 text-sm leading-[1.6] text-[#64748B] dark:text-[#94A3B8]">{error}</p>
+        )}
         <Link
           to="/explore"
-          className="mt-6 inline-flex min-h-[46px] items-center justify-center rounded-xl bg-[#102447] px-6 py-2.5 text-sm font-semibold text-white"
+          className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#17365D]"
         >
           সব বই দেখুন
         </Link>
@@ -126,201 +134,210 @@ export function BookDetails() {
     );
   }
 
-  const isSaved = savedSlugs.includes(book.slug);
+  const sizeLabel = formatFileSize(book.fileSizeBytes);
+  const downloadHref = book.pdfUrl.startsWith('data:') ? '#' : getPdfDownloadUrl(book.pdfUrl);
+  const driveInfo = parseGoogleDrivePdfUrl(book.pdfUrl);
+  const isExternalDownload = downloadHref.startsWith('http');
+
+  const hasDescription = Boolean(book.description?.trim());
+  const hasAuthorBio = Boolean(book.authorBio?.trim());
+  const hasChapters = Boolean(book.chapters && book.chapters.length > 0);
+  const hasCopyright = Boolean(book.copyrightNote?.trim());
+
+  const metadataItems: Array<{ label: string; value: string; mono?: boolean }> = [];
+  if (book.pageCount && book.pageCount > 0) {
+    metadataItems.push({ label: 'পৃষ্ঠা', value: toBengaliNumber(book.pageCount) });
+  }
+  metadataItems.push({ label: 'ফরম্যাট', value: book.fileFormat || 'PDF' });
+  if (sizeLabel) {
+    metadataItems.push({ label: 'আকার', value: sizeLabel, mono: true });
+  }
+  if (driveInfo.isGoogleDrive) {
+    metadataItems.push({ label: 'উৎস', value: 'Google Drive' });
+  }
 
   return (
-    <div className="mx-auto max-w-[1160px] px-4 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto max-w-[1040px] px-4 py-3 sm:px-6 sm:py-6">
+      {/* Subtle Back Navigation directly on page background */}
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="mb-4 inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-[13px] font-medium text-[#0B192C] transition-colors hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
+        className="inline-flex min-h-[38px] items-center gap-1.5 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#102447] dark:text-[#94A3B8] dark:hover:text-white"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft className="h-4 w-4 shrink-0" />
         <span>পিছনে</span>
       </button>
 
-      {/* Main Details Split Layout */}
-      <div className="grid grid-cols-1 gap-6 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_6px_rgba(16,36,71,0.04)] sm:gap-8 sm:p-7 lg:grid-cols-12 dark:border-[#24395A] dark:bg-[#13223A]">
-        {/* 3D Hardcover Book Showcase on Circular Pedestal */}
-        <div className="flex items-stretch justify-center lg:col-span-5">
-          <div className="w-full sm:hidden">
+      {/* Main Split directly on natural page background (zero card/box/blue backdrop) */}
+      <section className="mt-2 grid grid-cols-1 gap-5 sm:mt-4 lg:grid-cols-12 lg:items-center lg:gap-10">
+        {/* 3D Hardcover Book Showcase with Elliptical Pedestal preserved intact */}
+        <div className="flex items-center justify-center overflow-x-clip lg:col-span-5">
+          <div className="w-full max-w-[290px] sm:hidden">
+            <Book3DShowcase
+              coverUrl={book.coverUrl}
+              title={book.title}
+              author={book.author}
+              size="sm"
+              showStudioBackdrop={false}
+            />
+          </div>
+          <div className="hidden w-full max-w-[330px] sm:block lg:hidden">
             <Book3DShowcase
               coverUrl={book.coverUrl}
               title={book.title}
               author={book.author}
               size="md"
-              className="border border-[#DCECF8] shadow-[0_4px_16px_rgba(16,36,71,0.05)] dark:border-[#24395A]"
+              showStudioBackdrop={false}
             />
           </div>
-          <div className="hidden w-full sm:block">
+          <div className="hidden w-full max-w-[380px] lg:block">
             <Book3DShowcase
               coverUrl={book.coverUrl}
               title={book.title}
               author={book.author}
               size="lg"
-              className="h-full border border-[#DCECF8] shadow-[0_4px_16px_rgba(16,36,71,0.05)] dark:border-[#24395A]"
+              showStudioBackdrop={false}
             />
           </div>
         </div>
 
-        {/* Info & Actions */}
-        <div className="flex min-w-0 flex-col lg:col-span-7">
-          <p className="text-xs font-medium text-[#17365D] dark:text-[#C4A46B]">
-            বিনামূল্যে উপলব্ধ · {book.fileFormat || 'PDF'}
-          </p>
-          <h1 className="mt-1.5 text-[24px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[32px] dark:text-white">
+        {/* Book Info & Compact Action Buttons directly on page background */}
+        <div className="min-w-0 lg:col-span-7">
+          <h1 className="text-[22px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[28px] lg:text-[32px] dark:text-white">
             {book.title}
           </h1>
-          <p className="mt-1 text-[15px] text-[#64748B] dark:text-[#94A3B8]">
-            {book.author}
+
+          <p className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-[14.5px] leading-[1.45] text-[#475569] sm:text-[15.5px] dark:text-[#94A3B8]">
+            <User className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+            <span className="min-w-0">{book.author}</span>
           </p>
 
-          {/* Clean unboxed metadata strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-[#E2E8F0] py-3 text-[13px] text-[#64748B] tabular-nums dark:border-[#24395A] dark:text-[#94A3B8]">
-            <span className="whitespace-nowrap">
-              পৃষ্ঠা:{' '}
-              <strong className="font-semibold text-[#0B192C] dark:text-white">
-                {book.pageCount ? toBengaliNumber(book.pageCount) : '—'}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">
-              ফরম্যাট:{' '}
-              <strong className="font-semibold text-[#0B192C] dark:text-white">
-                {book.fileFormat || 'PDF'}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">
-              আকার:{' '}
-              <strong className="font-mono font-semibold text-[#0B192C] dark:text-white">
-                {formatFileSize(book.fileSizeBytes)}
-              </strong>
-            </span>
-          </div>
+          {/* Unboxed Metadata Row */}
+          <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-[#E2E8F0] py-3 text-[13px] tabular-nums dark:border-[#24395A]">
+            {metadataItems.map((item) => (
+              <div key={item.label} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                <dt className="text-[#64748B] dark:text-[#94A3B8]">{item.label}:</dt>
+                <dd
+                  className={`font-semibold text-[#0B192C] dark:text-white ${
+                    item.mono ? 'font-mono text-[12.5px]' : ''
+                  }`}
+                >
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
 
-          {/* Primary Actions */}
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          {/* Compact Action Buttons (No Heart/Favorite button) */}
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#17365D] active:scale-[0.98]"
+              className="inline-flex h-11 min-w-[144px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 text-[14px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#17365D] active:scale-[0.98] sm:h-12 sm:flex-none"
             >
               <BookOpen className="h-4 w-4 shrink-0" />
               <span>পড়া শুরু করুন</span>
             </Link>
 
             <a
-              href={book.pdfUrl.startsWith('data:') ? '#' : book.pdfUrl}
-              target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
-              rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-              download={`${book.slug}.pdf`}
+              href={downloadHref}
+              target={isExternalDownload ? '_blank' : undefined}
+              rel={isExternalDownload ? 'noopener noreferrer' : undefined}
+              download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
               onClick={handleDownload}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#102447]/20 bg-[#E8EEF7]/70 px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#102447] transition-colors hover:bg-[#E8EEF7] active:scale-[0.98] dark:border-[#3A5580] dark:bg-[#0B1526] dark:text-white"
+              className="inline-flex h-11 min-w-[144px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-transparent px-4 text-[14px] font-medium whitespace-nowrap text-[#0B192C] transition-colors hover:bg-[#E8EEF7]/60 active:scale-[0.98] sm:h-12 sm:flex-none dark:border-[#334E73] dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span>ডাউনলোড করুন</span>
             </a>
 
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => toggleSaved(book.slug)}
-                aria-pressed={isSaved}
-                className={`inline-flex h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium whitespace-nowrap transition-colors sm:h-[46px] sm:flex-none ${
-                  isSaved
-                    ? 'border-[#102447] bg-[#102447] text-white'
-                    : 'border-[#E2E8F0] bg-white text-[#0B192C] hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white'
-                }`}
-              >
-                <Heart className={`h-4 w-4 shrink-0 ${isSaved ? 'fill-current' : ''}`} />
-                <span>{isSaved ? 'সংরক্ষিত' : 'লাইব্রেরি'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleShare()}
-                aria-label="শেয়ার করুন"
-                className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0B192C] transition-colors hover:bg-[#F1F5F9] sm:h-[46px] sm:w-[46px] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white"
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Expandable Accordion Sections */}
-          <div className="mt-7 divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] dark:divide-[#24395A] dark:border-[#24395A]">
-            <div>
-              <button
-                type="button"
-                onClick={() => setOpenSection(openSection === 'desc' ? null : 'desc')}
-                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-bold text-[#0B192C] dark:text-white"
-              >
-                <span>বইয়ের বিবরণ</span>
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${openSection === 'desc' ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {openSection === 'desc' && (
-                <div className="px-4 pb-4 text-sm leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
-                  {book.description || 'এই বইটির জন্য বিস্তারিত বিবরণ শীঘ্রই যুক্ত করা হবে।'}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setOpenSection(openSection === 'author' ? null : 'author')}
-                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-bold text-[#0B192C] dark:text-white"
-              >
-                <span>লেখকের তথ্য</span>
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${openSection === 'author' ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {openSection === 'author' && (
-                <div className="px-4 pb-4 text-sm leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
-                  {book.authorBio || `${book.author} বাংলা সাহিত্যের একজন পরিচিত লেখক।`}
-                </div>
-              )}
-            </div>
-
-            {book.chapters && book.chapters.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setOpenSection(openSection === 'toc' ? null : 'toc')}
-                  className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-sm font-bold text-[#0B192C] dark:text-white"
-                >
-                  <span>সূচিপত্র</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform ${openSection === 'toc' ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                {openSection === 'toc' && (
-                  <ul className="space-y-2.5 px-4 pb-4 text-sm">
-                    {book.chapters.map((ch, idx) => (
-                      <li
-                        key={`${ch.title}-${idx}`}
-                        className="flex items-start justify-between gap-3 text-[#475569] dark:text-[#94A3B8]"
-                      >
-                        <span className="min-w-0 leading-[1.5]">{ch.title}</span>
-                        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                          পৃষ্ঠা {toBengaliNumber(ch.page)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              aria-label="বইটি শেয়ার করুন"
+              title="শেয়ার করুন"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#CBD5E1] bg-transparent text-[#0B192C] transition-colors hover:bg-[#E8EEF7]/60 active:scale-[0.98] sm:h-12 sm:w-12 dark:border-[#334E73] dark:text-[#F1F5F9] dark:hover:bg-white/5"
+            >
+              <Share2 className="h-[18px] w-[18px]" />
+            </button>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* Editorial Information Sections directly on page background (only when data exists) */}
+      {(hasDescription || hasAuthorBio || hasChapters || hasCopyright) && (
+        <div className="mt-8 space-y-6 border-t border-[#E2E8F0] pt-6 sm:mt-10 sm:space-y-7 sm:pt-8 dark:border-[#24395A]">
+          {hasDescription && (
+            <section aria-labelledby="book-desc-heading" className="max-w-3xl">
+              <h2
+                id="book-desc-heading"
+                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+              >
+                বই সম্পর্কে
+              </h2>
+              <p className="mt-2 whitespace-pre-line text-[14.5px] leading-[1.75] text-[#334155] sm:text-[15px] dark:text-[#CBD5E1]">
+                {book.description.trim()}
+              </p>
+            </section>
+          )}
+
+          {hasAuthorBio && (
+            <section aria-labelledby="book-author-heading" className="max-w-3xl">
+              <h2
+                id="book-author-heading"
+                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+              >
+                লেখক পরিচিতি
+              </h2>
+              <p className="mt-2 whitespace-pre-line text-[14.5px] leading-[1.75] text-[#334155] sm:text-[15px] dark:text-[#CBD5E1]">
+                {book.authorBio?.trim()}
+              </p>
+            </section>
+          )}
+
+          {hasChapters && (
+            <section aria-labelledby="book-toc-heading" className="max-w-3xl">
+              <h2
+                id="book-toc-heading"
+                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+              >
+                সূচিপত্র
+              </h2>
+              <ul className="mt-2.5 divide-y divide-[#E2E8F0] text-[14px] dark:divide-[#24395A]">
+                {book.chapters?.map((ch, idx) => (
+                  <li
+                    key={`${ch.title}-${idx}`}
+                    className="flex items-start justify-between gap-3 py-2.5 text-[#334155] dark:text-[#CBD5E1]"
+                  >
+                    <span className="min-w-0 leading-[1.55]">{ch.title}</span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+                      পৃষ্ঠা {toBengaliNumber(ch.page)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {hasCopyright && (
+            <section aria-labelledby="book-copyright-heading" className="max-w-3xl">
+              <h2
+                id="book-copyright-heading"
+                className="inline-flex items-center gap-1.5 text-[16px] font-semibold text-[#0B192C] sm:text-[17px] dark:text-white"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+                <span>কপিরাইট তথ্য</span>
+              </h2>
+              <p className="mt-1.5 text-[13.5px] leading-[1.7] text-[#475569] sm:text-[14px] dark:text-[#94A3B8]">
+                {book.copyrightNote?.trim()}
+              </p>
+            </section>
+          )}
+        </div>
+      )}
 
       {/* Related Books */}
       {related.length > 0 && (
-        <section className="mt-8">
+        <section className="mt-9 border-t border-[#E2E8F0] pt-7 sm:mt-11 dark:border-[#24395A]">
           <h2 className="mb-section-title mb-3.5">সম্পর্কিত বই</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {related.map((item) => (
@@ -331,7 +348,7 @@ export function BookDetails() {
       )}
 
       {/* Optional Ad Slot at bottom of Book Details */}
-      <div className="mt-10">
+      <div className="mt-8">
         <AdSlot ads={ads} placement="bookDetailsBottom" />
       </div>
     </div>

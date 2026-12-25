@@ -1,6 +1,7 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PdfUrlPreviewField } from '../components/admin/PdfUrlPreviewField.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { createBookInFirestore } from '../services/api.ts';
 import type { BookChapter } from '../types/index.ts';
@@ -408,9 +409,10 @@ export function AddBook() {
                   className={`${inputClass} pl-10 font-mono text-[13px]`}
                 />
               </div>
-              <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                3D ফ্লিপবুক রিডারে পড়ার জন্য PDF হোস্টে CORS অনুমতি থাকা প্রয়োজন। সরাসরি ডাউনলোডও এই লিংক থেকেই হবে।
-              </p>
+              <PdfUrlPreviewField
+                pdfUrl={pdfUrl}
+                bookTitle={title.trim() || 'নতুন বইয়ের প্রিভিউ'}
+              />
             </>
           )}
         </div>

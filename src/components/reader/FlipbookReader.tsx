@@ -14,6 +14,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReaderTheme } from '../../types/index.ts';
+import { parseGoogleDrivePdfUrl } from '../../utils/googleDrive.ts';
 import { dataUrlToUint8Array } from '../../utils/mediaUpload.ts';
 import { playPageFlipSound, unlockFlipAudio } from '../../utils/pageFlipSound.ts';
 
@@ -245,7 +246,12 @@ export function FlipbookReader({
       setCurrentPage(1);
       setTotalPages(0);
 
+      let loadTimer: number | null = null;
       try {
+        if (parseGoogleDrivePdfUrl(pdfUrl).isGoogleDrive) {
+          throw new Error('GOOGLE_DRIVE_URL');
+        }
+
         const loadingTask = pdfUrl.startsWith('data:application/pdf;base64,')
           ? pdfjsLib.getDocument({
               data: dataUrlToUint8Array(pdfUrl),
@@ -257,7 +263,18 @@ export function FlipbookReader({
             });
         loadingTaskRef.current = loadingTask;
 
-        const pdfDoc = await loadingTask.promise;
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          loadTimer = window.setTimeout(() => {
+            void loadingTask.destroy().catch(() => {});
+            reject(new Error('PDF_TIMEOUT'));
+          }, 20_000);
+        });
+
+        const pdfDoc = await Promise.race([loadingTask.promise, timeoutPromise]);
+        if (loadTimer !== null) {
+          window.clearTimeout(loadTimer);
+          loadTimer = null;
+        }
         if (disposed) {
           void loadingTask.destroy().catch(() => {});
           return;
@@ -363,10 +380,23 @@ export function FlipbookReader({
         onPageChangeRef.current?.(startPage, numPages);
         managePageWindow(startPage, numPages);
       } catch (err) {
+        if (loadTimer !== null) {
+          window.clearTimeout(loadTimer);
+          loadTimer = null;
+        }
         if (disposed) return;
         console.error('PDF loading failed:', err);
         setStage('error');
-        setErrorMessage('PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।');
+        const msg = err instanceof Error ? err.message : '';
+        if (msg === 'PDF_TIMEOUT') {
+          setErrorMessage(
+            'PDF লোড হতে বেশি সময় নিচ্ছে। অনুগ্রহ করে ইন্টারনেট সংযোগ অথবা PDF লিংকটি পরীক্ষা করে আবার চেষ্টা করুন।'
+          );
+        } else {
+          setErrorMessage(
+            'PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ অথবা লিংকের অনুমতি পরীক্ষা করে আবার চেষ্টা করুন।'
+          );
+        }
       }
     };
 

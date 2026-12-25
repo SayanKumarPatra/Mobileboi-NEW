@@ -30,24 +30,24 @@ export function PublicHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#102447] text-white shadow-[0_2px_12px_rgba(11,25,44,0.18)]">
+      <header className="sticky top-0 z-40 bg-[#102447] text-white shadow-[0_1px_8px_rgba(11,25,44,0.16)]">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 md:h-16">
           <Link
             to="/"
-            className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex min-w-0 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
             aria-label={`${settings.siteName} হোম পেজ`}
           >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
           </Link>
 
-          <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-7 md:flex">
+          <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-6 lg:gap-7 md:flex">
             {DESKTOP_NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative whitespace-nowrap shrink-0 py-1.5 text-[15px] font-medium transition-colors ${
+                  `relative shrink-0 whitespace-nowrap py-1.5 text-[14.5px] font-medium transition-colors ${
                     isActive ? 'font-semibold text-white' : 'text-white/75 hover:text-white'
                   }`
                 }
@@ -73,7 +73,7 @@ export function PublicHeader() {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label="নোটিফিকেশন দেখুন"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20 active:scale-95 sm:h-10 sm:w-10 sm:rounded-full"
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
@@ -81,10 +81,10 @@ export function PublicHeader() {
             <Link
               to={user ? '/profile' : '/auth'}
               aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-2.5 text-[#102447] transition-transform hover:bg-[#F1F5F9] active:scale-95 sm:px-3"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-2.5 text-[#102447] transition-colors hover:bg-[#F1F5F9] active:scale-95 sm:h-10 sm:gap-2 sm:rounded-full sm:px-3"
             >
-              <User className="h-[18px] w-[18px]" strokeWidth={2.2} />
-              <span className="hidden max-w-[100px] truncate text-xs font-semibold sm:inline">
+              <User className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={2.1} />
+              <span className="hidden max-w-[96px] truncate text-xs font-semibold sm:inline">
                 {user ? user.name.split(' ')[0] : 'লগইন'}
               </span>
             </Link>

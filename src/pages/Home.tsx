@@ -6,13 +6,12 @@ import {
   Library,
   Play,
   RefreshCw,
-  Search,
-  SlidersHorizontal,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
+import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchHomeData } from '../services/api.ts';
@@ -50,11 +49,31 @@ export function Home() {
     }
   }, [homeData?.bannersError]);
 
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const q = searchQuery.trim();
+  const handleSearch = (query: string) => {
+    const q = query.trim();
     navigate(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore');
   };
+
+  const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
+    if (!homeData) return [];
+    const seen = new Set<string>();
+    const combined = [
+      ...homeData.popularBooks,
+      ...homeData.newBooks,
+      ...homeData.featuredBooks,
+    ];
+    const items: SearchSuggestion[] = [];
+    for (const book of combined) {
+      if (seen.has(book.slug)) continue;
+      seen.add(book.slug);
+      items.push({
+        label: book.title,
+        sublabel: book.author,
+        query: book.title,
+      });
+    }
+    return items;
+  }, [homeData]);
 
   const latestProgress = readingHistory[0];
   const progressPercent = latestProgress
@@ -99,23 +118,21 @@ export function Home() {
         if (!latestProgress) return null;
         return (
           <section key="continueReading" aria-label="পড়া চালিয়ে যান">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-[#0B192C] sm:text-[22px] dark:text-white">
-                পড়া চালিয়ে যান
-              </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="mb-section-title">পড়া চালিয়ে যান</h2>
               <Link
-                to="/library"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
+                to="/library?tab=reading"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
               >
                 <span>সব দেখুন</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="mb-card flex items-center gap-4 rounded-2xl p-3.5 sm:p-4">
+            <div className="mb-card flex items-center gap-3 rounded-xl p-3 sm:gap-4 sm:p-4">
               <Link
                 to={`/read/${encodeURIComponent(latestProgress.slug)}`}
-                className="aspect-[3/4] w-[62px] shrink-0 overflow-hidden rounded-lg bg-[#F1F5F9] sm:w-[72px]"
+                className="aspect-[3/4] w-[58px] shrink-0 overflow-hidden rounded-lg bg-[#F1F5F9] sm:w-[68px]"
               >
                 <img
                   src={latestProgress.coverUrl}
@@ -126,31 +143,34 @@ export function Home() {
               </Link>
 
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[16px] font-bold text-[#0B192C] dark:text-white">
+                <h3 className="truncate text-[15px] font-semibold leading-[1.45] text-[#0B192C] sm:text-[16px] dark:text-white">
                   {latestProgress.title}
                 </h3>
-                <p className="truncate text-xs text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
+                <p className="truncate text-xs leading-[1.45] text-[#64748B] sm:text-[13px] dark:text-[#94A3B8]">
                   {latestProgress.author}
                 </p>
 
-                <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
                   <div
                     className="h-full rounded-full bg-[#102447] transition-all duration-300 dark:bg-[#C4A46B]"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <p className="mt-1 text-xs font-medium text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                  {toBengaliNumber(progressPercent)}% পড়া হয়েছে · পৃষ্ঠা{' '}
-                  {toBengaliNumber(latestProgress.currentPage)}/{toBengaliNumber(latestProgress.totalPages)}
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] leading-[1.4] text-[#64748B] tabular-nums sm:text-xs dark:text-[#94A3B8]">
+                  <span className="whitespace-nowrap">{toBengaliNumber(progressPercent)}% পড়া হয়েছে</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="whitespace-nowrap">
+                    পৃষ্ঠা {toBengaliNumber(latestProgress.currentPage)}/{toBengaliNumber(latestProgress.totalPages)}
+                  </span>
                 </p>
               </div>
 
               <Link
                 to={`/read/${encodeURIComponent(latestProgress.slug)}`}
                 aria-label="পড়া চালিয়ে যান"
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#102447] text-white shadow-md transition-transform hover:bg-[#17365D] active:scale-95"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102447] text-white transition-transform hover:bg-[#17365D] active:scale-95 sm:h-11 sm:w-11"
               >
-                <Play className="ml-0.5 h-5 w-5 fill-current" />
+                <Play className="ml-0.5 h-4 w-4 fill-current sm:h-[18px] sm:w-[18px]" />
               </Link>
             </div>
           </section>
@@ -160,20 +180,18 @@ export function Home() {
         if (!homeData || homeData.popularBooks.length === 0) return null;
         return (
           <section key="popular" aria-label="জনপ্রিয় বই">
-            <div className="mb-3.5 flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-[#0B192C] sm:text-[22px] dark:text-white">
-                জনপ্রিয় বই
-              </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="mb-section-title">জনপ্রিয় বই</h2>
               <Link
                 to="/explore?sort=popular"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
               >
                 <span>সব দেখুন</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:px-0 lg:grid-cols-5">
+            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
               {homeData.popularBooks.slice(0, 6).map((book) => (
                 <div key={book.id} className="md:hidden">
                   <BookCard book={book} variant="carousel" />
@@ -191,22 +209,20 @@ export function Home() {
       case 'newBooks':
         if (!homeData || homeData.newBooks.length === 0) return null;
         return (
-          <section key="newBooks" aria-label="নতুন সংযোজন" className="space-y-4">
+          <section key="newBooks" aria-label="নতুন সংযোজন" className="space-y-3">
             <AdSlot ads={homeData.ads} placement="homeMidFeed" />
-            <div className="flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-[#0B192C] sm:text-[22px] dark:text-white">
-                নতুন সংযোজন
-              </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="mb-section-title">নতুন সংযোজন</h2>
               <Link
                 to="/explore?sort=latest"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap text-[#17365D] hover:underline sm:text-sm dark:text-[#C4A46B]"
               >
                 <span>সব দেখুন</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
               {homeData.newBooks.slice(0, 6).map((book) => (
                 <BookCard key={book.id} book={book} variant="grid" />
               ))}
@@ -218,10 +234,8 @@ export function Home() {
         if (!homeData || homeData.featuredBooks.length === 0) return null;
         return (
           <section key="featured" aria-label="নির্বাচিত বই">
-            <h2 className="mb-3.5 text-[20px] font-bold text-[#0B192C] sm:text-[22px] dark:text-white">
-              নির্বাচিত বই
-            </h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
+            <h2 className="mb-section-title mb-3">নির্বাচিত বই</h2>
+            <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
               {homeData.featuredBooks.map((book) => (
                 <BookCard key={book.id} book={book} variant="horizontal" />
               ))}
@@ -241,42 +255,31 @@ export function Home() {
 
   return (
     <div>
-      {/* Deep Navy Header Search Extension matching Reference */}
-      <div className="bg-[#102447] px-4 pt-1.5 pb-8 sm:px-6 sm:pb-10">
+      {/* Compact Navy Search Strip */}
+      <div className="bg-[#102447] px-4 pt-1 pb-4 sm:px-6 sm:pb-5">
         <div className="mx-auto max-w-[1280px]">
-          <form
+          <SearchBar
+            value={searchQuery}
+            onChange={setSearchQuery}
             onSubmit={handleSearch}
-            role="search"
-            aria-label="বই অনুসন্ধান"
-            className="mx-auto flex max-w-2xl items-center gap-2 rounded-2xl bg-white p-1.5 shadow-[0_8px_24px_rgba(11,25,44,0.22)] md:mx-0"
-          >
-            <Search className="ml-2.5 h-5 w-5 shrink-0 text-[#64748B]" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="বই, লেখক বা বিষয় খুঁজুন..."
-              aria-label="বই, লেখক বা বিষয় খুঁজুন"
-              className="min-h-[42px] flex-1 bg-transparent px-1 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => navigate('/explore')}
-              aria-label="ফিল্টার ও সব বই"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#102447] transition-colors hover:bg-[#F1F5F9]"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
-          </form>
+            onFilterClick={() => navigate('/explore')}
+            filterAriaLabel="ফিল্টার ও সব বই"
+            placeholder="বই, লেখক বা বিষয় খুঁজুন..."
+            ariaLabel="বই অনুসন্ধান"
+            surface="navy"
+            showSubmitButton
+            suggestions={searchSuggestions}
+            className="max-w-xl"
+          />
         </div>
       </div>
 
-      {/* Rounded White/Soft Content Container */}
-      <div className="relative z-10 -mt-5 rounded-t-[24px] bg-[#F7F8FA] pt-4 pb-4 sm:-mt-6 sm:rounded-t-[28px] sm:pt-7 sm:pb-6 dark:bg-[#0B1526]">
-        <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:space-y-8 sm:px-6">
+      {/* Main Content Container */}
+      <div className="bg-[#F7F8FA] pt-4 pb-6 sm:pt-6 sm:pb-8 dark:bg-[#0B1526]">
+        <div className="mx-auto max-w-[1280px] space-y-6 px-4 sm:space-y-8 sm:px-6">
           {loading ? (
-            <div className="space-y-6">
-              <div className="h-48 animate-pulse rounded-2xl bg-[#E2E8F0] sm:h-64 dark:bg-[#13223A]" />
+            <div className="space-y-5">
+              <div className="h-44 animate-pulse rounded-xl bg-[#E2E8F0] sm:h-60 dark:bg-[#13223A]" />
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-56 animate-pulse rounded-2xl bg-[#E2E8F0] dark:bg-[#13223A]" />
@@ -341,20 +344,20 @@ export function Home() {
 
               {/* Always-visible Quick Access Section so Home is never blank */}
               <section aria-label="দ্রুত নেভিগেশন">
-                <h2 className="mb-3.5 text-[18px] font-bold text-[#0B192C] sm:text-[20px] dark:text-white">
-                  সহজ পাঠাগার
-                </h2>
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
+                <h2 className="mb-section-title mb-3">সহজ পাঠাগার</h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                   <Link
                     to="/explore"
-                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <BookOpen className="h-5 w-5" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <BookOpen className="h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">বিনামূল্যে পড়ুন</p>
-                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
+                        বিনামূল্যে পড়ুন
+                      </p>
+                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
                         সব প্রকাশিত বাংলা বই দেখুন
                       </p>
                     </div>
@@ -362,14 +365,16 @@ export function Home() {
 
                   <Link
                     to="/library"
-                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <Library className="h-5 w-5" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <Library className="h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">নিজের লাইব্রেরি</p>
-                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
+                        নিজের লাইব্রেরি
+                      </p>
+                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
                         সংরক্ষিত বই ও পড়ার অগ্রগতি
                       </p>
                     </div>
@@ -377,14 +382,16 @@ export function Home() {
 
                   <Link
                     to="/downloads"
-                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <Download className="h-5 w-5" />
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <Download className="h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">ডাউনলোড তালিকা</p>
-                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
+                        ডাউনলোড তালিকা
+                      </p>
+                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
                         আপনার ডাউনলোড করা PDF ইতিহাস
                       </p>
                     </div>

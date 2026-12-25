@@ -40,9 +40,9 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
 
 export function PublicLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] pb-[calc(60px+env(safe-area-inset-bottom))] text-[#0B192C] md:pb-0 dark:bg-[#0B1526] dark:text-[#F1F5F9]">
+    <div className="flex min-h-screen flex-col bg-[#F7F8FA] pb-[calc(76px+env(safe-area-inset-bottom))] text-[#0B192C] md:pb-0 dark:bg-[#0B1526] dark:text-[#F1F5F9]">
       <PublicHeader />
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
       <PublicFooter />

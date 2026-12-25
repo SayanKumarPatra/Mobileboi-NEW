@@ -30,22 +30,22 @@ export function PWAInstallButton({ variant = 'row' }: PWAInstallButtonProps) {
         <button
           type="button"
           onClick={handleClick}
-          className="flex min-h-[58px] w-full items-center justify-between px-5 text-left transition-colors hover:bg-[#F7F8FA] dark:hover:bg-white/5"
+          className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 text-left transition-colors hover:bg-[#F7F8FA] dark:hover:bg-white/5"
         >
-          <span className="inline-flex items-center gap-3 text-sm font-semibold text-[#0B192C] dark:text-white">
-            <Smartphone className="h-5 w-5 text-[#102447] dark:text-[#C4A46B]" />
-            <span>অ্যাপ ইনস্টল করুন</span>
+          <span className="inline-flex min-w-0 items-center gap-3 text-[14px] font-medium text-[#0B192C] dark:text-white">
+            <Smartphone className="h-[18px] w-[18px] shrink-0 text-[#102447] dark:text-[#C4A46B]" />
+            <span className="truncate">অ্যাপ ইনস্টল করুন</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#102447] px-3 py-1.5 text-xs font-semibold text-white dark:bg-[#C4A46B] dark:text-[#0B192C]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#102447] px-2.5 py-1 text-xs font-semibold text-white dark:bg-[#C4A46B] dark:text-[#0B192C]">
             <Download className="h-3.5 w-3.5" />
-            <span>{isIOS ? 'গাইড দেখুন' : 'ইনস্টল'}</span>
+            <span>{isIOS ? 'গাইড' : 'ইনস্টল'}</span>
           </span>
         </button>
       ) : (
         <button
           type="button"
           onClick={handleClick}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/25 sm:rounded-full sm:px-3"
           aria-label="অ্যাপ ইনস্টল করুন"
         >
           <Download className="h-3.5 w-3.5" />

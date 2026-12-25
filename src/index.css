@@ -54,7 +54,20 @@ body {
   background-color: var(--mb-bg);
   color: var(--mb-dark);
   font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  word-break: normal;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.38;
+  overflow-wrap: break-word;
 }
 
 :focus-visible {
@@ -62,30 +75,55 @@ body {
   outline-offset: 2px;
 }
 
+.dark :focus-visible {
+  outline-color: #c4a46b;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Unified surface & heading utilities on 4px spacing scale */
+.mb-surface {
+  background-color: var(--mb-white);
+  border: 1px solid var(--mb-border);
+  box-shadow: 0 1px 4px rgba(16, 36, 71, 0.04);
+}
+
+.mb-section-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--mb-dark);
+}
+
+@media (min-width: 640px) {
+  .mb-section-title {
+    font-size: 1.25rem;
+  }
 }
 
 /* Editorial book card with restrained shadow and subtle border */
 .mb-card {
   background-color: var(--mb-white);
   border: 1px solid var(--mb-border);
-  box-shadow: 0 2px 10px rgba(16, 36, 71, 0.04);
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 180ms ease-out;
+  box-shadow: 0 1px 4px rgba(16, 36, 71, 0.04);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mb-card:hover {
     border-color: #cbd5e1;
-    box-shadow: 0 10px 28px rgba(16, 36, 71, 0.09);
+    box-shadow: 0 6px 18px rgba(16, 36, 71, 0.07);
   }
 }
 
 .dark .mb-card:hover {
   border-color: #3a5580;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
 }
 
 /* Desktop-only 3D tilt card */

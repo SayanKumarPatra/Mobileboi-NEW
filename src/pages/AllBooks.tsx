@@ -1,9 +1,10 @@
-import { BookOpen, Search, SlidersHorizontal, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { BookOpen, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
+import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { fetchHomeData, fetchPublicBooks } from '../services/api.ts';
 import type { AdSlotConfig, Book, SortOrder } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
@@ -85,9 +86,8 @@ export function AllBooks() {
     setSearchParams(next);
   };
 
-  const handleSearchSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    applyParams(inputQuery, sortOrder);
+  const handleSearchSubmit = (query: string) => {
+    applyParams(query, sortOrder);
   };
 
   const handleClearSearch = () => {
@@ -95,66 +95,55 @@ export function AllBooks() {
     applyParams('', sortOrder);
   };
 
+  const suggestions = useMemo<SearchSuggestion[]>(
+    () =>
+      books.slice(0, 6).map((book) => ({
+        label: book.title,
+        sublabel: book.author,
+        query: book.title,
+      })),
+    [books]
+  );
+
+  const sortLabel =
+    sortOrder === 'popular' ? 'জনপ্রিয়' : sortOrder === 'oldest' ? 'পুরোনো' : 'নতুন বই';
+
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-8">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-6">
+      <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-[26px] font-bold tracking-[-0.015em] text-[#0B192C] sm:text-[32px] dark:text-white">
+          <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
             বই খুঁজুন
           </h1>
-          <p className="mt-1 text-sm text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+          <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
               ? 'বইয়ের তালিকা সংগ্রহ করা হচ্ছে...'
-              : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
+              : activeQuery
+                ? `“${activeQuery}” এর জন্য ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
           </p>
         </div>
       </div>
 
-      {/* Live Search & Tabs */}
-      <div className="mt-5 flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
-        <form
+      {/* Compact Shared Search & Sort */}
+      <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <SearchBar
+          inputRef={searchInputRef}
+          value={inputQuery}
+          onChange={setInputQuery}
           onSubmit={handleSearchSubmit}
-          role="search"
-          aria-label="বই অনুসন্ধান করুন"
-          className="flex flex-1 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 shadow-[0_2px_8px_rgba(16,36,71,0.03)] focus-within:border-[#102447] focus-within:ring-2 focus-within:ring-[#102447]/15 md:max-w-lg dark:border-[#24395A] dark:bg-[#13223A]"
-        >
-          <Search className="ml-2.5 h-5 w-5 shrink-0 text-[#64748B]" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            value={inputQuery}
-            onChange={(e) => setInputQuery(e.target.value)}
-            placeholder="বইয়ের নাম বা লেখক খুঁজুন..."
-            aria-label="বইয়ের নাম বা লেখক খুঁজুন"
-            className="min-h-[40px] flex-1 bg-transparent px-1 text-[15px] text-[#0B192C] placeholder:text-[#64748B] focus:outline-none dark:text-white"
-          />
-          {inputQuery && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              aria-label="খোঁজার লেখা মুছুন"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] dark:hover:bg-white/10"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setFilterSheetOpen(true)}
-            aria-label="সর্টিং অপশন"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#102447] hover:bg-[#F1F5F9] md:hidden dark:text-white dark:hover:bg-white/10"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
-          <button
-            type="submit"
-            className="hidden min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-[#102447] px-4 text-sm font-semibold text-white hover:bg-[#17365D] md:inline-flex"
-          >
-            খুঁজুন
-          </button>
-        </form>
+          onClear={handleClearSearch}
+          onFilterClick={() => setFilterSheetOpen(true)}
+          filterAriaLabel={`সাজানোর ক্রম: ${sortLabel}`}
+          filterActive={sortOrder !== 'latest'}
+          placeholder="বইয়ের নাম বা লেখক খুঁজুন..."
+          ariaLabel="বই অনুসন্ধান করুন"
+          showSubmitButton
+          suggestions={suggestions}
+          className="md:max-w-lg"
+        />
 
-        <div className="hidden w-full md:block md:w-[340px]">
+        <div className="hidden w-full shrink-0 md:block md:w-[320px]">
           <LiquidTabs<SortOrder>
             ariaLabel="বই সাজানোর ক্রম"
             value={sortOrder}
@@ -168,31 +157,48 @@ export function AllBooks() {
         </div>
       </div>
 
+      {/* Active filter / query summary row */}
+      {(activeQuery || sortOrder !== 'latest') && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          {activeQuery && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#E8EEF7] px-2.5 py-1 font-medium text-[#102447] hover:bg-[#DCE6F4] dark:bg-[#13223A] dark:text-[#E2E8F0]"
+            >
+              <span className="max-w-[180px] truncate">{activeQuery}</span>
+              <X className="h-3 w-3 shrink-0" />
+            </button>
+          )}
+          <span className="md:hidden">ক্রম: {sortLabel}</span>
+        </div>
+      )}
+
       {/* Results Grid */}
       {loading ? (
-        <div className="mt-7 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {[1, 2, 3, 4, 5, 6].map((idx) => (
             <div
               key={idx}
-              className="h-60 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white p-3 dark:border-[#24395A] dark:bg-[#13223A]"
+              className="h-56 animate-pulse rounded-xl border border-[#E2E8F0] bg-white p-3 sm:h-60 dark:border-[#24395A] dark:bg-[#13223A]"
             />
           ))}
         </div>
       ) : error ? (
-        <div className="mt-8 rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center dark:border-[#24395A] dark:bg-[#13223A]">
-          <p className="text-sm text-[#64748B]">{error}</p>
+        <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-8 text-center sm:p-10 dark:border-[#24395A] dark:bg-[#13223A]">
+          <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
           <button
             type="button"
             onClick={() => void fetchBooksPage(activeQuery, sortOrder, 1, false)}
-            className="mt-4 min-h-[44px] rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white"
+            className="mt-4 min-h-[42px] rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
           >
             আবার চেষ্টা করুন
           </button>
         </div>
       ) : books.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center dark:border-[#24395A] dark:bg-[#13223A]">
-          <BookOpen className="mx-auto h-10 w-10 text-[#64748B]" />
-          <h2 className="mt-3 text-lg font-bold text-[#0B192C] dark:text-white">
+        <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-10 text-center dark:border-[#24395A] dark:bg-[#13223A]">
+          <BookOpen className="mx-auto h-9 w-9 text-[#64748B]" />
+          <h2 className="mt-3 text-base font-semibold text-[#0B192C] sm:text-lg dark:text-white">
             কোনো বই পাওয়া যায়নি
           </h2>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
@@ -202,7 +208,7 @@ export function AllBooks() {
             <button
               type="button"
               onClick={handleClearSearch}
-              className="mt-5 min-h-[44px] rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white"
+              className="mt-4 min-h-[42px] rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
             >
               সব বই দেখুন
             </button>
@@ -210,23 +216,23 @@ export function AllBooks() {
         </div>
       ) : (
         <>
-          <div className="mt-7 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {books.map((book) => (
               <BookCard key={book.id} book={book} />
             ))}
           </div>
 
-          <div className="mt-8">
+          <div className="mt-6">
             <AdSlot ads={ads} placement="exploreFeed" />
           </div>
 
           {hasMore && (
-            <div className="mt-8 flex justify-center">
+            <div className="mt-6 flex justify-center">
               <button
                 type="button"
                 disabled={loadingMore}
                 onClick={() => void fetchBooksPage(activeQuery, sortOrder, page + 1, true)}
-                className="min-h-[46px] w-full max-w-sm rounded-xl border border-[#E2E8F0] bg-white px-6 py-3 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#F1F5F9] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white"
+                className="min-h-[44px] w-full max-w-xs rounded-xl border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#F1F5F9] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
               >
                 {loadingMore ? 'লোড হচ্ছে...' : 'আরও বই দেখুন'}
               </button>

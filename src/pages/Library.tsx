@@ -1,6 +1,6 @@
 import { BookOpen, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
@@ -10,11 +10,24 @@ import { toBengaliNumber } from '../utils/format.ts';
 
 type LibraryTab = 'saved' | 'reading' | 'history';
 
+function parseTab(raw: string | null): LibraryTab {
+  if (raw === 'reading' || raw === 'history') return raw;
+  return 'saved';
+}
+
 export function Library() {
   const { savedSlugs, readingHistory } = useAppState();
-  const [tab, setTab] = useState<LibraryTab>('saved');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseTab(searchParams.get('tab'));
   const [allBooks, setAllBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const setTab = (next: LibraryTab) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'saved') params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params, { replace: true });
+  };
 
   useEffect(() => {
     let active = true;
@@ -51,17 +64,17 @@ export function Library() {
     }
 
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
         {readingHistory.map((item) => {
           const pct = Math.min(
             100,
             Math.max(5, Math.round((item.currentPage / Math.max(1, item.totalPages)) * 100))
           );
           return (
-            <div key={item.slug} className="mb-card flex items-center gap-4 rounded-2xl p-4">
+            <div key={item.slug} className="mb-card flex min-w-0 items-center gap-3 rounded-xl p-3 sm:gap-4 sm:p-4">
               <Link
                 to={`/read/${encodeURIComponent(item.slug)}`}
-                className="aspect-[3/4] w-[66px] shrink-0 overflow-hidden rounded-lg bg-[#F1F5F9]"
+                className="aspect-[3/4] w-[58px] shrink-0 overflow-hidden rounded-lg bg-[#F1F5F9] sm:w-[64px]"
               >
                 <img
                   src={item.coverUrl}
@@ -71,25 +84,30 @@ export function Library() {
                 />
               </Link>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-base font-bold text-[#0B192C] dark:text-white">
+                <h3 className="truncate text-[15px] font-semibold leading-[1.45] text-[#0B192C] dark:text-white">
                   {item.title}
                 </h3>
-                <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">{item.author}</p>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+                <p className="truncate text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
+                  {item.author}
+                </p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
                   <div
                     className="h-full rounded-full bg-[#102447] dark:bg-[#C4A46B]"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <p className="mt-1 text-xs text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                  {toBengaliNumber(pct)}% পড়া হয়েছে · পৃষ্ঠা {toBengaliNumber(item.currentPage)}/
-                  {toBengaliNumber(item.totalPages)}
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] leading-[1.4] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+                  <span className="whitespace-nowrap">{toBengaliNumber(pct)}% পড়া হয়েছে</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="whitespace-nowrap">
+                    পৃষ্ঠা {toBengaliNumber(item.currentPage)}/{toBengaliNumber(item.totalPages)}
+                  </span>
                 </p>
               </div>
               <Link
                 to={`/read/${encodeURIComponent(item.slug)}`}
                 aria-label={`${item.title} পড়া চালিয়ে যান`}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#102447] text-white"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102447] text-white transition-colors hover:bg-[#17365D] active:scale-95"
               >
                 <Play className="ml-0.5 h-4 w-4 fill-current" />
               </Link>
@@ -101,15 +119,15 @@ export function Library() {
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-8">
-      <h1 className="text-[26px] font-bold tracking-[-0.015em] text-[#0B192C] sm:text-[32px] dark:text-white">
+    <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-6">
+      <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
         আমার লাইব্রেরি
       </h1>
-      <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
+      <p className="mt-0.5 text-[13px] text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
         সংরক্ষিত বই এবং পড়ার অগ্রগতি এক জায়গায়
       </p>
 
-      <div className="mt-6 max-w-md">
+      <div className="mt-4 max-w-md">
         <LiquidTabs<LibraryTab>
           ariaLabel="লাইব্রেরি ট্যাব"
           value={tab}
@@ -122,29 +140,29 @@ export function Library() {
         />
       </div>
 
-      <div className="mt-7">
+      <div className="mt-5">
         {loading ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-56 animate-pulse rounded-2xl bg-[#E2E8F0] dark:bg-[#13223A]" />
+              <div key={i} className="h-52 animate-pulse rounded-xl bg-[#E2E8F0] sm:h-56 dark:bg-[#13223A]" />
             ))}
           </div>
         ) : tab === 'saved' ? (
           savedBooks.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center dark:border-[#24395A] dark:bg-[#13223A]">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center dark:border-[#24395A] dark:bg-[#13223A]">
               <BookOpen className="mx-auto h-9 w-9 text-[#64748B]" />
               <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">
                 এখনো কোনো বই লাইব্রেরিতে সংরক্ষণ করা হয়নি।
               </p>
               <Link
                 to="/explore"
-                className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white"
+                className="mt-4 inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
               >
                 বই খুঁজুন
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
               {savedBooks.map((book) => (
                 <BookCard key={book.id} book={book} />
               ))}

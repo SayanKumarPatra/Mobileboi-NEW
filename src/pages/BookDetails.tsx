@@ -129,18 +129,18 @@ export function BookDetails() {
   const isSaved = savedSlugs.includes(book.slug);
 
   return (
-    <div className="mx-auto max-w-[1160px] px-4 py-4 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-[1160px] px-4 py-4 sm:px-6 sm:py-6">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="mb-5 inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-semibold text-[#0B192C] hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#13223A] dark:text-white"
+        className="mb-4 inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-[13px] font-medium text-[#0B192C] transition-colors hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
       >
         <ArrowLeft className="h-4 w-4" />
         <span>পিছনে</span>
       </button>
 
       {/* Main Details Split Layout */}
-      <div className="grid grid-cols-1 gap-8 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_28px_rgba(16,36,71,0.05)] sm:p-8 lg:grid-cols-12 dark:border-[#24395A] dark:bg-[#13223A]">
+      <div className="grid grid-cols-1 gap-6 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_6px_rgba(16,36,71,0.04)] sm:gap-8 sm:p-7 lg:grid-cols-12 dark:border-[#24395A] dark:bg-[#13223A]">
         {/* 3D Hardcover Book Showcase on Circular Pedestal */}
         <div className="flex items-stretch justify-center lg:col-span-5">
           <div className="w-full sm:hidden">
@@ -149,7 +149,7 @@ export function BookDetails() {
               title={book.title}
               author={book.author}
               size="md"
-              className="border border-[#DCECF8] shadow-[0_10px_30px_rgba(16,36,71,0.06)] dark:border-[#24395A]"
+              className="border border-[#DCECF8] shadow-[0_4px_16px_rgba(16,36,71,0.05)] dark:border-[#24395A]"
             />
           </div>
           <div className="hidden w-full sm:block">
@@ -158,48 +158,54 @@ export function BookDetails() {
               title={book.title}
               author={book.author}
               size="lg"
-              className="h-full border border-[#DCECF8] shadow-[0_10px_30px_rgba(16,36,71,0.06)] dark:border-[#24395A]"
+              className="h-full border border-[#DCECF8] shadow-[0_4px_16px_rgba(16,36,71,0.05)] dark:border-[#24395A]"
             />
           </div>
         </div>
 
         {/* Info & Actions */}
-        <div className="flex flex-col lg:col-span-7">
-          <p className="text-xs font-semibold text-[#17365D] dark:text-[#C4A46B]">
+        <div className="flex min-w-0 flex-col lg:col-span-7">
+          <p className="text-xs font-medium text-[#17365D] dark:text-[#C4A46B]">
             বিনামূল্যে উপলব্ধ · {book.fileFormat || 'PDF'}
           </p>
-          <h1 className="mt-1.5 text-[28px] font-bold leading-tight text-[#0B192C] sm:text-[36px] dark:text-white">
+          <h1 className="mt-1.5 text-[24px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[32px] dark:text-white">
             {book.title}
           </h1>
-          <p className="mt-1 text-base font-medium text-[#64748B] dark:text-[#94A3B8]">
+          <p className="mt-1 text-[15px] text-[#64748B] dark:text-[#94A3B8]">
             {book.author}
           </p>
 
           {/* Clean unboxed metadata strip */}
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-[#E2E8F0] py-3.5 text-sm text-[#64748B] tabular-nums dark:border-[#24395A] dark:text-[#94A3B8]">
-            <span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-[#E2E8F0] py-3 text-[13px] text-[#64748B] tabular-nums dark:border-[#24395A] dark:text-[#94A3B8]">
+            <span className="whitespace-nowrap">
               পৃষ্ঠা:{' '}
-              <strong className="text-[#0B192C] dark:text-white">
+              <strong className="font-semibold text-[#0B192C] dark:text-white">
                 {book.pageCount ? toBengaliNumber(book.pageCount) : '—'}
               </strong>
             </span>
             <span aria-hidden="true">·</span>
-            <span>
-              ফরম্যাট: <strong className="text-[#0B192C] dark:text-white">{book.fileFormat || 'PDF'}</strong>
+            <span className="whitespace-nowrap">
+              ফরম্যাট:{' '}
+              <strong className="font-semibold text-[#0B192C] dark:text-white">
+                {book.fileFormat || 'PDF'}
+              </strong>
             </span>
             <span aria-hidden="true">·</span>
-            <span>
-              আকার: <strong className="font-mono text-[#0B192C] dark:text-white">{formatFileSize(book.fileSizeBytes)}</strong>
+            <span className="whitespace-nowrap">
+              আকার:{' '}
+              <strong className="font-mono font-semibold text-[#0B192C] dark:text-white">
+                {formatFileSize(book.fileSizeBytes)}
+              </strong>
             </span>
           </div>
 
           {/* Primary Actions */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
-              className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#102447] px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(16,36,71,0.2)] transition-colors hover:bg-[#17365D] sm:flex-none"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#17365D] active:scale-[0.98]"
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-4 w-4 shrink-0" />
               <span>পড়া শুরু করুন</span>
             </Link>
 
@@ -209,34 +215,36 @@ export function BookDetails() {
               rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
               download={`${book.slug}.pdf`}
               onClick={handleDownload}
-              className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#102447]/25 bg-[#E8EEF7]/70 px-5 py-3 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#E8EEF7] sm:flex-none dark:border-[#3A5580] dark:bg-[#0B1526] dark:text-white"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#102447]/20 bg-[#E8EEF7]/70 px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#102447] transition-colors hover:bg-[#E8EEF7] active:scale-[0.98] dark:border-[#3A5580] dark:bg-[#0B1526] dark:text-white"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4 shrink-0" />
               <span>ডাউনলোড করুন</span>
             </a>
 
-            <button
-              type="button"
-              onClick={() => toggleSaved(book.slug)}
-              aria-pressed={isSaved}
-              className={`inline-flex h-[50px] items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${
-                isSaved
-                  ? 'border-[#102447] bg-[#102447] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#0B192C] hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white'
-              }`}
-            >
-              <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">{isSaved ? 'সংরক্ষিত' : 'লাইব্রেরি'}</span>
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => toggleSaved(book.slug)}
+                aria-pressed={isSaved}
+                className={`inline-flex h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium whitespace-nowrap transition-colors sm:h-[46px] sm:flex-none ${
+                  isSaved
+                    ? 'border-[#102447] bg-[#102447] text-white'
+                    : 'border-[#E2E8F0] bg-white text-[#0B192C] hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white'
+                }`}
+              >
+                <Heart className={`h-4 w-4 shrink-0 ${isSaved ? 'fill-current' : ''}`} />
+                <span>{isSaved ? 'সংরক্ষিত' : 'লাইব্রেরি'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              aria-label="শেয়ার করুন"
-              className="inline-flex h-[50px] w-[50px] items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0B192C] transition-colors hover:bg-[#F1F5F9] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white"
-            >
-              <Share2 className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => void handleShare()}
+                aria-label="শেয়ার করুন"
+                className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0B192C] transition-colors hover:bg-[#F1F5F9] sm:h-[46px] sm:w-[46px] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Expandable Accordion Sections */}
@@ -290,14 +298,14 @@ export function BookDetails() {
                   />
                 </button>
                 {openSection === 'toc' && (
-                  <ul className="space-y-2 px-4 pb-4 text-sm">
+                  <ul className="space-y-2.5 px-4 pb-4 text-sm">
                     {book.chapters.map((ch, idx) => (
                       <li
                         key={`${ch.title}-${idx}`}
-                        className="flex items-center justify-between text-[#475569] dark:text-[#94A3B8]"
+                        className="flex items-start justify-between gap-3 text-[#475569] dark:text-[#94A3B8]"
                       >
-                        <span>{ch.title}</span>
-                        <span className="font-mono text-xs tabular-nums">
+                        <span className="min-w-0 leading-[1.5]">{ch.title}</span>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                           পৃষ্ঠা {toBengaliNumber(ch.page)}
                         </span>
                       </li>
@@ -312,11 +320,9 @@ export function BookDetails() {
 
       {/* Related Books */}
       {related.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-4 text-[22px] font-bold text-[#0B192C] dark:text-white">
-            সম্পর্কিত বই
-          </h2>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+        <section className="mt-8">
+          <h2 className="mb-section-title mb-3.5">সম্পর্কিত বই</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {related.map((item) => (
               <BookCard key={item.id} book={item} />
             ))}

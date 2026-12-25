@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
@@ -140,20 +141,30 @@ export function BookDetails() {
 
       {/* Main Details Split Layout */}
       <div className="grid grid-cols-1 gap-8 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_28px_rgba(16,36,71,0.05)] sm:p-8 lg:grid-cols-12 dark:border-[#24395A] dark:bg-[#13223A]">
-        {/* Cover */}
-        <div className="flex justify-center lg:col-span-4 lg:justify-start">
-          <div className="aspect-[3/4] w-56 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] shadow-[0_14px_34px_rgba(16,36,71,0.16)] sm:w-64 lg:w-full">
-            <img
-              src={book.coverUrl}
-              alt={`${book.title} — ${book.author}`}
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+        {/* 3D Hardcover Book Showcase on Circular Pedestal */}
+        <div className="flex items-stretch justify-center lg:col-span-5">
+          <div className="w-full sm:hidden">
+            <Book3DShowcase
+              coverUrl={book.coverUrl}
+              title={book.title}
+              author={book.author}
+              size="md"
+              className="border border-[#DCECF8] shadow-[0_10px_30px_rgba(16,36,71,0.06)] dark:border-[#24395A]"
+            />
+          </div>
+          <div className="hidden w-full sm:block">
+            <Book3DShowcase
+              coverUrl={book.coverUrl}
+              title={book.title}
+              author={book.author}
+              size="lg"
+              className="h-full border border-[#DCECF8] shadow-[0_10px_30px_rgba(16,36,71,0.06)] dark:border-[#24395A]"
             />
           </div>
         </div>
 
         {/* Info & Actions */}
-        <div className="flex flex-col lg:col-span-8">
+        <div className="flex flex-col lg:col-span-7">
           <p className="text-xs font-semibold text-[#17365D] dark:text-[#C4A46B]">
             বিনামূল্যে উপলব্ধ · {book.fileFormat || 'PDF'}
           </p>

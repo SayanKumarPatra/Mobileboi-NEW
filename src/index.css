@@ -233,7 +233,522 @@ body {
     scroll-behavior: auto !important;
   }
 
-  .tilt-inner {
+  .tilt-inner,
+  .mb3d-book {
     transform: none !important;
   }
 }
+
+/* ============================================================
+   Book3DShowcase — Realistic 3D Hardcover & Circular Pedestal
+   ============================================================ */
+
+.mb3d-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mb3d-stage--studio {
+  background:
+    radial-gradient(ellipse 88% 72% at 50% 34%, #f4faff 0%, #e1f0fb 48%, #d7e9f8 70%, #f5f9fd 92%, #ffffff 100%);
+}
+
+.dark .mb3d-stage--studio {
+  background:
+    radial-gradient(ellipse 88% 72% at 50% 38%, #1c3252 0%, #132540 52%, #0e1c31 85%, #0b1526 100%);
+}
+
+.mb3d-scene {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 26px;
+  padding-bottom: 36px;
+}
+
+/* ---- Circular 3D Elliptical Pedestal ---- */
+.mb3d-pedestal {
+  position: relative;
+  width: var(--mb3d-ped-w);
+  max-width: calc(100% - 16px);
+  height: var(--mb3d-ped-h);
+  margin-top: calc(var(--mb3d-ped-h) * -0.58);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Ground ambient shadow beneath the whole pedestal */
+.mb3d-pedestal-floor-shadow {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: calc(var(--mb3d-ped-d) * -0.55);
+  height: calc(var(--mb3d-ped-h) * 0.62);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(30, 68, 108, 0.16) 0%,
+    rgba(65, 118, 168, 0.08) 46%,
+    rgba(65, 118, 168, 0) 76%
+  );
+  filter: blur(8px);
+}
+
+.dark .mb3d-pedestal-floor-shadow {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(2, 8, 20, 0.62) 0%,
+    rgba(2, 8, 20, 0.28) 52%,
+    rgba(2, 8, 20, 0) 80%
+  );
+}
+
+/* Cylindrical front wall / pedestal thickness */
+.mb3d-pedestal-wall {
+  position: absolute;
+  inset: 0;
+  transform: translateY(var(--mb3d-ped-d));
+  border-radius: 50%;
+  background:
+    linear-gradient(
+      90deg,
+      #c9e1f4 0%,
+      #eef6fc 8%,
+      #b5d4ee 18%,
+      #dcecf9 36%,
+      #f8fbfe 56%,
+      #e6f2fb 78%,
+      #c9e0f2 93%,
+      #d8ebf8 100%
+    );
+  border-bottom: 1.5px solid rgba(112, 152, 189, 0.65);
+  box-shadow:
+    inset 0 -3px 6px rgba(105, 148, 188, 0.35),
+    0 5px 14px rgba(32, 74, 116, 0.12);
+}
+
+.mb3d-pedestal-wall::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--mb3d-ped-d);
+  border-radius: 0 0 50% 50%;
+  background: transparent;
+}
+
+.dark .mb3d-pedestal-wall {
+  background:
+    linear-gradient(
+      90deg,
+      #1a3150 0%,
+      #345680 12%,
+      #1f3a5f 28%,
+      #3f638d 56%,
+      #27466e 82%,
+      #172b47 100%
+    );
+  border-bottom: 1.5px solid rgba(164, 198, 232, 0.42);
+  box-shadow:
+    inset 0 -3px 8px rgba(4, 12, 26, 0.55),
+    0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+/* Middle side cylinder skirt connecting top rim to bottom wall */
+.mb3d-pedestal-skirt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--mb3d-ped-d);
+  background:
+    linear-gradient(
+      90deg,
+      #dbeaf6 0%,
+      #ffffff 7%,
+      #a8cce9 16%,
+      #c6dff3 26%,
+      #eef6fd 52%,
+      #f8fbff 74%,
+      #deedf9 91%,
+      #eef6fc 100%
+    );
+  border-left: 1px solid rgba(173, 206, 233, 0.7);
+  border-right: 1px solid rgba(173, 206, 233, 0.7);
+}
+
+.mb3d-pedestal-skirt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.2) 32%,
+    rgba(130, 174, 212, 0.28) 76%,
+    rgba(255, 255, 255, 0.45) 100%
+  );
+}
+
+.dark .mb3d-pedestal-skirt {
+  background:
+    linear-gradient(
+      90deg,
+      #223f66 0%,
+      #466a94 10%,
+      #1b3454 22%,
+      #34557e 54%,
+      #4d719a 76%,
+      #213c61 92%,
+      #2c4b74 100%
+    );
+  border-left: 1px solid rgba(145, 184, 224, 0.25);
+  border-right: 1px solid rgba(145, 184, 224, 0.25);
+}
+
+/* Elliptical top surface */
+.mb3d-pedestal-top {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 42%, rgba(255, 255, 255, 0.96) 0%, rgba(226, 240, 251, 0.95) 56%, rgba(203, 225, 244, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 8px rgba(128, 172, 212, 0.34),
+    0 1px 0 rgba(145, 186, 220, 0.5);
+  overflow: hidden;
+}
+
+/* Subtle specular gloss sheen across top surface */
+.mb3d-pedestal-top::before {
+  content: "";
+  position: absolute;
+  inset: 6% 12%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse 60% 48% at 48% 58%,
+    rgba(255, 255, 255, 0.65) 0%,
+    rgba(198, 223, 244, 0.14) 60%,
+    transparent 100%
+  );
+}
+
+.dark .mb3d-pedestal-top {
+  background:
+    radial-gradient(ellipse 74% 64% at 50% 42%, #3a5b86 0%, #244066 58%, #182e4d 100%);
+  border: 1px solid rgba(180, 210, 240, 0.35);
+  box-shadow:
+    inset 0 2px 6px rgba(205, 228, 250, 0.25),
+    inset 0 -4px 10px rgba(7, 16, 32, 0.5),
+    0 1px 0 rgba(130, 172, 214, 0.28);
+}
+
+.dark .mb3d-pedestal-top::before {
+  background: radial-gradient(
+    ellipse 60% 48% at 48% 56%,
+    rgba(205, 228, 255, 0.18) 0%,
+    rgba(110, 155, 204, 0.06) 62%,
+    transparent 100%
+  );
+}
+
+/* Grounded Contact Shadow sitting right on the pedestal top under the book */
+.mb3d-contact-shadow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: calc(var(--mb3d-bk-w) * 1.06);
+  height: calc(var(--mb3d-bk-d) * 0.9);
+  transform: translate(-47%, -50%) rotate(4.2deg);
+  background: radial-gradient(
+    ellipse 52% 48% at 52% 52%,
+    rgba(14, 28, 48, 0.42) 0%,
+    rgba(24, 48, 76, 0.22) 38%,
+    rgba(30, 62, 98, 0) 76%
+  );
+  filter: blur(5px);
+}
+
+.mb3d-contact-shadow::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 8%;
+  top: 32%;
+  height: 36%;
+  border-radius: 50%;
+  background: rgba(11, 25, 44, 0.5);
+  filter: blur(2.5px);
+}
+
+/* Tighter spine/page-block grounding shadow toward right-back edge */
+.mb3d-page-shadow {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: calc(var(--mb3d-bk-d) * 1.8);
+  height: calc(var(--mb3d-bk-d) * 0.65);
+  transform: translate(calc(var(--mb3d-bk-w) * 0.34), -50%) rotate(-12deg);
+  background: radial-gradient(
+    ellipse at 35% 55%,
+    rgba(11, 25, 44, 0.48) 0%,
+    rgba(18, 42, 70, 0.16) 52%,
+    transparent 80%
+  );
+  filter: blur(3px);
+}
+
+/* Soft vertical book reflection cast faintly on glossy ice pedestal */
+.mb3d-pedestal-reflection {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: calc(var(--mb3d-bk-w) * 0.94);
+  height: calc(var(--mb3d-ped-h) * 0.4);
+  transform: translate(-50%, 0) skewX(-6deg);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(186, 214, 238, 0.16) 45%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  filter: blur(4px);
+}
+
+/* ---- 3D Hardcover Book Rig ---- */
+.mb3d-perspective {
+  position: relative;
+  z-index: 2;
+  perspective: 1150px;
+  perspective-origin: 48% 48%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-inline: 18px;
+}
+
+.mb3d-book {
+  position: relative;
+  width: var(--mb3d-bk-w);
+  height: var(--mb3d-bk-h);
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transform: rotateX(var(--mb3d-rx, 1.5deg)) rotateY(var(--mb3d-ry, -16deg)) rotateZ(0deg);
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+/* Front Cover Board */
+.mb3d-front {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px 4px 4px 2px;
+  overflow: hidden;
+  background-color: #f4f5f7;
+  transform: translateZ(calc(var(--mb3d-bk-d) / 2));
+  backface-visibility: hidden;
+  box-shadow:
+    inset -1px 0 1px rgba(255, 255, 255, 0.72),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Hardcover Spine Curve + Highlight + Vertical Binding Groove (French Hinge) */
+.mb3d-front::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: clamp(12px, 7.5%, 22px);
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(15, 23, 42, 0.14) 11%,
+    rgba(255, 255, 255, 0.68) 28%,
+    rgba(255, 255, 255, 0.18) 44%,
+    rgba(15, 23, 42, 0.15) 56%,
+    rgba(15, 23, 42, 0.07) 66%,
+    rgba(255, 255, 255, 0.24) 76%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Natural studio cover lighting sheen & delicate edge bevel */
+.mb3d-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.04) 28%,
+      rgba(15, 23, 42, 0.02) 72%,
+      rgba(15, 23, 42, 0.07) 100%
+    );
+  box-shadow:
+    inset -1.5px 0 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+
+/* Left Outer Spine Face (seals left rounded hardcover binding edge, normal -X) */
+.mb3d-spine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--mb3d-bk-d);
+  height: var(--mb3d-bk-h);
+  transform-origin: left center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / -2)) rotateY(-90deg);
+  border-radius: 3px 0 0 3px;
+  background:
+    linear-gradient(
+      90deg,
+      #d8dee6 0%,
+      #f2f5f8 26%,
+      #e6ebf0 54%,
+      #ffffff 82%,
+      #dfe5ed 100%
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.14);
+}
+
+/* Recessed White Page Block (Right edge thickness, normal +X, recessed 3px inside cover boards) */
+.mb3d-pages {
+  position: absolute;
+  top: 3px;
+  left: calc(100% - 3px);
+  width: calc(var(--mb3d-bk-d) - 6px);
+  height: calc(var(--mb3d-bk-h) - 6px);
+  transform-origin: left center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / 2 - 3px)) rotateY(90deg);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(15, 23, 42, 0.2) 0%,
+      rgba(255, 255, 255, 0) 3.5%,
+      rgba(255, 255, 255, 0) 95.5%,
+      rgba(15, 23, 42, 0.24) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(15, 23, 42, 0.24) 0%,
+      rgba(15, 23, 42, 0.06) 14%,
+      rgba(255, 255, 255, 0) 35%,
+      rgba(15, 23, 42, 0.08) 86%,
+      rgba(15, 23, 42, 0.26) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #f8fafc 0px,
+      #f8fafc 1.6px,
+      #dce2e8 2px,
+      #eef1f5 3px
+    );
+  box-shadow: inset 0 0 3px rgba(15, 23, 42, 0.14);
+}
+
+/* Top White Pages Edge (normal -Y, runs from back to front inside covers) */
+.mb3d-pages-top {
+  position: absolute;
+  top: 3px;
+  left: 2px;
+  width: calc(var(--mb3d-bk-w) - 5px);
+  height: calc(var(--mb3d-bk-d) - 6px);
+  transform-origin: top center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / -2 + 3px)) rotateX(90deg);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      #f8fafc 0px,
+      #f8fafc 1.6px,
+      #e2e6ec 2px,
+      #f1f4f8 3px
+    );
+}
+
+/* Back Hardcover Board projecting cleanly behind right page block (normal -Z) */
+.mb3d-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 2px 2px 4px;
+  transform: translateZ(calc(var(--mb3d-bk-d) / -2)) rotateY(180deg);
+  background:
+    linear-gradient(
+      90deg,
+      #dde3ea 0%,
+      #eef2f6 50%,
+      #cbd3dd 100%
+    );
+  box-shadow: inset 0 0 0 0.5px rgba(15, 23, 42, 0.12);
+}
+
+/* Thin outer thickness lip of the back hardcover board visible past the pages (normal +X) */
+.mb3d-back-edge {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 3.5px;
+  height: var(--mb3d-bk-h);
+  transform-origin: left center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / -2 + 3.5px)) rotateY(90deg);
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(
+    90deg,
+    #cbd4de 0%,
+    #eef2f6 55%,
+    #b7c3d1 100%
+  );
+  box-shadow: inset 0 0 0 0.5px rgba(15, 23, 42, 0.1);
+}
+
+/* Subtle thickness lip of the front hardcover board (normal +X) */
+.mb3d-front-edge {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 3.5px;
+  height: var(--mb3d-bk-h);
+  transform-origin: left center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / 2)) rotateY(90deg);
+  background: linear-gradient(
+    90deg,
+    #edf1f5 0%,
+    #ffffff 55%,
+    #cbd5e1 100%
+  );
+  box-shadow: inset 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+
+/* Crisp bottom sealing lip anchoring cleanly onto the pedestal (normal +Y) */
+.mb3d-bottom-edge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--mb3d-bk-w);
+  height: var(--mb3d-bk-d);
+  transform-origin: bottom center;
+  transform: translateZ(calc(var(--mb3d-bk-d) / -2)) rotateX(-90deg);
+  background: linear-gradient(180deg, #dce2ea 0%, #c8d1dc 100%);
+}
+

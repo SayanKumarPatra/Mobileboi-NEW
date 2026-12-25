@@ -73,6 +73,11 @@ export function handleDatabaseError(
 
   const msg = errInfo.error.toLowerCase();
   if (msg.includes('permission_denied') || msg.includes('permission-denied') || msg.includes('permission denied')) {
+    if (path && (path.startsWith('bookFiles/') || path.startsWith('books/') || path.startsWith('banners/'))) {
+      throw new Error(
+        `এই কাজটি করার অনুমতি নেই (${path})। Firebase Console → Realtime Database → Rules-এ সর্বশেষ database.rules.json পেস্ট করে Publish করুন।`
+      );
+    }
     throw new Error('এই কাজটি করার অনুমতি নেই। দয়া করে Realtime Database Rules অথবা লগইন অবস্থা যাচাই করুন।');
   }
   if (msg.includes('disconnected') || msg.includes('network') || msg.includes('offline')) {

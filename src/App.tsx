@@ -11,6 +11,7 @@ import { HomepageManagement } from './admin/HomepageManagement.tsx';
 import { NotificationManagement } from './admin/NotificationManagement.tsx';
 import { Settings } from './admin/Settings.tsx';
 import { UserManagement } from './admin/UserManagement.tsx';
+import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { PublicLayout } from './components/common/PublicLayout.tsx';
 import { SplashScreen } from './components/onboarding/SplashScreen.tsx';
 import { OfflineBanner } from './components/pwa/OfflineBanner.tsx';
@@ -117,10 +118,12 @@ function AppRouter() {
 
 export default function App() {
   return (
-    <SiteSettingsProvider>
-      <AppStateProvider>
-        <AppRouter />
-      </AppStateProvider>
-    </SiteSettingsProvider>
+    <ErrorBoundary>
+      <SiteSettingsProvider>
+        <AppStateProvider>
+          <AppRouter />
+        </AppStateProvider>
+      </SiteSettingsProvider>
+    </ErrorBoundary>
   );
 }

@@ -1,8 +1,9 @@
-import { ArrowLeft, CloudUpload, FileUp, ImagePlus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowLeft, Link2, Plus, Save, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { uploadNewBookWithProgress } from '../services/api.ts';
+import { isValidHttpsUrl } from '../lib/firebase.ts';
+import { createBookInFirestore } from '../services/api.ts';
 import type { BookChapter } from '../types/index.ts';
 
 type PublishMode = 'publish' | 'draft';
@@ -16,33 +17,21 @@ export function AddBook() {
   const [description, setDescription] = useState('');
   const [copyrightNote, setCopyrightNote] = useState('');
   const [pageCount, setPageCount] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
   const [chapters, setChapters] = useState<BookChapter[]>([]);
 
-  const [coverFile, setCoverFile] = useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = useState('');
-  const [pdfFile, setPdfFile] = useState<File | null>(null);
-
-  const [progress, setProgress] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (coverPreview) URL.revokeObjectURL(coverPreview);
-    };
-  }, [coverPreview]);
-
-  const handleCoverChange = (file: File | null) => {
-    if (coverPreview) URL.revokeObjectURL(coverPreview);
-    setCoverFile(file);
-    setCoverPreview(file ? URL.createObjectURL(file) : '');
-  };
-
   const addChapter = () => {
-    setChapters((prev) => [...prev, { title: '', page: prev.length > 0 ? prev[prev.length - 1].page + 10 : 1 }]);
+    setChapters((prev) => [
+      ...prev,
+      { title: '', page: prev.length > 0 ? prev[prev.length - 1].page + 10 : 1 },
+    ]);
   };
 
   const updateChapter = (index: number, patch: Partial<BookChapter>) => {
@@ -61,39 +50,35 @@ export function AddBook() {
       setError('বইয়ের শিরোনাম এবং লেখকের নাম আবশ্যক।');
       return;
     }
-    if (!coverFile) {
-      setError('কভার ছবি নির্বাচন করুন।');
+    if (!isValidHttpsUrl(coverUrl)) {
+      setError('বৈধ HTTPS কভার ছবির লিংক দিন (https:// দিয়ে শুরু হতে হবে)।');
       return;
     }
-    if (!pdfFile) {
-      setError('মূল PDF ফাইল নির্বাচন করুন।');
+    if (!isValidHttpsUrl(pdfUrl)) {
+      setError('বৈধ HTTPS PDF ফাইলের লিংক দিন (https:// দিয়ে শুরু হতে হবে)।');
       return;
     }
 
-    const cleanChapters = chapters.filter((ch) => ch.title.trim());
-
-    const formData = new FormData();
-    formData.append('title', title.trim());
-    formData.append('author', author.trim());
-    formData.append('authorBio', authorBio.trim());
-    formData.append('description', description.trim());
-    formData.append('copyrightNote', copyrightNote.trim());
-    if (pageCount.trim()) formData.append('pageCount', pageCount.trim());
-    formData.append('published', publishMode === 'publish' ? 'true' : 'false');
-    formData.append('isFeatured', isFeatured ? 'true' : 'false');
-    formData.append('isPopular', isPopular ? 'true' : 'false');
-    formData.append('chapters', JSON.stringify(cleanChapters));
-    formData.append('cover', coverFile);
-    formData.append('pdf', pdfFile);
-
+    const parsedPages = Number.parseInt(pageCount.trim(), 10);
     setSubmitting(true);
-    setProgress(5);
     try {
-      await uploadNewBookWithProgress(formData, (pct) => setProgress(pct));
+      await createBookInFirestore({
+        title: title.trim(),
+        author: author.trim(),
+        authorBio: authorBio.trim(),
+        description: description.trim(),
+        copyrightNote: copyrightNote.trim(),
+        pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
+        coverUrl: coverUrl.trim(),
+        pdfUrl: pdfUrl.trim(),
+        published: publishMode === 'publish',
+        isFeatured,
+        isPopular,
+        chapters: chapters.filter((ch) => ch.title.trim()),
+      });
       navigate('/admin/books');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'বই আপলোড করা যায়নি।');
-      setProgress(0);
+      setError(err instanceof Error ? err.message : 'বই সংরক্ষণ করা যায়নি।');
     } finally {
       setSubmitting(false);
     }
@@ -101,6 +86,8 @@ export function AddBook() {
 
   const inputClass =
     'mt-1.5 min-h-[46px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15 dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9] dark:focus:border-[#C4A46B]';
+
+  const validPreview = isValidHttpsUrl(coverUrl);
 
   return (
     <div className="max-w-2xl">
@@ -166,64 +153,64 @@ export function AddBook() {
           />
         </div>
 
-        {/* Cover Image Picker */}
+        {/* HTTPS Cover URL (Spark Plan — no paid Cloud Storage) */}
         <div>
-          <label className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-            কভার ছবি (WebP / JPG / PNG) <span className="text-[#BA1A1A]">*</span>
+          <label
+            htmlFor="book-cover-url"
+            className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
+          >
+            কভার ছবির HTTPS লিংক <span className="text-[#BA1A1A]">*</span>
           </label>
-          <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#94A3B8] bg-[#F7F8FA] p-5 text-center transition-colors hover:border-[#102447] dark:border-[#334E77] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
-            {coverPreview ? (
-              <div className="flex items-center gap-4">
-                <img
-                  src={coverPreview}
-                  alt="নির্বাচিত কভার প্রিভিউ"
-                  className="h-24 w-16 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
-                />
-                <div className="text-left">
-                  <p className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                    {coverFile?.name}
-                  </p>
-                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    পরিবর্তন করতে আবার ক্লিক করুন
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <>
-                <ImagePlus className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
-                <span className="text-sm font-medium text-[#64748B] dark:text-[#94A3B8]">
-                  কভার ইমেজ নির্বাচন করুন (সর্বোচ্চ ৫ এমবি)
-                </span>
-              </>
-            )}
+          <div className="relative">
+            <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
             <input
-              type="file"
-              accept="image/webp,image/jpeg,image/png"
-              className="sr-only"
-              onChange={(e) => handleCoverChange(e.target.files?.[0] ?? null)}
+              id="book-cover-url"
+              type="url"
+              required
+              value={coverUrl}
+              onChange={(e) => setCoverUrl(e.target.value)}
+              placeholder="https://example.com/covers/book.webp"
+              className={`${inputClass} pl-10 font-mono text-[13px]`}
             />
-          </label>
+          </div>
+          {validPreview && (
+            <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
+              <img
+                src={coverUrl.trim()}
+                alt="কভার প্রিভিউ"
+                referrerPolicy="no-referrer"
+                className="h-20 w-14 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
+              />
+              <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                লাইভ কভার প্রিভিউ (Spark প্ল্যানের জন্য অনুমোদিত HTTPS লিংক)
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* PDF File Picker */}
+        {/* HTTPS PDF URL */}
         <div>
-          <label className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-            PDF ফাইল <span className="text-[#BA1A1A]">*</span>
+          <label
+            htmlFor="book-pdf-url"
+            className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
+          >
+            PDF ফাইলের HTTPS লিংক <span className="text-[#BA1A1A]">*</span>
           </label>
-          <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#94A3B8] bg-[#F7F8FA] p-5 text-center transition-colors hover:border-[#102447] dark:border-[#334E77] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
-            <FileUp className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
-            <span className="text-sm font-medium text-[#0B192C] dark:text-[#F1F5F9]">
-              {pdfFile
-                ? `${pdfFile.name} (${(pdfFile.size / (1024 * 1024)).toFixed(2)} MB)`
-                : 'মূল PDF ফাইল নির্বাচন করুন (সর্বোচ্চ ৩০ এমবি)'}
-            </span>
+          <div className="relative">
+            <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
             <input
-              type="file"
-              accept="application/pdf,.pdf"
-              className="sr-only"
-              onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
+              id="book-pdf-url"
+              type="url"
+              required
+              value={pdfUrl}
+              onChange={(e) => setPdfUrl(e.target.value)}
+              placeholder="https://example.com/books/book.pdf"
+              className={`${inputClass} pl-10 font-mono text-[13px]`}
             />
-          </label>
+          </div>
+          <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            3D ফ্লিপবুক রিডারে পড়ার জন্য PDF হোস্টে CORS অনুমতি থাকা প্রয়োজন। সরাসরি ডাউনলোডও এই লিংক থেকেই হবে।
+          </p>
         </div>
 
         <div>
@@ -385,29 +372,13 @@ export function AddBook() {
           </label>
         </div>
 
-        {/* Upload Progress */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3.5 dark:border-[#253B5E] dark:bg-[#0B1526]">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-            <span>আপলোড অগ্রগতি</span>
-            <span className="font-mono text-[#102447] tabular-nums dark:text-[#C4A46B]">
-              {progress}%
-            </span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#1E3150]">
-            <div
-              className="h-full bg-[#102447] transition-all duration-150 dark:bg-[#C4A46B]"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-
         <button
           type="submit"
           disabled={submitting}
           className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
         >
-          <CloudUpload className="h-4 w-4" />
-          <span>{submitting ? 'আপলোড হচ্ছে...' : 'বই আপলোড ও সংরক্ষণ করুন'}</span>
+          <Save className="h-4 w-4" />
+          <span>{submitting ? 'সংরক্ষণ হচ্ছে...' : 'বই সংরক্ষণ করুন'}</span>
         </button>
       </form>
     </div>

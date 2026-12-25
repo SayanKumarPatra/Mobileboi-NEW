@@ -1,10 +1,43 @@
 import { ArrowRight, BookOpen, Download, Library } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { fetchPublicBooks } from '../services/api.ts';
+import type { Book } from '../types/index.ts';
+
+const WELCOME_FALLBACKS = [
+  { title: 'পথের পাঁচালী', author: 'বিভূতিভূষণ' },
+  { title: 'গীতাঞ্জলি', author: 'রবীন্দ্রনাথ' },
+  { title: 'আরণ্যক', author: 'বিভূতিভূষণ' },
+];
 
 export function Welcome() {
   const navigate = useNavigate();
   const { completeOnboardingAsGuest } = useAppState();
+  const [featuredCovers, setFeaturedCovers] = useState<Book[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicBooks({ page: 1, limit: 3, sort: 'popular' })
+      .then((res) => {
+        if (active) setFeaturedCovers(res.books.slice(0, 3));
+      })
+      .catch(() => {
+        // Keep clean editorial fallback covers when offline or before seeding.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const cards = [0, 1, 2].map((index) => {
+    const book = featuredCovers[index];
+    return {
+      title: book?.title || WELCOME_FALLBACKS[index].title,
+      author: book?.author || WELCOME_FALLBACKS[index].author,
+      coverUrl: book?.coverUrl || '',
+    };
+  });
 
   const handleSkip = () => {
     completeOnboardingAsGuest();
@@ -35,32 +68,40 @@ export function Welcome() {
             </button>
           </div>
 
-          {/* Editorial Book Cover Stack using existing generated artwork */}
+          {/* Editorial Book Cover Stack using live Firestore covers with graceful fallback */}
           <div className="mt-10 flex items-end justify-center gap-3 sm:gap-5">
-            <div className="aspect-[3/4] w-24 -rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32">
-              <img
-                src="/api/books/pather-panchali/cover"
-                alt="পথের পাঁচালী"
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <div className="z-10 aspect-[3/4] w-28 -translate-y-3 overflow-hidden rounded-xl border-2 border-[#C4A46B]/80 bg-[#0B192C] shadow-2xl sm:w-36 lg:w-40">
-              <img
-                src="/api/books/gitanjali/cover"
-                alt="গীতাঞ্জলি"
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <div className="aspect-[3/4] w-24 rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32">
-              <img
-                src="/api/books/aranyak/cover"
-                alt="আরণ্যক"
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            </div>
+            {cards.map((card, idx) => {
+              const containerClass =
+                idx === 1
+                  ? 'z-10 aspect-[3/4] w-28 -translate-y-3 overflow-hidden rounded-xl border-2 border-[#C4A46B]/80 bg-[#0B192C] shadow-2xl sm:w-36 lg:w-40'
+                  : idx === 0
+                    ? 'aspect-[3/4] w-24 -rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32'
+                    : 'aspect-[3/4] w-24 rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32';
+              return (
+                <div key={idx} className={containerClass}>
+                  {card.coverUrl ? (
+                    <img
+                      src={card.coverUrl}
+                      alt={card.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#17365D] via-[#102447] to-[#0B192C] p-3 text-left">
+                      <BookOpen className="h-4 w-4 text-[#C4A46B]" />
+                      <div>
+                        <p className="line-clamp-2 text-xs font-bold leading-snug text-white">
+                          {card.title}
+                        </p>
+                        <p className="mt-1 line-clamp-1 text-[10px] text-white/70">
+                          {card.author}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Curved mobile bottom divider */}

@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---------------------------------------------------------
+    // Core Helpers
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 &&
+        id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isHttpsUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 2048 &&
+        url.matches('^https://.+');
+    }
+
+    function isOptionalHttpsUrl(url) {
+      return url == '' || isHttpsUrl(url);
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    // ---------------------------------------------------------
+    // Admins (Read own UID only — manage exclusively in Console)
+    // ---------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Books (Public read published only; strict admin writes)
+    // ---------------------------------------------------------
+    match /books/{slug} {
+      allow read: if (resource.data.published == true) || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(slug) &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 1 &&
+        request.resource.data.title.size() <= 200 &&
+        request.resource.data.author is string &&
+        request.resource.data.author.size() >= 1 &&
+        request.resource.data.author.size() <= 160 &&
+        isHttpsUrl(request.resource.data.coverUrl) &&
+        isHttpsUrl(request.resource.data.pdfUrl) &&
+        request.resource.data.published is bool &&
+        request.resource.data.isFeatured is bool &&
+        request.resource.data.isPopular is bool &&
+        isOptionalString(request.resource.data.description, 4000) &&
+        isOptionalString(request.resource.data.authorBio, 2000) &&
+        isOptionalString(request.resource.data.copyrightNote, 500);
+
+      allow update: if isAdmin() &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 1 &&
+        request.resource.data.title.size() <= 200 &&
+        request.resource.data.author is string &&
+        request.resource.data.author.size() >= 1 &&
+        request.resource.data.author.size() <= 160 &&
+        isHttpsUrl(request.resource.data.coverUrl) &&
+        isHttpsUrl(request.resource.data.pdfUrl) &&
+        request.resource.data.published is bool &&
+        request.resource.data.isFeatured is bool &&
+        request.resource.data.isPopular is bool &&
+        isOptionalString(request.resource.data.description, 4000) &&
+        isOptionalString(request.resource.data.authorBio, 2000) &&
+        isOptionalString(request.resource.data.copyrightNote, 500);
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Users (Owner PII isolation; zero self role/status escalation)
+    // ---------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(uid) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'reader' &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 1 &&
+        request.resource.data.name.size() <= 100 &&
+        isOptionalString(request.resource.data.email, 200);
+
+      allow update: if (
+        isOwner(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'lastActiveAt']) &&
+        (!('name' in request.resource.data.diff(resource.data).affectedKeys()) ||
+          (request.resource.data.name is string &&
+            request.resource.data.name.size() >= 1 &&
+            request.resource.data.name.size() <= 100))
+      ) || (
+        isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'role', 'updatedAt']) &&
+        request.resource.data.status in ['active', 'blocked'] &&
+        request.resource.data.role in ['reader', 'admin']
+      );
+
+      allow delete: if isAdmin();
+
+      // Private reader library state (savedSlugs, readingHistory, downloads)
+      match /library/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          docId == 'state' &&
+          request.resource.data.savedSlugs is list &&
+          request.resource.data.savedSlugs.size() <= 150 &&
+          request.resource.data.readingHistory is list &&
+          request.resource.data.readingHistory.size() <= 60 &&
+          request.resource.data.downloads is list &&
+          request.resource.data.downloads.size() <= 60;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Homepage Banners (Public read active; admin writes)
+    // ---------------------------------------------------------
+    match /banners/{bannerId} {
+      allow read: if (resource.data.active == true) || isAdmin();
+
+      allow create, update: if isAdmin() &&
+        isValidId(bannerId) &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 1 &&
+        request.resource.data.title.size() <= 140 &&
+        isOptionalString(request.resource.data.subtitle, 260) &&
+        isOptionalString(request.resource.data.ctaLabel, 60) &&
+        isOptionalHttpsUrl(request.resource.data.imageUrl) &&
+        request.resource.data.active is bool;
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Notifications (Public read active; admin writes)
+    // ---------------------------------------------------------
+    match /notifications/{notifId} {
+      allow read: if (resource.data.active == true) || isAdmin();
+
+      allow create, update: if isAdmin() &&
+        isValidId(notifId) &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 1 &&
+        request.resource.data.title.size() <= 140 &&
+        request.resource.data.message is string &&
+        request.resource.data.message.size() >= 1 &&
+        request.resource.data.message.size() <= 600 &&
+        request.resource.data.active is bool;
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Site / Homepage / Ads Settings (Public read; admin writes)
+    // ---------------------------------------------------------
+    match /settings/{docId} {
+      allow get: if docId in ['site', 'homepage', 'ads'];
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && docId in ['site', 'homepage', 'ads'];
+    }
+
+    // ---------------------------------------------------------
+    // Default Deny Everything Else
+    // ---------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

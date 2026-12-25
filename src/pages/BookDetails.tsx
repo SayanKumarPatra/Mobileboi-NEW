@@ -11,7 +11,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchHomeData, fetchPublicBookDetail } from '../services/api.ts';
+import { fetchHomeData, fetchPublicBookDetail, trackBookDownloadCount } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 
@@ -87,6 +87,7 @@ export function BookDetails() {
 
   const handleDownload = () => {
     if (!book) return;
+    trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,
       title: book.title,
@@ -188,7 +189,9 @@ export function BookDetails() {
             </Link>
 
             <a
-              href={`${book.pdfUrl}?download=1`}
+              href={book.pdfUrl.startsWith('/api/') ? `${book.pdfUrl}?download=1` : book.pdfUrl}
+              target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
+              rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
               download={`${book.slug}.pdf`}
               onClick={handleDownload}
               className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#102447]/25 bg-[#E8EEF7]/70 px-5 py-3 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#E8EEF7] sm:flex-none dark:border-[#3A5580] dark:bg-[#0B1526] dark:text-white"

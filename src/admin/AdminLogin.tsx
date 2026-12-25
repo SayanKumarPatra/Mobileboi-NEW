@@ -1,19 +1,17 @@
-import { ArrowLeft, Eye, EyeOff, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
-import { fetchAdminMe, loginAdmin, setupFirstAdmin } from '../services/api.ts';
+import { fetchAdminMe, loginAdmin, loginAdminWithGoogle } from '../services/api.ts';
 
 export function AdminLogin() {
   const { settings } = useSiteSettings();
   const navigate = useNavigate();
 
   const [checking, setChecking] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +25,6 @@ export function AdminLogin() {
         navigate('/admin/dashboard', { replace: true });
         return;
       }
-      setNeedsSetup(status.needsSetup);
       setChecking(false);
     };
     void check();
@@ -39,28 +36,25 @@ export function AdminLogin() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-
-    if (needsSetup) {
-      if (password.length < 8) {
-        setError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('পাসওয়ার্ড দুটি মিলছে না।');
-        return;
-      }
-    }
-
     setSubmitting(true);
     try {
-      if (needsSetup) {
-        await setupFirstAdmin(email, password);
-      } else {
-        await loginAdmin(email, password);
-      }
+      await loginAdmin(email, password);
       navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লগইন সম্পন্ন করা যায়নি।');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleAdminLogin = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      await loginAdminWithGoogle();
+      navigate('/admin/dashboard', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google অ্যাডমিন লগইন ব্যর্থ হয়েছে।');
     } finally {
       setSubmitting(false);
     }
@@ -86,12 +80,10 @@ export function AdminLogin() {
             <span>সুরক্ষিত পরিচালনা প্যানেল</span>
           </div>
           <h1 className="mt-2 text-[28px] font-bold tracking-tight text-[#0B192C] dark:text-[#F1F5F9]">
-            {needsSetup ? 'প্রাথমিক অ্যাডমিন সেটআপ' : 'অ্যাডমিন লগইন'}
+            অ্যাডমিন লগইন
           </h1>
           <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            {needsSetup
-              ? `${settings.siteName} পরিচালনা প্যানেলের জন্য প্রথম অ্যাডমিন অ্যাকাউন্ট তৈরি করুন।`
-              : `${settings.siteName} লাইব্রেরি পরিচালনা প্যানেল`}
+            {settings.siteName} লাইব্রেরি পরিচালনা প্যানেল (Firebase Auth)
           </p>
         </div>
 
@@ -102,7 +94,7 @@ export function AdminLogin() {
           {error && (
             <div
               role="alert"
-              className="mb-5 rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-4 py-3 text-sm font-medium text-[#93000A] dark:bg-[#93000A]/25 dark:text-[#FFB4AB]"
+              className="mb-5 break-words rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-4 py-3 text-sm font-medium text-[#93000A] dark:bg-[#93000A]/25 dark:text-[#FFB4AB]"
             >
               {error}
             </div>
@@ -139,11 +131,10 @@ export function AdminLogin() {
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 required
-                minLength={needsSetup ? 8 : 1}
-                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={needsSetup ? 'কমপক্ষে ৮ অক্ষর' : '••••••••'}
+                placeholder="••••••••"
                 className="min-h-[46px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] py-2 pr-12 pl-3.5 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15 dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9] dark:focus:border-[#C4A46B]"
               />
               <button
@@ -157,41 +148,28 @@ export function AdminLogin() {
             </div>
           </div>
 
-          {needsSetup && (
-            <div className="mt-4">
-              <label
-                htmlFor="admin-password-confirm"
-                className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-              >
-                পাসওয়ার্ড নিশ্চিত করুন
-              </label>
-              <input
-                id="admin-password-confirm"
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="পুনরায় পাসওয়ার্ড লিখুন"
-                className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:border-[#102447] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#102447]/15 dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9] dark:focus:border-[#C4A46B]"
-              />
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={submitting}
             className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
           >
-            {needsSetup ? <UserPlus className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
-            <span>
-              {submitting
-                ? 'অপেক্ষা করুন...'
-                : needsSetup
-                  ? 'অ্যাকাউন্ট তৈরি ও প্রবেশ করুন'
-                  : 'লগইন করুন'}
-            </span>
+            <LogIn className="h-4 w-4" />
+            <span>{submitting ? 'যাচাই হচ্ছে...' : 'লগইন করুন'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleGoogleAdminLogin()}
+            className="mt-3 inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#F7F8FA] disabled:opacity-60 dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-white"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+            </svg>
+            <span>Google দিয়ে অ্যাডমিন লগইন</span>
           </button>
         </form>
 

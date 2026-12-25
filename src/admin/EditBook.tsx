@@ -1,8 +1,9 @@
-import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Link2, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { fetchAdminBook, updateBook } from '../services/api.ts';
+import { isValidHttpsUrl } from '../lib/firebase.ts';
+import { fetchAdminBook, updateBookInFirestore } from '../services/api.ts';
 import type { Book, BookChapter } from '../types/index.ts';
 
 type PublishMode = 'publish' | 'draft';
@@ -19,14 +20,12 @@ export function EditBook() {
   const [description, setDescription] = useState('');
   const [copyrightNote, setCopyrightNote] = useState('');
   const [pageCount, setPageCount] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [pdfUrl, setPdfUrl] = useState('');
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
   const [chapters, setChapters] = useState<BookChapter[]>([]);
-
-  const [newCover, setNewCover] = useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = useState('');
-  const [newPdf, setNewPdf] = useState<File | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +51,8 @@ export function EditBook() {
         setDescription(fetched.description);
         setCopyrightNote(fetched.copyrightNote ?? '');
         setPageCount(fetched.pageCount ? String(fetched.pageCount) : '');
+        setCoverUrl(fetched.coverUrl);
+        setPdfUrl(fetched.pdfUrl);
         setPublishMode(fetched.published ? 'publish' : 'draft');
         setIsFeatured(fetched.isFeatured);
         setIsPopular(Boolean(fetched.isPopular));
@@ -67,18 +68,6 @@ export function EditBook() {
       active = false;
     };
   }, [id]);
-
-  useEffect(() => {
-    return () => {
-      if (coverPreview) URL.revokeObjectURL(coverPreview);
-    };
-  }, [coverPreview]);
-
-  const handleCoverPick = (file: File | null) => {
-    if (coverPreview) URL.revokeObjectURL(coverPreview);
-    setNewCover(file);
-    setCoverPreview(file ? URL.createObjectURL(file) : '');
-  };
 
   const addChapter = () => {
     setChapters((prev) => [
@@ -101,29 +90,33 @@ export function EditBook() {
     setError('');
     setSuccess('');
 
-    const cleanChapters = chapters.filter((ch) => ch.title.trim());
+    if (!isValidHttpsUrl(coverUrl)) {
+      setError('বৈধ HTTPS কভার ছবির লিংক দিন।');
+      return;
+    }
+    if (!isValidHttpsUrl(pdfUrl)) {
+      setError('বৈধ HTTPS PDF ফাইলের লিংক দিন।');
+      return;
+    }
 
-    const formData = new FormData();
-    formData.append('title', title.trim());
-    formData.append('author', author.trim());
-    formData.append('authorBio', authorBio.trim());
-    formData.append('description', description.trim());
-    formData.append('copyrightNote', copyrightNote.trim());
-    if (pageCount.trim()) formData.append('pageCount', pageCount.trim());
-    formData.append('published', publishMode === 'publish' ? 'true' : 'false');
-    formData.append('isFeatured', isFeatured ? 'true' : 'false');
-    formData.append('isPopular', isPopular ? 'true' : 'false');
-    formData.append('chapters', JSON.stringify(cleanChapters));
-    if (newCover) formData.append('cover', newCover);
-    if (newPdf) formData.append('pdf', newPdf);
-
+    const parsedPages = Number.parseInt(pageCount.trim(), 10);
     setSaving(true);
     try {
-      const updated = await updateBook(book.id, formData);
+      const updated = await updateBookInFirestore(book.id, {
+        title: title.trim(),
+        author: author.trim(),
+        authorBio: authorBio.trim(),
+        description: description.trim(),
+        copyrightNote: copyrightNote.trim(),
+        pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
+        coverUrl: coverUrl.trim(),
+        pdfUrl: pdfUrl.trim(),
+        published: publishMode === 'publish',
+        isFeatured,
+        isPopular,
+        chapters: chapters.filter((ch) => ch.title.trim()),
+      });
       setBook(updated);
-      setNewCover(null);
-      setNewPdf(null);
-      setCoverPreview('');
       setSuccess('পরিবর্তনগুলো সফলভাবে সংরক্ষিত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'বই আপডেট করা যায়নি।');
@@ -194,10 +187,7 @@ export function EditBook() {
           )}
 
           <div>
-            <label
-              htmlFor="edit-title"
-              className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-            >
+            <label htmlFor="edit-title" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
               বইয়ের শিরোনাম
             </label>
             <input
@@ -211,10 +201,7 @@ export function EditBook() {
           </div>
 
           <div>
-            <label
-              htmlFor="edit-author"
-              className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-            >
+            <label htmlFor="edit-author" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
               লেখকের নাম
             </label>
             <input
@@ -228,10 +215,51 @@ export function EditBook() {
           </div>
 
           <div>
-            <label
-              htmlFor="edit-desc"
-              className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-            >
+            <label htmlFor="edit-cover-url" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              কভার ছবির HTTPS লিংক
+            </label>
+            <div className="mt-1.5 flex items-start gap-3">
+              {isValidHttpsUrl(coverUrl) && (
+                <img
+                  src={coverUrl.trim()}
+                  alt={book.title}
+                  referrerPolicy="no-referrer"
+                  className="h-20 w-14 shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
+                />
+              )}
+              <div className="relative flex-1">
+                <Link2 className="pointer-events-none absolute top-[20px] left-3.5 h-4 w-4 text-[#64748B]" />
+                <input
+                  id="edit-cover-url"
+                  type="url"
+                  required
+                  value={coverUrl}
+                  onChange={(e) => setCoverUrl(e.target.value)}
+                  className={`${inputClass} mt-0 pl-10 font-mono text-[13px]`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="edit-pdf-url" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              PDF ফাইলের HTTPS লিংক
+            </label>
+            <div className="relative">
+              <Link2 className="pointer-events-none absolute top-[26px] left-3.5 h-4 w-4 text-[#64748B]" />
+              <input
+                id="edit-pdf-url"
+                type="url"
+                required
+                value={pdfUrl}
+                onChange={(e) => setPdfUrl(e.target.value)}
+                className={`${inputClass} pl-10 font-mono text-[13px]`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="edit-desc" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
               বিবরণ
             </label>
             <textarea
@@ -244,10 +272,7 @@ export function EditBook() {
           </div>
 
           <div>
-            <label
-              htmlFor="edit-author-bio"
-              className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-            >
+            <label htmlFor="edit-author-bio" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
               লেখক পরিচিতি
             </label>
             <textarea
@@ -259,55 +284,9 @@ export function EditBook() {
             />
           </div>
 
-          {/* Current Cover Replace */}
-          <div className="flex items-center gap-4 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-4 dark:border-[#253B5E] dark:bg-[#0B1526]">
-            <img
-              src={coverPreview || book.coverUrl}
-              alt={book.title}
-              referrerPolicy="no-referrer"
-              className="h-24 w-[68px] shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                বর্তমান কভার ছবি
-              </p>
-              <label className="mt-2 inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#F7F8FA] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]">
-                <span>{newCover ? 'নতুন কভার নির্বাচিত' : 'কভার পরিবর্তন করুন'}</span>
-                <input
-                  type="file"
-                  accept="image/webp,image/jpeg,image/png"
-                  className="sr-only"
-                  onChange={(e) => handleCoverPick(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* Current PDF Replace */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-4 dark:border-[#253B5E] dark:bg-[#0B1526]">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">বর্তমান PDF</p>
-              <p className="mt-0.5 truncate font-mono text-[13px] text-[#0B192C] dark:text-[#F1F5F9]">
-                {newPdf ? newPdf.name : book.pdfKey}
-              </p>
-            </div>
-            <label className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#F7F8FA] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]">
-              <span>PDF বদলান</span>
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                className="sr-only"
-                onChange={(e) => setNewPdf(e.target.files?.[0] ?? null)}
-              />
-            </label>
-          </div>
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="edit-pages"
-                className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-              >
+              <label htmlFor="edit-pages" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
                 পৃষ্ঠা সংখ্যা
               </label>
               <input
@@ -321,10 +300,7 @@ export function EditBook() {
             </div>
 
             <div>
-              <label
-                htmlFor="edit-copyright"
-                className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]"
-              >
+              <label htmlFor="edit-copyright" className="block text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
                 কপিরাইট নোট
               </label>
               <input
@@ -337,7 +313,6 @@ export function EditBook() {
             </div>
           </div>
 
-          {/* Chapters Editor */}
           <div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">

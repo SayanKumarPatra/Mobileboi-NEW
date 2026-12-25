@@ -10,7 +10,7 @@ function formatBytes(bytes?: number): string {
 }
 
 export function Downloads() {
-  const { downloads, recordDownload, removeDownloadRecord } = useAppState();
+  const { downloads, removeDownloadRecord } = useAppState();
 
   return (
     <div className="mx-auto max-w-[1000px] px-4 py-4 sm:px-6 sm:py-8">
@@ -68,24 +68,13 @@ export function Downloads() {
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>পড়ুন</span>
                 </Link>
-                <a
-                  href={`/api/books/${encodeURIComponent(item.slug)}/file?download=1`}
-                  download={`${item.slug}.pdf`}
-                  onClick={() =>
-                    recordDownload({
-                      slug: item.slug,
-                      title: item.title,
-                      author: item.author,
-                      coverUrl: item.coverUrl,
-                      fileSizeBytes: item.fileSizeBytes,
-                      status: 'completed',
-                    })
-                  }
+                <Link
+                  to={`/book/${encodeURIComponent(item.slug)}`}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#102447] px-3 text-xs font-semibold text-white hover:bg-[#17365D]"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
                   <span>আবার</span>
-                </a>
+                </Link>
                 <button
                   type="button"
                   onClick={() => removeDownloadRecord(item.slug)}

@@ -1,7 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { auth } from '../lib/firebase.ts';
 import {
   fetchReaderMe,
   loginReader,
+  loginReaderWithGoogle,
   logoutReader,
   registerReader,
   syncReaderLibrary,
@@ -57,6 +60,7 @@ interface AppContextValue {
   user: ReaderUser | null;
   authChecked: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateName: (name: string) => Promise<void>;
@@ -106,6 +110,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false);
   const [library, setLibrary] = useState<LocalLibraryState>(readLocalLibrary);
   const [toastMessage, setToastMessage] = useState('');
+  const syncTimerRef = useRef<number | null>(null);
+  const initialHydrationDoneRef = useRef(false);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -124,22 +130,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
-  // Persist local library for Guest Mode & instant hydration
+  // Persist local library for Guest Mode & debounced Firestore sync for signed-in users (Spark-plan friendly)
   useEffect(() => {
     try {
       localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
     } catch {
       // ignore
     }
-    if (user) {
+    if (!user || !initialHydrationDoneRef.current) return;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
       void syncReaderLibrary(library);
-    }
+    }, 1200);
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
   }, [library, user]);
 
-  // Check active reader session on mount
+  // Subscribe to Firebase Auth session persistence
   useEffect(() => {
     let active = true;
-    const init = async () => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
+      if (!fbUser) {
+        setUser(null);
+        setAuthChecked(true);
+        initialHydrationDoneRef.current = true;
+        return;
+      }
       try {
         const res = await fetchReaderMe();
         if (!active) return;
@@ -153,7 +171,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // ignore
           }
-          // Merge server library with local library without losing local progress
           setLibrary((prev) => ({
             savedSlugs: Array.from(new Set([...(res.savedSlugs ?? []), ...prev.savedSlugs])),
             readingHistory:
@@ -169,12 +186,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // stay offline-safe
       } finally {
-        if (active) setAuthChecked(true);
+        if (active) {
+          setAuthChecked(true);
+          initialHydrationDoneRef.current = true;
+        }
       }
-    };
-    void init();
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -200,6 +220,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const logged = await loginReader(email, password);
+    setUser(logged);
+    setIsGuest(false);
+    setHasCompletedOnboarding(true);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1');
+      localStorage.removeItem(GUEST_KEY);
+    } catch {
+      // ignore
+    }
+    showToast(`স্বাগতম, ${logged.name}`);
+  }, [showToast]);
+
+  const loginWithGoogle = useCallback(async () => {
+    const logged = await loginReaderWithGoogle();
     setUser(logged);
     setIsGuest(false);
     setHasCompletedOnboarding(true);
@@ -311,6 +345,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         user,
         authChecked,
         login,
+        loginWithGoogle,
         register,
         logout,
         updateName,
@@ -326,7 +361,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Global subtle toast feedback */}
       {toastMessage && (
         <div
           role="status"

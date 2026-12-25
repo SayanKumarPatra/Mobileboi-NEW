@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchPublicBookBySlug } from '../services/api.ts';
+import { fetchPublicBookBySlug, trackBookDownloadCount } from '../services/api.ts';
 import type { Book, ReaderTheme } from '../types/index.ts';
 
 const READER_THEME_KEY = 'mobileboi_reader_theme';
@@ -112,6 +112,7 @@ export function ReaderPage() {
 
   const handleDownloadClick = () => {
     if (!book) return;
+    trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,
       title: book.title,
@@ -217,7 +218,9 @@ export function ReaderPage() {
               </div>
 
               <a
-                href={`${book.pdfUrl}?download=1`}
+                href={book.pdfUrl.startsWith('/api/') ? `${book.pdfUrl}?download=1` : book.pdfUrl}
+                target={book.pdfUrl.startsWith('http') ? '_blank' : undefined}
+                rel={book.pdfUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
                 download={`${book.slug}.pdf`}
                 onClick={handleDownloadClick}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-[#102447] whitespace-nowrap transition-colors hover:bg-[#F7F8FA] sm:px-4"

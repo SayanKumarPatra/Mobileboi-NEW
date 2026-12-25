@@ -1,0 +1,93 @@
+{
+  "projectId": "mobileboi",
+  "plan": "spark",
+  "entities": {
+    "Admin": {
+      "collection": "admins/{uid}",
+      "description": "Allowlisted administrator UIDs managed manually in the Firebase Console. Client writes are disabled.",
+      "fields": {
+        "active": "boolean (optional)"
+      }
+    },
+    "Book": {
+      "collection": "books/{slug}",
+      "description": "Digital Bengali ebook metadata referencing validated HTTPS cover image and PDF URLs.",
+      "fields": {
+        "id": "number",
+        "slug": "string",
+        "title": "string",
+        "author": "string",
+        "authorBio": "string",
+        "description": "string",
+        "copyrightNote": "string",
+        "coverKey": "string",
+        "coverUrl": "string (https)",
+        "pdfKey": "string",
+        "pdfUrl": "string (https)",
+        "pageCount": "number | null",
+        "fileFormat": "string",
+        "chapters": "array<{ title: string, page: number }>",
+        "viewsCount": "number",
+        "downloadsCount": "number",
+        "published": "boolean",
+        "isFeatured": "boolean",
+        "isPopular": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "User": {
+      "collection": "users/{uid}",
+      "description": "Reader account profile linked to Firebase Authentication UID.",
+      "fields": {
+        "uid": "string",
+        "name": "string",
+        "email": "string",
+        "role": "'reader' | 'admin'",
+        "status": "'active' | 'blocked'",
+        "createdAt": "timestamp",
+        "lastActiveAt": "timestamp"
+      }
+    },
+    "ReaderLibraryState": {
+      "collection": "users/{uid}/library/state",
+      "description": "Private synced library state per reader (saved books, reading progress, download records).",
+      "fields": {
+        "savedSlugs": "string[]",
+        "readingHistory": "ReadingProgressItem[]",
+        "downloads": "DownloadRecord[]",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Banner": {
+      "collection": "banners/{bannerId}",
+      "description": "Promotional homepage hero banners.",
+      "fields": {
+        "id": "number",
+        "title": "string",
+        "subtitle": "string",
+        "ctaLabel": "string",
+        "ctaUrl": "string",
+        "imageUrl": "string (https or empty)",
+        "active": "boolean",
+        "orderIndex": "number"
+      }
+    },
+    "Notification": {
+      "collection": "notifications/{notifId}",
+      "description": "Public reader announcements shown in the notification drawer.",
+      "fields": {
+        "id": "number",
+        "title": "string",
+        "message": "string",
+        "active": "boolean",
+        "createdAt": "timestamp"
+      }
+    },
+    "Settings": {
+      "collection": "settings/{docId}",
+      "description": "Public configuration documents: site, homepage, ads.",
+      "docs": ["site", "homepage", "ads"]
+    }
+  }
+}

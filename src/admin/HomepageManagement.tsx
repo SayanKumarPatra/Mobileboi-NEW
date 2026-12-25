@@ -3,7 +3,6 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
-  ImagePlus,
   Plus,
   Save,
   Trash2,
@@ -11,7 +10,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import {
-  createBanner,
+  createBannerFromData,
   deleteBanner,
   fetchAdminHomepage,
   saveHomepageSections,
@@ -32,7 +31,7 @@ export function HomepageManagement() {
   const [subtitle, setSubtitle] = useState('');
   const [ctaLabel, setCtaLabel] = useState('বই দেখুন');
   const [ctaUrl, setCtaUrl] = useState('/explore');
-  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [creatingBanner, setCreatingBanner] = useState(false);
   const [bannerToDelete, setBannerToDelete] = useState<BannerItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -95,21 +94,20 @@ export function HomepageManagement() {
     setError('');
     setSuccess('');
     try {
-      const fd = new FormData();
-      fd.append('title', title.trim());
-      fd.append('subtitle', subtitle.trim());
-      fd.append('ctaLabel', ctaLabel.trim() || 'বই দেখুন');
-      fd.append('ctaUrl', ctaUrl.trim() || '/explore');
-      fd.append('active', 'true');
-      fd.append('orderIndex', String(banners.length));
-      if (bannerFile) fd.append('image', bannerFile);
-      const created = await createBanner(fd);
+      const created = await createBannerFromData({
+        title: title.trim(),
+        subtitle: subtitle.trim(),
+        ctaLabel: ctaLabel.trim() || 'বই দেখুন',
+        ctaUrl: ctaUrl.trim() || '/explore',
+        imageUrl: bannerImageUrl.trim(),
+        orderIndex: banners.length,
+      });
       setBanners((prev) => [...prev, created]);
       setTitle('');
       setSubtitle('');
       setCtaLabel('বই দেখুন');
       setCtaUrl('/explore');
-      setBannerFile(null);
+      setBannerImageUrl('');
       setSuccess('নতুন ব্যানার যুক্ত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ব্যানার যুক্ত করা যায়নি।');
@@ -402,16 +400,18 @@ export function HomepageManagement() {
           </div>
         </div>
 
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#94A3B8] bg-[#F7F8FA] px-4 py-4 text-sm text-[#64748B] hover:border-[#102447] dark:border-[#334E77] dark:bg-[#0B1526] dark:text-[#94A3B8]">
-          <ImagePlus className="h-5 w-5 text-[#102447] dark:text-[#C4A46B]" />
-          <span>{bannerFile ? bannerFile.name : 'ব্যানার ছবি আপলোড করুন (ঐচ্ছিক)'}</span>
+        <div>
+          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+            ব্যানার ছবির HTTPS URL (ঐচ্ছিক)
+          </label>
           <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="sr-only"
-            onChange={(e) => setBannerFile(e.target.files?.[0] ?? null)}
+            type="url"
+            value={bannerImageUrl}
+            onChange={(e) => setBannerImageUrl(e.target.value)}
+            placeholder="https://example.com/banner.webp"
+            className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
           />
-        </label>
+        </div>
 
         <button
           type="submit"

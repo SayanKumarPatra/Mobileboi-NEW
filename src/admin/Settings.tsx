@@ -2,7 +2,7 @@ import { Save } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
-import { fetchAdminSettings, updateAdminSettings } from '../services/api.ts';
+import { fetchAdminSettings, updateAdminSettingsData } from '../services/api.ts';
 
 export function Settings() {
   const { setSettings } = useSiteSettings();
@@ -20,8 +20,6 @@ export function Settings() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   const [logoUrl, setLogoUrl] = useState('');
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -58,44 +56,29 @@ export function Settings() {
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (logoPreview) URL.revokeObjectURL(logoPreview);
-    };
-  }, [logoPreview]);
-
-  const handleLogoPick = (file: File | null) => {
-    if (logoPreview) URL.revokeObjectURL(logoPreview);
-    setLogoFile(file);
-    setLogoPreview(file ? URL.createObjectURL(file) : '');
-  };
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
     setSuccess('');
 
-    const formData = new FormData();
-    formData.append('siteName', siteName.trim());
-    formData.append('contactEmail', contactEmail.trim());
-    formData.append('footerTagline', footerTagline.trim());
-    formData.append('facebookUrl', facebookUrl.trim());
-    formData.append('youtubeUrl', youtubeUrl.trim());
-    formData.append('twitterUrl', twitterUrl.trim());
-    formData.append('primaryColor', primaryColor);
-    formData.append('seoDescription', seoDescription.trim());
-    formData.append('privacyPolicy', privacyPolicy.trim());
-    formData.append('termsText', termsText.trim());
-    formData.append('maintenanceMode', maintenanceMode ? 'true' : 'false');
-    if (logoFile) formData.append('logo', logoFile);
-
     setSaving(true);
     try {
-      const updated = await updateAdminSettings(formData);
+      const updated = await updateAdminSettingsData({
+        siteName: siteName.trim(),
+        siteLogoUrl: logoUrl.trim(),
+        contactEmail: contactEmail.trim(),
+        footerTagline: footerTagline.trim(),
+        facebookUrl: facebookUrl.trim(),
+        youtubeUrl: youtubeUrl.trim(),
+        twitterUrl: twitterUrl.trim(),
+        primaryColor,
+        seoDescription: seoDescription.trim(),
+        privacyPolicy: privacyPolicy.trim(),
+        termsText: termsText.trim(),
+        maintenanceMode,
+      });
       setSettings(updated);
       setLogoUrl(updated.siteLogoUrl);
-      setLogoFile(null);
-      setLogoPreview('');
       setSuccess('ওয়েবসাইট ও ব্র্যান্ডিং সেটিংস সফলভাবে সংরক্ষিত হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'সেটিংস সংরক্ষণ করা যায়নি।');
@@ -115,7 +98,7 @@ export function Settings() {
     );
   }
 
-  const displayLogo = logoPreview || logoUrl;
+  const displayLogo = logoUrl.trim();
 
   return (
     <div className="max-w-2xl">
@@ -181,15 +164,13 @@ export function Settings() {
                 <BrandLogo compact hideText siteName={siteName} />
               )}
             </div>
-            <label className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-[#0B192C] transition-colors hover:bg-[#F7F8FA] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]">
-              <span>নতুন লোগো আপলোড</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={(e) => handleLogoPick(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <input
+              type="url"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              placeholder="https://example.com/logo.png (খালি রাখলে অফিশিয়াল MB লোগো)"
+              className="min-h-[42px] flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3.5 font-mono text-[13px] text-[#0B192C] dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
+            />
           </div>
         </div>
 

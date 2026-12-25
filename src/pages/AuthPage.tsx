@@ -1,6 +1,6 @@
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, UserCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { requestPasswordHelp } from '../services/api.ts';
@@ -9,7 +9,7 @@ type AuthMode = 'login' | 'register';
 
 export function AuthPage() {
   const navigate = useNavigate();
-  const { login, loginWithGoogle, register, completeOnboardingAsGuest, showToast } = useAppState();
+  const { login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
@@ -322,17 +322,6 @@ export function AuthPage() {
               <span>অ্যাকাউন্ট ছাড়াই ব্যবহার করুন</span>
             </button>
           </div>
-
-          <p className="mt-5 text-center text-xs text-[#64748B]">
-            অ্যাডমিন প্যানেলে প্রবেশ করতে{' '}
-            <Link
-              to="/admin/login"
-              onClick={() => showToast('অ্যাডমিন লগইন খুলছে')}
-              className="font-semibold text-[#102447] underline-offset-2 hover:underline"
-            >
-              এখানে ক্লিক করুন
-            </Link>
-          </p>
         </div>
       </div>
     </div>

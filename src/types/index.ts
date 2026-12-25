@@ -154,6 +154,8 @@ export interface HomeDataResponse {
   sections: HomepageSectionConfig[];
   ads: AdSlotConfig;
   notifications: AppNotification[];
+  booksError?: string;
+  bannersError?: string;
 }
 
 export type SortOrder = 'latest' | 'oldest' | 'popular';

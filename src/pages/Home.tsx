@@ -1,4 +1,14 @@
-import { ArrowRight, Play, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpen,
+  Download,
+  Library,
+  Play,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
@@ -61,6 +71,13 @@ export function Home() {
     { id: 'featured', label: 'নির্বাচিত বই', visible: true, orderIndex: 4 },
     { id: 'adSlot', label: 'বিজ্ঞাপন স্লট', visible: false, orderIndex: 5 },
   ];
+
+  const totalLoadedBooks =
+    (homeData?.popularBooks.length ?? 0) +
+    (homeData?.newBooks.length ?? 0) +
+    (homeData?.featuredBooks.length ?? 0);
+
+  const booksErrorMessage = error || homeData?.booksError || '';
 
   const renderSection = (id: string) => {
     switch (id) {
@@ -150,7 +167,6 @@ export function Home() {
               </Link>
             </div>
 
-            {/* Horizontal scrollable on mobile, responsive grid on desktop */}
             <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:gap-5 md:overflow-visible md:px-0 lg:grid-cols-5">
               {homeData.popularBooks.slice(0, 6).map((book) => (
                 <div key={book.id} className="md:hidden">
@@ -261,19 +277,115 @@ export function Home() {
                 ))}
               </div>
             </div>
-          ) : error ? (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center dark:border-[#24395A] dark:bg-[#13223A]">
-              <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="mt-4 min-h-[44px] rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white"
-              >
-                আবার চেষ্টা করুন
-              </button>
-            </div>
           ) : (
-            sections.filter((s) => s.visible).map((s) => renderSection(s.id))
+            <>
+              {/* Render all available homepage sections (banners, continueReading, books) */}
+              {sections.filter((s) => s.visible).map((s) => renderSection(s.id))}
+
+              {/* Inline Bengali Error Banner (never hides the rest of the homepage) */}
+              {booksErrorMessage && (
+                <section
+                  role="alert"
+                  className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#C4A46B]/45 bg-white p-5 shadow-sm sm:flex-row sm:items-center dark:border-[#C4A46B]/35 dark:bg-[#13223A]"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C4A46B]/15 text-[#102447] dark:text-[#C4A46B]">
+                      <AlertCircle className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-bold text-[#0B192C] sm:text-base dark:text-white">
+                        বইয়ের তালিকা লোড করা যায়নি
+                      </h2>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
+                        {booksErrorMessage}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void load()}
+                    className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#102447] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#17365D]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    <span>আবার চেষ্টা করুন</span>
+                  </button>
+                </section>
+              )}
+
+              {/* Friendly Empty State when DB connects cleanly with 0 published books */}
+              {!booksErrorMessage && totalLoadedBooks === 0 && (
+                <section className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center shadow-sm dark:border-[#24395A] dark:bg-[#13223A]">
+                  <BookOpen className="mx-auto h-10 w-10 text-[#102447] dark:text-[#C4A46B]" />
+                  <h2 className="mt-3 text-lg font-bold text-[#0B192C] dark:text-white">
+                    এখনো কোনো প্রকাশিত বই নেই
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-[#64748B] dark:text-[#94A3B8]">
+                    নতুন বই যুক্ত হলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে। আপনার সংরক্ষিত লাইব্রেরি বা ডাউনলোড তালিকা নিচ থেকে দেখুন।
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void load()}
+                    className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    <span>রিফ্রেশ করুন</span>
+                  </button>
+                </section>
+              )}
+
+              {/* Always-visible Quick Access Section so Home is never blank */}
+              <section aria-label="দ্রুত নেভিগেশন">
+                <h2 className="mb-3.5 text-[18px] font-bold text-[#0B192C] sm:text-[20px] dark:text-white">
+                  সহজ পাঠাগার
+                </h2>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
+                  <Link
+                    to="/explore"
+                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <BookOpen className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">বিনামূল্যে পড়ুন</p>
+                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        সব প্রকাশিত বাংলা বই দেখুন
+                      </p>
+                    </div>
+                  </Link>
+
+                  <Link
+                    to="/library"
+                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <Library className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">নিজের লাইব্রেরি</p>
+                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        সংরক্ষিত বই ও পড়ার অগ্রগতি
+                      </p>
+                    </div>
+                  </Link>
+
+                  <Link
+                    to="/downloads"
+                    className="mb-card flex items-center gap-3.5 rounded-2xl p-4 transition-colors hover:border-[#102447]/35"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
+                      <Download className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#0B192C] dark:text-white">ডাউনলোড তালিকা</p>
+                      <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        আপনার ডাউনলোড করা PDF ইতিহাস
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              </section>
+            </>
           )}
         </div>
       </div>

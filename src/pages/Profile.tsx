@@ -4,7 +4,6 @@ import {
   LogOut,
   Moon,
   Shield,
-  ShieldCheck,
   Sun,
   User,
   UserPlus,
@@ -156,17 +155,6 @@ export function Profile() {
           <span className="inline-flex items-center gap-3 text-sm font-semibold text-[#0B192C] dark:text-white">
             <HelpCircle className="h-5 w-5 text-[#102447] dark:text-[#C4A46B]" />
             <span>সহায়তা ও যোগাযোগ</span>
-          </span>
-          <ChevronRight className="h-4 w-4 text-[#64748B]" />
-        </Link>
-
-        <Link
-          to="/admin/login"
-          className="flex min-h-[58px] items-center justify-between px-5 hover:bg-[#F7F8FA] dark:hover:bg-white/5"
-        >
-          <span className="inline-flex items-center gap-3 text-sm font-semibold text-[#0B192C] dark:text-white">
-            <ShieldCheck className="h-5 w-5 text-[#102447] dark:text-[#C4A46B]" />
-            <span>অ্যাডমিন প্যানেল</span>
           </span>
           <ChevronRight className="h-4 w-4 text-[#64748B]" />
         </Link>

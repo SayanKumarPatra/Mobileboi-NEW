@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -14,7 +15,6 @@ import {
   query,
   ref,
   remove,
-  runTransaction,
   serverTimestamp,
   set,
   update,
@@ -266,10 +266,23 @@ async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): P
 export async function checkIsAdminUid(uid: string): Promise<boolean> {
   try {
     const snap = await get(ref(rtdb, `admins/${uid}`));
-    return snap.exists() && snap.val() !== false;
+    if (!snap.exists()) return false;
+    const val = snap.val();
+    return val === true || (!!val && typeof val === 'object' && (val as Record<string, unknown>).active === true);
   } catch {
     return false;
   }
+}
+
+function getFriendlyDbError(error: unknown, fallback: string): string {
+  const raw = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  if (raw.includes('permission_denied') || raw.includes('permission-denied') || raw.includes('permission denied')) {
+    return 'প্রকাশিত বইগুলো এই মুহূর্তে লোড করা যায়নি (Database Security Rules যাচাই প্রয়োজন)।';
+  }
+  if (raw.includes('disconnected') || raw.includes('network') || raw.includes('offline')) {
+    return 'ইন্টারনেট সংযোগ বিচ্ছিন্ন থাকায় বইয়ের তালিকা লোড করা যায়নি।';
+  }
+  return fallback;
 }
 
 // ---------------- Public Reads (Spark-Plan Optimized) ----------------
@@ -301,9 +314,18 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
 }
 
 export async function fetchHomeData(): Promise<HomeDataResponse> {
+  let booksError = '';
+  let bannersError = '';
+
   const [booksSnap, bannersSnap, sectionsSnap, adsSnap, notifList] = await Promise.all([
-    get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))).catch(() => null),
-    get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch(() => null),
+    get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))).catch((err) => {
+      booksError = getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।');
+      return null;
+    }),
+    get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch((err) => {
+      bannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
+      return null;
+    }),
     get(ref(rtdb, 'settings/homepage')).catch(() => null),
     get(ref(rtdb, 'settings/ads')).catch(() => null),
     fetchNotifications(),
@@ -353,6 +375,8 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
     sections,
     ads,
     notifications: notifList.slice(0, 10),
+    ...(booksError ? { booksError } : {}),
+    ...(bannersError ? { bannersError } : {}),
   };
 }
 
@@ -434,11 +458,6 @@ export async function fetchPublicBookDetail(
 
   const book = normalizeBook(safeSlug, raw);
 
-  // Best-effort counter increment (safely ignored if rules restrict public writes)
-  void runTransaction(ref(rtdb, `books/${safeSlug}/viewsCount`), (cur) => (Number(cur) || 0) + 1).catch(
-    () => {}
-  );
-
   const relatedSnap = await get(
     query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))
   ).catch(() => null);
@@ -459,12 +478,9 @@ export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
   return book;
 }
 
-export function trackBookDownloadCount(slug: string): void {
-  const safeSlug = sanitizeKey(slug);
-  void runTransaction(
-    ref(rtdb, `books/${safeSlug}/downloadsCount`),
-    (cur) => (Number(cur) || 0) + 1
-  ).catch(() => {});
+export function trackBookDownloadCount(_slug: string): void {
+  // Public book nodes are strictly admin-write only; per-user downloads are recorded
+  // privately inside userLibraries/{uid} (or localStorage for Guest Mode).
 }
 
 // ---------------- Reader Auth & Library Sync (RTDB userLibraries/{uid}) ----------------
@@ -611,8 +627,18 @@ export async function syncReaderLibrary(payload: {
 
 // ---------------- Admin Auth (Firebase Auth + admins/{uid}) ----------------
 
+function waitForAuthReady(): Promise<FirebaseUser | null> {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise((resolve) => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      unsubscribe();
+      resolve(fbUser);
+    });
+  });
+}
+
 export async function fetchAdminMe(): Promise<AdminAuthStatus> {
-  const current = auth.currentUser;
+  const current = await waitForAuthReady();
   if (!current) {
     return { authenticated: false, needsSetup: false, user: null };
   }
@@ -640,29 +666,8 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
   }
   const isAdmin = await checkIsAdminUid(cred.user.uid);
   if (!isAdmin) {
-    throw new Error(
-      `এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Realtime Database → admins/${cred.user.uid} এ true যোগ করুন।`
-    );
-  }
-  return {
-    id: numericIdFromUid(cred.user.uid),
-    email: cred.user.email || '',
-    createdAt: cred.user.metadata.creationTime || new Date().toISOString(),
-  };
-}
-
-export async function loginAdminWithGoogle(): Promise<AdminUser> {
-  let cred;
-  try {
-    cred = await signInWithPopup(auth, googleProvider);
-  } catch (err) {
-    throw new Error(formatFirebaseAuthError(err));
-  }
-  const isAdmin = await checkIsAdminUid(cred.user.uid);
-  if (!isAdmin) {
-    throw new Error(
-      `এই Google অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Realtime Database → admins/${cred.user.uid} এ true যোগ করুন।`
-    );
+    await signOut(auth).catch(() => {});
+    throw new Error('প্রবেশের অনুমতি নেই। অনুমোদিত ইমেইল ও পাসওয়ার্ড ব্যবহার করুন।');
   }
   return {
     id: numericIdFromUid(cred.user.uid),

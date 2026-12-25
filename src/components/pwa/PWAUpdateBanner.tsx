@@ -1,7 +1,7 @@
 import { RefreshCw, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
-export function PWAUpdateBanner() {
+function ProductionPWAUpdateBanner() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -43,4 +43,9 @@ export function PWAUpdateBanner() {
       </div>
     </div>
   );
+}
+
+export function PWAUpdateBanner() {
+  if (!import.meta.env.PROD) return null;
+  return <ProductionPWAUpdateBanner />;
 }

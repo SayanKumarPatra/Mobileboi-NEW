@@ -8,27 +8,25 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  increment,
-  limit,
+  equalTo,
+  get,
+  orderByChild,
   query,
+  ref,
+  remove,
+  runTransaction,
   serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+  set,
+  update,
+} from 'firebase/database';
 import {
   auth,
-  db,
   formatFirebaseAuthError,
   googleProvider,
-  handleFirestoreError,
+  handleDatabaseError,
   isValidHttpsUrl,
   OperationType,
+  rtdb,
   sanitizeLinkUrl,
 } from '../lib/firebase.ts';
 import type {
@@ -93,28 +91,25 @@ export const DEFAULT_ADS_CONFIG: AdSlotConfig = {
 
 function toIsoString(val: unknown): string {
   if (!val) return new Date().toISOString();
-  if (typeof val === 'string') return val;
-  if (typeof val === 'object' && val !== null && 'toDate' in val) {
-    try {
-      return (val as { toDate: () => Date }).toDate().toISOString();
-    } catch {
-      return new Date().toISOString();
-    }
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return new Date(val).toISOString();
   }
+  if (typeof val === 'string') return val;
   return new Date().toISOString();
 }
 
 function makeSlug(raw: string): string {
-  const cleaned = raw
+  const ascii = raw
     .trim()
     .toLowerCase()
-    .replace(/[\u0980-\u09FF]+/g, (m) => m)
-    .replace(/[^a-z0-9\u0980-\u09FF-]+/g, '-')
+    .replace(/[^a-z0-9-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
-  // Firestore document IDs stay clean & URL-safe
-  const ascii = cleaned.replace(/[^\x20-\x7E]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
   return ascii || `book-${Date.now()}`;
+}
+
+function sanitizeKey(raw: string): string {
+  return raw.replace(/[.#$[\]/]/g, '-');
 }
 
 function numericIdFromUid(uid: string): number {
@@ -125,21 +120,41 @@ function numericIdFromUid(uid: string): number {
   return Math.abs(hash) || 1;
 }
 
-function normalizeBook(docId: string, data: Record<string, unknown>): Book {
-  const chaptersRaw = Array.isArray(data.chapters) ? data.chapters : [];
+function toArray<T>(val: unknown): T[] {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.filter((item): item is T => item != null);
+  if (typeof val === 'object') {
+    return Object.values(val as Record<string, T>).filter((item): item is T => item != null);
+  }
+  return [];
+}
+
+function toEntries(val: unknown): Array<[string, Record<string, unknown>]> {
+  if (!val || typeof val !== 'object') return [];
+  return Object.entries(val as Record<string, unknown>).filter(
+    (entry): entry is [string, Record<string, unknown>] =>
+      !!entry[1] && typeof entry[1] === 'object'
+  );
+}
+
+function normalizeBook(key: string, data: Record<string, unknown>): Book {
+  const chaptersRaw = toArray<unknown>(data.chapters);
   const chapters: BookChapter[] = chaptersRaw
-    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && typeof c.title === 'string')
+    .filter(
+      (c): c is Record<string, unknown> =>
+        !!c && typeof c === 'object' && typeof (c as Record<string, unknown>).title === 'string'
+    )
     .map((c) => ({
       title: String(c.title).trim().slice(0, 120),
       page: Math.max(1, Number(c.page) || 1),
     }));
 
-  const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : docId;
+  const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : key;
   const coverUrl = typeof data.coverUrl === 'string' ? data.coverUrl : '';
   const pdfUrl = typeof data.pdfUrl === 'string' ? data.pdfUrl : '';
 
   return {
-    id: typeof data.id === 'number' && Number.isFinite(data.id) ? data.id : numericIdFromUid(docId),
+    id: typeof data.id === 'number' && Number.isFinite(data.id) ? data.id : numericIdFromUid(key),
     slug,
     title: typeof data.title === 'string' ? data.title : 'শিরোনামহীন বই',
     author: typeof data.author === 'string' ? data.author : 'অজ্ঞাত লেখক',
@@ -164,9 +179,9 @@ function normalizeBook(docId: string, data: Record<string, unknown>): Book {
   };
 }
 
-function normalizeBanner(docId: string, data: Record<string, unknown>, fallbackIdx = 0): BannerItem {
+function normalizeBanner(key: string, data: Record<string, unknown>, fallbackIdx = 0): BannerItem {
   return {
-    id: typeof data.id === 'number' ? data.id : numericIdFromUid(docId),
+    id: typeof data.id === 'number' ? data.id : numericIdFromUid(key),
     title: typeof data.title === 'string' ? data.title : '',
     subtitle: typeof data.subtitle === 'string' ? data.subtitle : '',
     ctaLabel: typeof data.ctaLabel === 'string' ? data.ctaLabel : 'বই দেখুন',
@@ -177,9 +192,9 @@ function normalizeBanner(docId: string, data: Record<string, unknown>, fallbackI
   };
 }
 
-function normalizeNotification(docId: string, data: Record<string, unknown>): AppNotification {
+function normalizeNotification(key: string, data: Record<string, unknown>): AppNotification {
   return {
-    id: typeof data.id === 'number' ? data.id : numericIdFromUid(docId),
+    id: typeof data.id === 'number' ? data.id : numericIdFromUid(key),
     title: typeof data.title === 'string' ? data.title : '',
     message: typeof data.message === 'string' ? data.message : '',
     createdAt: toIsoString(data.createdAt),
@@ -188,19 +203,19 @@ function normalizeNotification(docId: string, data: Record<string, unknown>): Ap
 }
 
 async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): Promise<ReaderUser> {
-  const userRef = doc(db, 'users', fbUser.uid);
+  const userRef = ref(rtdb, `users/${fbUser.uid}`);
   const nowIso = new Date().toISOString();
   try {
-    const snap = await getDoc(userRef);
+    const snap = await get(userRef);
     if (snap.exists()) {
-      const data = snap.data();
+      const data = snap.val() as Record<string, unknown>;
       const name =
         displayName?.trim() ||
         (typeof data.name === 'string' && data.name.trim()) ||
         fbUser.displayName ||
         fbUser.email?.split('@')[0] ||
         'পাঠক';
-      void updateDoc(userRef, { lastActiveAt: serverTimestamp() }).catch(() => {});
+      void set(ref(rtdb, `users/${fbUser.uid}/lastActiveAt`), serverTimestamp()).catch(() => {});
       return {
         id: numericIdFromUid(fbUser.uid),
         name,
@@ -217,10 +232,10 @@ async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): P
       fbUser.email?.split('@')[0] ||
       'পাঠক';
 
-    await setDoc(userRef, {
+    await set(userRef, {
       uid: fbUser.uid,
-      name,
-      email: fbUser.email || '',
+      name: name.slice(0, 100),
+      email: (fbUser.email || '').slice(0, 200),
       role: 'reader',
       status: 'active',
       createdAt: serverTimestamp(),
@@ -236,8 +251,7 @@ async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): P
       createdAt: nowIso,
     };
   } catch (err) {
-    // Allow auth login to still succeed gracefully even if Firestore rules block initial profile doc
-    console.warn('Could not sync user profile document:', err);
+    console.warn('Could not sync user profile node:', err);
     return {
       id: numericIdFromUid(fbUser.uid),
       name: displayName?.trim() || fbUser.displayName || fbUser.email?.split('@')[0] || 'পাঠক',
@@ -251,24 +265,23 @@ async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): P
 
 export async function checkIsAdminUid(uid: string): Promise<boolean> {
   try {
-    const snap = await getDoc(doc(db, 'admins', uid));
-    return snap.exists();
+    const snap = await get(ref(rtdb, `admins/${uid}`));
+    return snap.exists() && snap.val() !== false;
   } catch {
     return false;
   }
 }
 
-// ---------------- Public Reads (Spark-Quota Optimized) ----------------
+// ---------------- Public Reads (Spark-Plan Optimized) ----------------
 
 export async function fetchSiteSettings(): Promise<SiteSettings> {
   try {
-    const snap = await getDoc(doc(db, 'settings', 'site'));
+    const snap = await get(ref(rtdb, 'settings/site'));
     if (!snap.exists()) return DEFAULT_SITE_SETTINGS;
-    const data = snap.data();
     return {
       ...DEFAULT_SITE_SETTINGS,
-      ...data,
-    } as SiteSettings;
+      ...(snap.val() as Partial<SiteSettings>),
+    };
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
@@ -276,10 +289,11 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
 
 export async function fetchNotifications(): Promise<AppNotification[]> {
   try {
-    const q = query(collection(db, 'notifications'), where('active', '==', true), limit(20));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => normalizeNotification(d.id, d.data()))
+    const q = query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true));
+    const snap = await get(q);
+    if (!snap.exists()) return [];
+    return toEntries(snap.val())
+      .map(([k, v]) => normalizeNotification(k, v))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   } catch {
     return [];
@@ -288,15 +302,15 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
 
 export async function fetchHomeData(): Promise<HomeDataResponse> {
   const [booksSnap, bannersSnap, sectionsSnap, adsSnap, notifList] = await Promise.all([
-    getDocs(query(collection(db, 'books'), where('published', '==', true), limit(40))).catch(() => null),
-    getDocs(query(collection(db, 'banners'), where('active', '==', true), limit(15))).catch(() => null),
-    getDoc(doc(db, 'settings', 'homepage')).catch(() => null),
-    getDoc(doc(db, 'settings', 'ads')).catch(() => null),
+    get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))).catch(() => null),
+    get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch(() => null),
+    get(ref(rtdb, 'settings/homepage')).catch(() => null),
+    get(ref(rtdb, 'settings/ads')).catch(() => null),
     fetchNotifications(),
   ]);
 
-  const publishedBooks: Book[] = booksSnap
-    ? booksSnap.docs.map((d) => normalizeBook(d.id, d.data()))
+  const publishedBooks: Book[] = booksSnap?.exists()
+    ? toEntries(booksSnap.val()).map(([k, v]) => normalizeBook(k, v))
     : [];
 
   const newBooks = [...publishedBooks]
@@ -313,19 +327,22 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
 
   const featuredBooks = publishedBooks.filter((b) => b.isFeatured).slice(0, 6);
 
-  const banners: BannerItem[] = bannersSnap
-    ? bannersSnap.docs
-        .map((d, i) => normalizeBanner(d.id, d.data(), i))
+  const banners: BannerItem[] = bannersSnap?.exists()
+    ? toEntries(bannersSnap.val())
+        .map(([k, v], i) => normalizeBanner(k, v, i))
         .sort((a, b) => a.orderIndex - b.orderIndex)
     : [];
 
-  const rawSections = sectionsSnap?.exists() ? sectionsSnap.data()?.sections : null;
-  const sections: HomepageSectionConfig[] = Array.isArray(rawSections) && rawSections.length > 0
-    ? (rawSections as HomepageSectionConfig[]).sort((a, b) => a.orderIndex - b.orderIndex)
-    : DEFAULT_HOMEPAGE_SECTIONS;
+  const rawSections = sectionsSnap?.exists()
+    ? toArray<HomepageSectionConfig>((sectionsSnap.val() as Record<string, unknown>)?.sections)
+    : [];
+  const sections: HomepageSectionConfig[] =
+    rawSections.length > 0
+      ? rawSections.sort((a, b) => a.orderIndex - b.orderIndex)
+      : DEFAULT_HOMEPAGE_SECTIONS;
 
   const ads: AdSlotConfig = adsSnap?.exists()
-    ? { ...DEFAULT_ADS_CONFIG, ...(adsSnap.data() as Partial<AdSlotConfig>) }
+    ? { ...DEFAULT_ADS_CONFIG, ...(adsSnap.val() as Partial<AdSlotConfig>) }
     : DEFAULT_ADS_CONFIG;
 
   return {
@@ -354,12 +371,12 @@ export async function fetchPublicBooks(params: {
 
   let snap;
   try {
-    snap = await getDocs(query(collection(db, 'books'), where('published', '==', true), limit(100)));
+    snap = await get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)));
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'books');
+    handleDatabaseError(err, OperationType.LIST, 'books');
   }
 
-  let items = snap.docs.map((d) => normalizeBook(d.id, d.data()));
+  let items = snap.exists() ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v)) : [];
 
   if (params.featured) items = items.filter((b) => b.isFeatured);
   if (params.popular) items = items.filter((b) => b.isPopular || b.isFeatured);
@@ -399,29 +416,36 @@ export async function fetchPublicBooks(params: {
 export async function fetchPublicBookDetail(
   slug: string
 ): Promise<{ book: Book; related: Book[] }> {
+  const safeSlug = sanitizeKey(slug);
   let bookSnap;
   try {
-    bookSnap = await getDoc(doc(db, 'books', slug));
+    bookSnap = await get(ref(rtdb, `books/${safeSlug}`));
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `books/${slug}`);
+    handleDatabaseError(err, OperationType.GET, `books/${safeSlug}`);
   }
 
-  if (!bookSnap.exists() || bookSnap.data().published !== true) {
+  if (!bookSnap.exists()) {
+    throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
+  }
+  const raw = bookSnap.val() as Record<string, unknown>;
+  if (raw.published !== true) {
     throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
   }
 
-  const book = normalizeBook(bookSnap.id, bookSnap.data());
+  const book = normalizeBook(safeSlug, raw);
 
-  // Increment view count only when allowed by Firestore rules
-  void updateDoc(doc(db, 'books', slug), { viewsCount: increment(1) }).catch(() => {});
+  // Best-effort counter increment (safely ignored if rules restrict public writes)
+  void runTransaction(ref(rtdb, `books/${safeSlug}/viewsCount`), (cur) => (Number(cur) || 0) + 1).catch(
+    () => {}
+  );
 
-  const relatedSnap = await getDocs(
-    query(collection(db, 'books'), where('published', '==', true), limit(12))
+  const relatedSnap = await get(
+    query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))
   ).catch(() => null);
 
-  const related = relatedSnap
-    ? relatedSnap.docs
-        .map((d) => normalizeBook(d.id, d.data()))
+  const related = relatedSnap?.exists()
+    ? toEntries(relatedSnap.val())
+        .map(([k, v]) => normalizeBook(k, v))
         .filter((item) => item.slug !== book.slug)
         .sort((a, b) => (a.author === book.author ? -1 : b.author === book.author ? 1 : 0))
         .slice(0, 4)
@@ -436,10 +460,14 @@ export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
 }
 
 export function trackBookDownloadCount(slug: string): void {
-  void updateDoc(doc(db, 'books', slug), { downloadsCount: increment(1) }).catch(() => {});
+  const safeSlug = sanitizeKey(slug);
+  void runTransaction(
+    ref(rtdb, `books/${safeSlug}/downloadsCount`),
+    (cur) => (Number(cur) || 0) + 1
+  ).catch(() => {});
 }
 
-// ---------------- Reader Auth & Library Sync (Firebase Auth + Firestore) ----------------
+// ---------------- Reader Auth & Library Sync (RTDB userLibraries/{uid}) ----------------
 
 export interface ReaderMeResponse {
   authenticated: boolean;
@@ -455,15 +483,15 @@ export async function fetchReaderLibrary(uid: string): Promise<{
   downloads: DownloadRecord[];
 }> {
   try {
-    const snap = await getDoc(doc(db, 'users', uid, 'library', 'state'));
+    const snap = await get(ref(rtdb, `userLibraries/${uid}`));
     if (!snap.exists()) {
       return { savedSlugs: [], readingHistory: [], downloads: [] };
     }
-    const data = snap.data();
+    const data = snap.val() as Record<string, unknown>;
     return {
-      savedSlugs: Array.isArray(data.savedSlugs) ? data.savedSlugs : [],
-      readingHistory: Array.isArray(data.readingHistory) ? data.readingHistory : [],
-      downloads: Array.isArray(data.downloads) ? data.downloads : [],
+      savedSlugs: toArray<string>(data.savedSlugs),
+      readingHistory: toArray<ReadingProgressItem>(data.readingHistory),
+      downloads: toArray<DownloadRecord>(data.downloads),
     };
   } catch {
     return { savedSlugs: [], readingHistory: [], downloads: [] };
@@ -555,11 +583,10 @@ export async function updateReaderProfile(name: string): Promise<ReaderUser> {
     throw new Error('সঠিক নাম লিখুন।');
   }
   await updateProfile(current, { displayName: trimmed });
-  await setDoc(
-    doc(db, 'users', current.uid),
-    { name: trimmed, lastActiveAt: serverTimestamp() },
-    { merge: true }
-  ).catch(() => {});
+  await Promise.all([
+    set(ref(rtdb, `users/${current.uid}/name`), trimmed),
+    set(ref(rtdb, `users/${current.uid}/lastActiveAt`), serverTimestamp()),
+  ]).catch(() => {});
   return ensureUserDocument(current, trimmed);
 }
 
@@ -571,16 +598,12 @@ export async function syncReaderLibrary(payload: {
   const current = auth.currentUser;
   if (!current) return;
   try {
-    await setDoc(
-      doc(db, 'users', current.uid, 'library', 'state'),
-      {
-        savedSlugs: payload.savedSlugs.slice(0, 150),
-        readingHistory: payload.readingHistory.slice(0, 60),
-        downloads: payload.downloads.slice(0, 60),
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+    await set(ref(rtdb, `userLibraries/${current.uid}`), {
+      savedSlugs: payload.savedSlugs.slice(0, 150),
+      readingHistory: payload.readingHistory.slice(0, 60),
+      downloads: payload.downloads.slice(0, 60),
+      updatedAt: serverTimestamp(),
+    });
   } catch {
     // Non-fatal offline/quota guard
   }
@@ -618,7 +641,7 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
   const isAdmin = await checkIsAdminUid(cred.user.uid);
   if (!isAdmin) {
     throw new Error(
-      `এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Firestore → admins কালেকশনে আপনার UID (${cred.user.uid}) যোগ করুন।`
+      `এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Realtime Database → admins/${cred.user.uid} এ true যোগ করুন।`
     );
   }
   return {
@@ -638,7 +661,7 @@ export async function loginAdminWithGoogle(): Promise<AdminUser> {
   const isAdmin = await checkIsAdminUid(cred.user.uid);
   if (!isAdmin) {
     throw new Error(
-      `এই Google অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Firestore → admins কালেকশনে আপনার UID (${cred.user.uid}) যোগ করুন।`
+      `এই Google অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়। Firebase Console → Realtime Database → admins/${cred.user.uid} এ true যোগ করুন।`
     );
   }
   return {
@@ -657,31 +680,32 @@ export async function logoutAdmin(): Promise<void> {
 export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
   let booksSnap;
   try {
-    booksSnap = await getDocs(query(collection(db, 'books'), limit(200)));
+    booksSnap = await get(ref(rtdb, 'books'));
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'books');
+    handleDatabaseError(err, OperationType.LIST, 'books');
   }
 
-  const usersSnap = await getDocs(query(collection(db, 'users'), limit(200))).catch(() => null);
+  const usersSnap = await get(ref(rtdb, 'users')).catch(() => null);
 
-  const books = booksSnap.docs
-    .map((d) => normalizeBook(d.id, d.data()))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const books = booksSnap.exists()
+    ? toEntries(booksSnap.val())
+        .map(([k, v]) => normalizeBook(k, v))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    : [];
 
   const publishedBooks = books.filter((b) => b.published).length;
   const totalDownloads = books.reduce((sum, b) => sum + (b.downloadsCount ?? 0), 0);
   const totalViews = books.reduce((sum, b) => sum + (b.viewsCount ?? 0), 0);
-  const totalUsers = usersSnap ? usersSnap.size : 0;
+
+  const userEntries = usersSnap?.exists() ? toEntries(usersSnap.val()) : [];
+  const totalUsers = userEntries.length;
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const activeReaders = usersSnap
-    ? usersSnap.docs.filter((d) => {
-        const data = d.data();
-        return (
-          data.status !== 'blocked' &&
-          new Date(toIsoString(data.lastActiveAt)).getTime() >= weekAgo
-        );
-      }).length
-    : 0;
+  const activeReaders = userEntries.filter(([, data]) => {
+    return (
+      data.status !== 'blocked' &&
+      new Date(toIsoString(data.lastActiveAt)).getTime() >= weekAgo
+    );
+  }).length;
 
   return {
     books,
@@ -697,21 +721,22 @@ export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
   };
 }
 
-async function findBookDocById(id: number): Promise<{ slug: string; book: Book } | null> {
-  const q = query(collection(db, 'books'), where('id', '==', id), limit(1));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { slug: d.id, book: normalizeBook(d.id, d.data()) };
+async function findBookById(id: number): Promise<{ key: string; book: Book } | null> {
+  const q = query(ref(rtdb, 'books'), orderByChild('id'), equalTo(id));
+  const snap = await get(q);
+  if (!snap.exists()) return null;
+  const first = toEntries(snap.val())[0];
+  if (!first) return null;
+  return { key: first[0], book: normalizeBook(first[0], first[1]) };
 }
 
 export async function fetchAdminBook(id: number): Promise<Book> {
   try {
-    const found = await findBookDocById(id);
+    const found = await findBookById(id);
     if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
     return found.book;
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `books?id=${id}`);
+    handleDatabaseError(err, OperationType.GET, `books?id=${id}`);
   }
 }
 
@@ -743,7 +768,7 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
 
   const baseSlug = makeSlug(payload.title);
   let slug = baseSlug;
-  const existing = await getDoc(doc(db, 'books', slug)).catch(() => null);
+  const existing = await get(ref(rtdb, `books/${slug}`)).catch(() => null);
   if (existing?.exists()) {
     slug = `${baseSlug}-${Date.now().toString().slice(-5)}`;
   }
@@ -774,14 +799,14 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
   };
 
   try {
-    await setDoc(doc(db, 'books', slug), docData);
+    await set(ref(rtdb, `books/${slug}`), docData);
     return normalizeBook(slug, {
       ...docData,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, `books/${slug}`);
+    handleDatabaseError(err, OperationType.CREATE, `books/${slug}`);
   }
 }
 
@@ -789,7 +814,7 @@ export async function updateBookInFirestore(
   id: number,
   payload: Partial<BookInputPayload>
 ): Promise<Book> {
-  const found = await findBookDocById(id);
+  const found = await findBookById(id);
   if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
 
   const updates: Record<string, unknown> = {
@@ -825,11 +850,11 @@ export async function updateBookInFirestore(
   }
 
   try {
-    await updateDoc(doc(db, 'books', found.slug), updates);
-    const updatedSnap = await getDoc(doc(db, 'books', found.slug));
-    return normalizeBook(found.slug, updatedSnap.data() || {});
+    await update(ref(rtdb, `books/${found.key}`), updates);
+    const updatedSnap = await get(ref(rtdb, `books/${found.key}`));
+    return normalizeBook(found.key, (updatedSnap.val() as Record<string, unknown>) || {});
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `books/${found.slug}`);
+    handleDatabaseError(err, OperationType.UPDATE, `books/${found.key}`);
   }
 }
 
@@ -841,12 +866,12 @@ export async function updateBookStatus(
 }
 
 export async function deleteBook(id: number): Promise<void> {
-  const found = await findBookDocById(id);
+  const found = await findBookById(id);
   if (!found) throw new Error('বইটি খুঁজে পাওয়া যায়নি।');
   try {
-    await deleteDoc(doc(db, 'books', found.slug));
+    await remove(ref(rtdb, `books/${found.key}`));
   } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, `books/${found.slug}`);
+    handleDatabaseError(err, OperationType.DELETE, `books/${found.key}`);
   }
 }
 
@@ -858,22 +883,27 @@ export async function fetchAdminHomepage(): Promise<{
 }> {
   try {
     const [bannersSnap, sectionsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'banners'), limit(50))),
-      getDoc(doc(db, 'settings', 'homepage')),
+      get(ref(rtdb, 'banners')),
+      get(ref(rtdb, 'settings/homepage')),
     ]);
 
-    const banners = bannersSnap.docs
-      .map((d, idx) => normalizeBanner(d.id, d.data(), idx))
-      .sort((a, b) => a.orderIndex - b.orderIndex);
+    const banners = bannersSnap.exists()
+      ? toEntries(bannersSnap.val())
+          .map(([k, v], idx) => normalizeBanner(k, v, idx))
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+      : [];
 
-    const rawSections = sectionsSnap.exists() ? sectionsSnap.data()?.sections : null;
-    const sections: HomepageSectionConfig[] = Array.isArray(rawSections) && rawSections.length > 0
-      ? (rawSections as HomepageSectionConfig[]).sort((a, b) => a.orderIndex - b.orderIndex)
-      : DEFAULT_HOMEPAGE_SECTIONS;
+    const rawSections = sectionsSnap.exists()
+      ? toArray<HomepageSectionConfig>((sectionsSnap.val() as Record<string, unknown>)?.sections)
+      : [];
+    const sections: HomepageSectionConfig[] =
+      rawSections.length > 0
+        ? rawSections.sort((a, b) => a.orderIndex - b.orderIndex)
+        : DEFAULT_HOMEPAGE_SECTIONS;
 
     return { banners, sections };
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'banners');
+    handleDatabaseError(err, OperationType.LIST, 'banners');
   }
 }
 
@@ -882,13 +912,13 @@ export async function saveHomepageSections(
 ): Promise<HomepageSectionConfig[]> {
   try {
     const cleaned = sections.map((s, idx) => ({ ...s, orderIndex: idx }));
-    await setDoc(doc(db, 'settings', 'homepage'), {
+    await set(ref(rtdb, 'settings/homepage'), {
       sections: cleaned,
       updatedAt: serverTimestamp(),
     });
     return cleaned;
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'settings/homepage');
+    handleDatabaseError(err, OperationType.WRITE, 'settings/homepage');
   }
 }
 
@@ -918,13 +948,13 @@ export async function createBannerFromData(payload: {
     orderIndex: payload.orderIndex,
   };
   try {
-    await setDoc(doc(db, 'banners', docId), {
+    await set(ref(rtdb, `banners/${docId}`), {
       ...banner,
       createdAt: serverTimestamp(),
     });
     return banner;
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, `banners/${docId}`);
+    handleDatabaseError(err, OperationType.CREATE, `banners/${docId}`);
   }
 }
 
@@ -932,27 +962,29 @@ export async function updateBanner(
   id: number,
   payload: Partial<BannerItem>
 ): Promise<BannerItem> {
-  const q = query(collection(db, 'banners'), where('id', '==', id), limit(1));
-  const snap = await getDocs(q);
-  if (snap.empty) throw new Error('ব্যানার পাওয়া যায়নি।');
-  const ref = snap.docs[0].ref;
+  const q = query(ref(rtdb, 'banners'), orderByChild('id'), equalTo(id));
+  const snap = await get(q);
+  const first = snap.exists() ? toEntries(snap.val())[0] : null;
+  if (!first) throw new Error('ব্যানার পাওয়া যায়নি।');
+  const [key] = first;
   try {
-    await updateDoc(ref, { ...payload, updatedAt: serverTimestamp() });
-    const fresh = await getDoc(ref);
-    return normalizeBanner(fresh.id, fresh.data() || {});
+    await update(ref(rtdb, `banners/${key}`), { ...payload, updatedAt: serverTimestamp() });
+    const fresh = await get(ref(rtdb, `banners/${key}`));
+    return normalizeBanner(key, (fresh.val() as Record<string, unknown>) || {});
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, ref.path);
+    handleDatabaseError(err, OperationType.UPDATE, `banners/${key}`);
   }
 }
 
 export async function deleteBanner(id: number): Promise<void> {
-  const q = query(collection(db, 'banners'), where('id', '==', id), limit(1));
-  const snap = await getDocs(q);
-  if (snap.empty) throw new Error('ব্যানার পাওয়া যায়নি।');
+  const q = query(ref(rtdb, 'banners'), orderByChild('id'), equalTo(id));
+  const snap = await get(q);
+  const first = snap.exists() ? toEntries(snap.val())[0] : null;
+  if (!first) throw new Error('ব্যানার পাওয়া যায়নি।');
   try {
-    await deleteDoc(snap.docs[0].ref);
+    await remove(ref(rtdb, `banners/${first[0]}`));
   } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, snap.docs[0].ref.path);
+    handleDatabaseError(err, OperationType.DELETE, `banners/${first[0]}`);
   }
 }
 
@@ -965,24 +997,22 @@ export interface AdminUserRow extends ReaderUser {
 
 export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(100)));
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          uid: d.id,
-          id: numericIdFromUid(d.id),
-          name: typeof data.name === 'string' ? data.name : 'পাঠক',
-          email: typeof data.email === 'string' ? data.email : '',
-          role: (data.role === 'admin' ? 'admin' : 'reader') as 'reader' | 'admin',
-          status: (data.status === 'blocked' ? 'blocked' : 'active') as 'active' | 'blocked',
-          createdAt: toIsoString(data.createdAt),
-          lastActiveAt: toIsoString(data.lastActiveAt || data.createdAt),
-        };
-      })
+    const snap = await get(ref(rtdb, 'users'));
+    if (!snap.exists()) return [];
+    return toEntries(snap.val())
+      .map(([uid, data]) => ({
+        uid,
+        id: numericIdFromUid(uid),
+        name: typeof data.name === 'string' ? data.name : 'পাঠক',
+        email: typeof data.email === 'string' ? data.email : '',
+        role: (data.role === 'admin' ? 'admin' : 'reader') as 'reader' | 'admin',
+        status: (data.status === 'blocked' ? 'blocked' : 'active') as 'active' | 'blocked',
+        createdAt: toIsoString(data.createdAt),
+        lastActiveAt: toIsoString(data.lastActiveAt || data.createdAt),
+      }))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'users');
+    handleDatabaseError(err, OperationType.LIST, 'users');
   }
 }
 
@@ -991,17 +1021,21 @@ export async function updateAdminUserStatus(
   payload: { status?: 'active' | 'blocked'; role?: 'reader' | 'admin' }
 ): Promise<ReaderUser> {
   try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(100)));
-    const match = snap.docs.find((d) => numericIdFromUid(d.id) === id);
+    const snap = await get(ref(rtdb, 'users'));
+    const match = snap.exists()
+      ? toEntries(snap.val()).find(([uid]) => numericIdFromUid(uid) === id)
+      : undefined;
     if (!match) throw new Error('ব্যবহারকারী পাওয়া যায়নি।');
-    await updateDoc(match.ref, {
+    const [uid] = match;
+    await update(ref(rtdb, `users/${uid}`), {
       ...(payload.status ? { status: payload.status } : {}),
       ...(payload.role ? { role: payload.role } : {}),
       updatedAt: serverTimestamp(),
     });
-    const data = (await getDoc(match.ref)).data() || {};
+    const fresh = await get(ref(rtdb, `users/${uid}`));
+    const data = (fresh.val() as Record<string, unknown>) || {};
     return {
-      id: numericIdFromUid(match.id),
+      id: numericIdFromUid(uid),
       name: typeof data.name === 'string' ? data.name : 'পাঠক',
       email: typeof data.email === 'string' ? data.email : '',
       role: data.role === 'admin' ? 'admin' : 'reader',
@@ -1009,7 +1043,7 @@ export async function updateAdminUserStatus(
       createdAt: toIsoString(data.createdAt),
     };
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, 'users');
+    handleDatabaseError(err, OperationType.UPDATE, 'users');
   }
 }
 
@@ -1017,34 +1051,35 @@ export async function updateAdminUserStatus(
 
 export async function fetchAdminAds(): Promise<AdSlotConfig> {
   try {
-    const snap = await getDoc(doc(db, 'settings', 'ads'));
+    const snap = await get(ref(rtdb, 'settings/ads'));
     if (!snap.exists()) return DEFAULT_ADS_CONFIG;
-    return { ...DEFAULT_ADS_CONFIG, ...(snap.data() as Partial<AdSlotConfig>) };
+    return { ...DEFAULT_ADS_CONFIG, ...(snap.val() as Partial<AdSlotConfig>) };
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, 'settings/ads');
+    handleDatabaseError(err, OperationType.GET, 'settings/ads');
   }
 }
 
 export async function updateAdminAds(ads: AdSlotConfig): Promise<AdSlotConfig> {
   try {
-    await setDoc(doc(db, 'settings', 'ads'), {
+    await set(ref(rtdb, 'settings/ads'), {
       ...ads,
       updatedAt: serverTimestamp(),
     });
     return ads;
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'settings/ads');
+    handleDatabaseError(err, OperationType.WRITE, 'settings/ads');
   }
 }
 
 export async function fetchAdminNotifications(): Promise<AppNotification[]> {
   try {
-    const snap = await getDocs(query(collection(db, 'notifications'), limit(50)));
-    return snap.docs
-      .map((d) => normalizeNotification(d.id, d.data()))
+    const snap = await get(ref(rtdb, 'notifications'));
+    if (!snap.exists()) return [];
+    return toEntries(snap.val())
+      .map(([k, v]) => normalizeNotification(k, v))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'notifications');
+    handleDatabaseError(err, OperationType.LIST, 'notifications');
   }
 }
 
@@ -1062,24 +1097,25 @@ export async function createNotification(
     createdAt: new Date().toISOString(),
   };
   try {
-    await setDoc(doc(db, 'notifications', docId), {
+    await set(ref(rtdb, `notifications/${docId}`), {
       ...item,
       createdAt: serverTimestamp(),
     });
     return item;
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, `notifications/${docId}`);
+    handleDatabaseError(err, OperationType.CREATE, `notifications/${docId}`);
   }
 }
 
 export async function deleteNotification(id: number): Promise<void> {
-  const q = query(collection(db, 'notifications'), where('id', '==', id), limit(1));
-  const snap = await getDocs(q);
-  if (snap.empty) throw new Error('নোটিফিকেশন পাওয়া যায়নি।');
+  const q = query(ref(rtdb, 'notifications'), orderByChild('id'), equalTo(id));
+  const snap = await get(q);
+  const first = snap.exists() ? toEntries(snap.val())[0] : null;
+  if (!first) throw new Error('নোটিফিকেশন পাওয়া যায়নি।');
   try {
-    await deleteDoc(snap.docs[0].ref);
+    await remove(ref(rtdb, `notifications/${first[0]}`));
   } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, snap.docs[0].ref.path);
+    handleDatabaseError(err, OperationType.DELETE, `notifications/${first[0]}`);
   }
 }
 
@@ -1098,12 +1134,12 @@ export async function updateAdminSettingsData(data: Partial<SiteSettings>): Prom
     ...data,
   };
   try {
-    await setDoc(doc(db, 'settings', 'site'), {
+    await set(ref(rtdb, 'settings/site'), {
       ...merged,
       updatedAt: serverTimestamp(),
     });
     return merged;
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'settings/site');
+    handleDatabaseError(err, OperationType.WRITE, 'settings/site');
   }
 }

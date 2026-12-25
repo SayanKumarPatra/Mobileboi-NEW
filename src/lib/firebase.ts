@@ -5,19 +5,16 @@ import {
   GoogleAuthProvider,
   setPersistence,
 } from 'firebase/auth';
-import {
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  getFirestore,
-  type Firestore,
-} from 'firebase/firestore';
+import { getDatabase } from 'firebase/database';
 
 // Public Firebase Web App config (provided by project owner for `mobileboi`).
 // Environment variables override defaults cleanly when configured in CI/GitHub.
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAHR3yfkuTUC0OW-Hm-pd5U6Iyeugcx9Bs',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'mobileboi.firebaseapp.com',
+  databaseURL:
+    import.meta.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://mobileboi-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'mobileboi',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'mobileboi.firebasestorage.app',
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '547778303963',
@@ -27,6 +24,7 @@ const firebaseConfig = {
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+export const rtdb = getDatabase(app);
 
 // Keep signed-in readers persistently logged in across sessions
 void setPersistence(auth, browserLocalPersistence).catch(() => {
@@ -35,19 +33,6 @@ void setPersistence(auth, browserLocalPersistence).catch(() => {
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-let dbInstance: Firestore;
-try {
-  dbInstance = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  });
-} catch {
-  // Fallback when Firestore was already initialized (e.g. module reload)
-  dbInstance = getFirestore(app);
-}
-export const db = dbInstance;
 
 export enum OperationType {
   CREATE = 'create',
@@ -58,7 +43,7 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
+export interface DatabaseErrorInfo {
   error: string;
   operationType: OperationType;
   path: string | null;
@@ -66,21 +51,15 @@ export interface FirestoreErrorInfo {
     userId?: string | null;
     email?: string | null;
     emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
   };
 }
 
-export function handleFirestoreError(
+export function handleDatabaseError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
+  const errInfo: DatabaseErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     operationType,
     path,
@@ -88,27 +67,16 @@ export function handleFirestoreError(
       userId: auth.currentUser?.uid ?? null,
       email: auth.currentUser?.email ?? null,
       emailVerified: auth.currentUser?.emailVerified ?? null,
-      isAnonymous: auth.currentUser?.isAnonymous ?? null,
-      tenantId: auth.currentUser?.tenantId ?? null,
-      providerInfo:
-        auth.currentUser?.providerData?.map((p) => ({
-          providerId: p.providerId,
-          email: p.email,
-        })) ?? [],
     },
   };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
+  console.error('Realtime DB Error:', JSON.stringify(errInfo));
 
-  // Surface clear Bengali messages for common user-facing failures
   const msg = errInfo.error.toLowerCase();
-  if (msg.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-    throw new Error('এই কাজটি করার অনুমতি নেই। দয়া করে Firestore Rules অথবা লগইন অবস্থা যাচাই করুন।');
+  if (msg.includes('permission_denied') || msg.includes('permission-denied') || msg.includes('permission denied')) {
+    throw new Error('এই কাজটি করার অনুমতি নেই। দয়া করে Realtime Database Rules অথবা লগইন অবস্থা যাচাই করুন।');
   }
-  if (msg.includes('quota-exceeded') || msg.includes('quota exceeded')) {
-    throw new Error('দৈনিক বিনামূল্যের ডেটাবেস কোটা শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।');
-  }
-  if (msg.includes('unavailable') || msg.includes('offline')) {
-    throw new Error('ইন্টারনেট সংযোগ অথবা Firestore ডেটাবেসে পৌঁছানো যাচ্ছে না।');
+  if (msg.includes('disconnected') || msg.includes('network') || msg.includes('offline')) {
+    throw new Error('ইন্টারনেট সংযোগ অথবা Firebase Realtime Database-এ পৌঁছানো যাচ্ছে না।');
   }
   throw new Error(errInfo.error || 'ডেটাবেস অনুরোধটি সম্পন্ন করা যায়নি।');
 }

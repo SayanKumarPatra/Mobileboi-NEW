@@ -1,14 +1,17 @@
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, UserCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { requestPasswordHelp } from '../services/api.ts';
 
 type AuthMode = 'login' | 'register';
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const { settings } = useSiteSettings();
   const { login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -114,12 +117,9 @@ export function AuthPage() {
         </div>
 
         <div className="mt-5 flex justify-center">
-          <img
-            src="/assets/aistudio/MB_LOGO__526c0376.png"
-            alt="MOBILE BOI"
-            referrerPolicy="no-referrer"
-            className="h-14 w-auto object-contain sm:h-16"
-          />
+          <Link to="/" aria-label="মোবাইল বই হোম পেজ" className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white">
+            <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
+          </Link>
         </div>
 
         <svg

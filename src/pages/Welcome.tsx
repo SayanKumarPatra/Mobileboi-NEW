@@ -1,7 +1,9 @@
 import { ArrowRight, BookOpen, Download, Library } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { fetchPublicBooks } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
 
@@ -13,6 +15,7 @@ const WELCOME_FALLBACKS = [
 
 export function Welcome() {
   const navigate = useNavigate();
+  const { settings } = useSiteSettings();
   const { completeOnboardingAsGuest } = useAppState();
   const [featuredCovers, setFeaturedCovers] = useState<Book[]>([]);
 
@@ -50,14 +53,9 @@ export function Welcome() {
         {/* Top / Left Editorial Visual Header */}
         <div className="relative overflow-hidden bg-gradient-to-br from-[#17365D] via-[#102447] to-[#0B192C] px-6 pt-8 pb-14 text-white lg:col-span-6 lg:rounded-3xl lg:p-10 lg:shadow-[0_24px_60px_rgba(16,36,71,0.2)]">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/assets/aistudio/MB_LOGO__526c0376.png"
-                alt="MOBILE BOI"
-                referrerPolicy="no-referrer"
-                className="h-10 w-auto rounded-md object-contain"
-              />
-            </div>
+            <Link to="/" aria-label="মোবাইল বই হোম পেজ" className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white">
+              <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
+            </Link>
 
             <button
               type="button"

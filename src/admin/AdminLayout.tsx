@@ -110,14 +110,10 @@ export function AdminLayout() {
     <div className="flex min-h-screen flex-col bg-[#F7F8FA] pb-[calc(60px+env(safe-area-inset-bottom))] text-[#0B192C] dark:bg-[#0B1526] dark:text-[#F1F5F9] lg:flex-row lg:pb-0">
       {/* Desktop Deep Navy Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col bg-[#102447] text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
-          <BrandLogo compact hideText siteName={settings.siteName} logoUrl={settings.siteLogoUrl} />
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-bold leading-tight text-white">
-              অ্যাডমিন প্যানেল
-            </p>
-            <p className="truncate text-[11px] text-white/65">{settings.siteName}</p>
-          </div>
+        <div className="flex h-16 items-center border-b border-white/10 px-5">
+          <Link to="/" aria-label="মোবাইল বই হোম পেজ" className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white">
+            <BrandLogo compact siteName={settings.siteName} logoUrl={settings.siteLogoUrl} />
+          </Link>
         </div>
 
         <nav aria-label="অ্যাডমিন নেভিগেশন" className="flex-1 space-y-1 overflow-y-auto p-3">
@@ -169,15 +165,9 @@ export function AdminLayout() {
       <div className="flex flex-1 flex-col">
         <header className="sticky top-0 z-30 bg-[#102447] text-white shadow-sm lg:hidden">
           <div className="flex h-14 items-center justify-between px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <BrandLogo compact hideText siteName={settings.siteName} logoUrl={settings.siteLogoUrl} />
-              <div className="min-w-0">
-                <p className="truncate text-[14px] font-bold leading-tight text-white">
-                  অ্যাডমিন প্যানেল
-                </p>
-                <p className="truncate text-[11px] text-white/70">{settings.siteName}</p>
-              </div>
-            </div>
+            <Link to="/" aria-label="মোবাইল বই হোম পেজ" className="inline-flex min-w-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white">
+              <BrandLogo compact siteName={settings.siteName} logoUrl={settings.siteLogoUrl} />
+            </Link>
 
             <button
               type="button"

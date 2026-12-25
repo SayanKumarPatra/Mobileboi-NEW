@@ -31,10 +31,10 @@ export function PublicHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#102447] text-white shadow-[0_2px_12px_rgba(11,25,44,0.18)]">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 md:h-16">
+        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 md:h-16">
           <Link
             to="/"
-            className="rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
             aria-label={`${settings.siteName} হোম পেজ`}
           >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
@@ -67,7 +67,7 @@ export function PublicHeader() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <PWAInstallButton variant="pill" />
             <button
               type="button"

@@ -59,9 +59,13 @@ export function AdminLogin() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F8FA] px-4 py-12 dark:bg-[#0B1526]">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-16 items-center justify-center rounded-2xl bg-[#102447] px-5 shadow-md">
+          <Link
+            to="/"
+            aria-label="মোবাইল বই হোম পেজ"
+            className="flex h-16 items-center justify-center rounded-2xl bg-[#102447] px-5"
+          >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} />
-          </div>
+          </Link>
           <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#102447] dark:text-[#C4A46B]">
             <ShieldCheck className="h-4 w-4" />
             <span>সংরক্ষিত প্রবেশদ্বার</span>

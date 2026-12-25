@@ -70,13 +70,23 @@ h4 {
   overflow-wrap: break-word;
 }
 
-:focus-visible {
-  outline: 2px solid #102447;
-  outline-offset: 2px;
-}
+@layer base {
+  :focus-visible {
+    outline: 2px solid #102447;
+    outline-offset: 2px;
+  }
 
-.dark :focus-visible {
-  outline-color: #c4a46b;
+  .dark :focus-visible {
+    outline-color: #c4a46b;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 .tabular-nums {

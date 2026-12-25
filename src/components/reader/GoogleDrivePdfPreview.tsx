@@ -52,7 +52,7 @@ export function GoogleDrivePdfPreview({
   }, [previewUrl, retryKey, onStatusChange]);
 
   const handleLoad = () => {
-    // Note: iframe onLoad fires even if Google Drive shows a permission/sign-in screen,
+    // Note: iframe onLoad fires even if Google Drive shows a permission/sign-in page,
     // so we report "loaded" honestly without guaranteeing the PDF pages are accessible.
     setStage('loaded');
     onStatusChange?.('ready', 'Google Drive প্রিভিউ খোলা হয়েছে');
@@ -89,7 +89,7 @@ export function GoogleDrivePdfPreview({
             spinner: 'border-[#D9CCB0] border-t-[#5C4421]',
           }
         : {
-            wrapper: 'bg-[#EEF1F6]',
+            wrapper: 'bg-[#F1F5F9]',
             bar: 'border-[#E2E8F0] bg-white text-[#475569]',
             card: 'border-[#E2E8F0] bg-white text-[#0B192C]',
             muted: 'text-[#64748B]',
@@ -99,11 +99,17 @@ export function GoogleDrivePdfPreview({
           };
 
   return (
-    <div className={`flex w-full flex-col ${compact ? '' : 'flex-1'} ${theme.wrapper}`}>
-      {/* Preview Viewport */}
+    <div
+      className={`flex w-full flex-col ${
+        compact ? '' : 'h-full min-h-0 flex-1'
+      } ${theme.wrapper}`}
+    >
+      {/* Full-area Preview Viewport (definite height via absolute iframe — never collapses to 150px) */}
       <div
-        className={`relative w-full overflow-hidden ${
-          compact ? 'h-[380px] rounded-t-xl border border-b-0 border-[#E2E8F0] dark:border-[#253B5E]' : 'min-h-[68vh] flex-1'
+        className={`relative w-full ${
+          compact
+            ? 'h-[380px] overflow-hidden rounded-t-xl border border-b-0 border-[#E2E8F0] dark:border-[#253B5E]'
+            : 'min-h-0 flex-1'
         }`}
       >
         {stage === 'loading' && (
@@ -122,12 +128,14 @@ export function GoogleDrivePdfPreview({
         )}
 
         {stage === 'error' ? (
-          <div className="flex h-full min-h-[300px] items-center justify-center p-4">
-            <div className={`max-w-md rounded-xl border p-5 text-center sm:p-6 ${theme.card}`}>
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <div className={`w-full max-w-md rounded-xl border p-5 text-center sm:p-6 ${theme.card}`}>
               <AlertCircle className="mx-auto h-8 w-8 text-[#BA1A1A] dark:text-[#FFB4AB]" />
               <h2 className="mt-2.5 text-base font-semibold">প্রিভিউ লোড হয়নি</h2>
               <p className={`mt-1.5 text-[13.5px] leading-[1.65] ${theme.muted}`}>
-                {previewUrl ? ERROR_MESSAGE : 'এই Google Drive লিংক থেকে সঠিক File ID পাওয়া যায়নি। অনুগ্রহ করে শেয়ারিং লিংকটি যাচাই করুন।'}
+                {previewUrl
+                  ? ERROR_MESSAGE
+                  : 'এই Google Drive লিংক থেকে সঠিক File ID পাওয়া যায়নি। অনুগ্রহ করে শেয়ারিং লিংকটি যাচাই করুন।'}
               </p>
               <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
                 {previewUrl && (
@@ -159,50 +167,51 @@ export function GoogleDrivePdfPreview({
             key={`${previewUrl}-${retryKey}`}
             src={previewUrl}
             title={`${title} — Google Drive PDF প্রিভিউ`}
-            allow="autoplay"
+            allow="autoplay; fullscreen"
+            allowFullScreen
             sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
             onLoad={handleLoad}
             onError={handleError}
-            className="block h-full w-full border-0 bg-white"
+            className="absolute inset-0 block h-full w-full border-0 bg-white"
           />
         ) : null}
       </div>
 
-      {/* Honest Action / Helper Footer Bar */}
-      <div
-        className={`flex flex-col gap-2 border-t px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-          compact ? 'rounded-b-xl border border-[#E2E8F0] dark:border-[#253B5E]' : ''
-        } ${theme.bar}`}
-      >
-        <p className="leading-[1.5]">
-          {stage === 'error'
-            ? 'সরাসরি প্রিভিউ সমস্যা হলে Google Drive-এ খুলে পড়ুন।'
-            : 'Google Drive-এ “Anyone with the link → Viewer” চালু না থাকলে বইটি দেখা যাবে না।'}
-        </p>
+      {/* Helper footer bar shown ONLY in Admin compact preview so full Reader keeps maximum height */}
+      {compact && (
+        <div
+          className={`flex flex-col gap-2 rounded-b-xl border border-[#E2E8F0] px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between dark:border-[#253B5E] ${theme.bar}`}
+        >
+          <p className="leading-[1.5]">
+            {stage === 'error'
+              ? 'সরাসরি প্রিভিউ সমস্যা হলে Google Drive-এ খুলে যাচাই করুন।'
+              : 'Google Drive-এ “Anyone with the link → Viewer” চালু না থাকলে বইটি দেখা যাবে না।'}
+          </p>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={handleRetry}
-            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 font-medium whitespace-nowrap transition-colors ${theme.btnOutline}`}
-          >
-            <RotateCw className="h-3.5 w-3.5 shrink-0" />
-            <span>আবার চেষ্টা</span>
-          </button>
-
-          {openUrl && (
-            <a
-              href={openUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 font-semibold whitespace-nowrap transition-colors ${theme.btnPrimary}`}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRetry}
+              className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 font-medium whitespace-nowrap transition-colors ${theme.btnOutline}`}
             >
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-              <span>Google Drive-এ খুলুন</span>
-            </a>
-          )}
+              <RotateCw className="h-3.5 w-3.5 shrink-0" />
+              <span>আবার চেষ্টা</span>
+            </button>
+
+            {openUrl && (
+              <a
+                href={openUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 font-semibold whitespace-nowrap transition-colors ${theme.btnPrimary}`}
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                <span>Drive-এ খুলুন</span>
+              </a>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

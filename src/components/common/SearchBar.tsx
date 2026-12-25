@@ -113,8 +113,8 @@ export function SearchBar({
 
   const formSurfaceClass =
     surface === 'navy'
-      ? 'border border-white/15 bg-white shadow-[0_2px_10px_rgba(11,25,44,0.14)] focus-within:border-[#C4A46B] focus-within:ring-2 focus-within:ring-[#C4A46B]/30'
-      : 'border border-[#E2E8F0] bg-white focus-within:border-[#102447] focus-within:ring-2 focus-within:ring-[#102447]/12 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#C4A46B] dark:focus-within:ring-[#C4A46B]/20';
+      ? 'border border-white/15 bg-white shadow-[0_2px_10px_rgba(11,25,44,0.14)] focus-within:border-[#C4A46B]/85'
+      : 'border border-[#E2E8F0] bg-white focus-within:border-[#102447]/60 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#C4A46B]/70';
 
   return (
     <div ref={containerRef} className={`relative w-full min-w-0 ${className}`}>
@@ -151,7 +151,7 @@ export function SearchBar({
           aria-label={ariaLabel}
           aria-expanded={hasDropdownContent}
           aria-controls={hasDropdownContent ? listboxId : undefined}
-          className={`h-full min-w-0 flex-1 bg-transparent text-[14px] leading-[1.4] focus:outline-none sm:text-[15px] ${
+          className={`h-full min-w-0 flex-1 appearance-none bg-transparent text-[14px] leading-[1.4] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 sm:text-[15px] ${
             surface === 'navy'
               ? 'text-[#0B192C] placeholder:text-[#64748B]'
               : 'text-[#0B192C] placeholder:text-[#64748B] dark:text-white dark:placeholder:text-[#94A3B8]'

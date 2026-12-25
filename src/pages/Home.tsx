@@ -275,8 +275,8 @@ export function Home() {
       </div>
 
       {/* Main Content Container */}
-      <div className="bg-[#F7F8FA] pt-4 pb-6 sm:pt-6 sm:pb-8 dark:bg-[#0B1526]">
-        <div className="mx-auto max-w-[1280px] space-y-6 px-4 sm:space-y-8 sm:px-6">
+      <div className="bg-[#F7F8FA] pt-4 pb-4 sm:pt-5 sm:pb-5 dark:bg-[#0B1526]">
+        <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:space-y-6 sm:px-6">
           {loading ? (
             <div className="space-y-5">
               <div className="h-44 animate-pulse rounded-xl bg-[#E2E8F0] sm:h-60 dark:bg-[#13223A]" />

@@ -347,10 +347,12 @@ export function BookDetails() {
         </section>
       )}
 
-      {/* Optional Ad Slot at bottom of Book Details */}
-      <div className="mt-8">
-        <AdSlot ads={ads} placement="bookDetailsBottom" />
-      </div>
+      {/* Optional Ad Slot at bottom of Book Details (zero empty margin when disabled) */}
+      {ads?.enabled && ads.bookDetailsBottom && ads.adTitle.trim() && (
+        <div className="mt-6">
+          <AdSlot ads={ads} placement="bookDetailsBottom" />
+        </div>
+      )}
     </div>
   );
 }

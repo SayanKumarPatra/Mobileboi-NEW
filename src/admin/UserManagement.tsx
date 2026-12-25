@@ -69,14 +69,14 @@ export function UserManagement() {
           </p>
         </div>
 
-        <div className="flex w-full items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 dark:border-[#253B5E] dark:bg-[#0F213D] sm:w-80">
+        <div className="flex w-full items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 transition-colors focus-within:border-[#102447]/60 dark:border-[#253B5E] dark:bg-[#0F213D] dark:focus-within:border-[#C4A46B]/70 sm:w-80">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="নাম বা ইমেইল খুঁজুন..."
             aria-label="ইউজার খুঁজুন"
-            className="min-h-[38px] flex-1 bg-transparent px-3 text-sm text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9]"
+            className="min-h-[38px] flex-1 appearance-none bg-transparent px-3 text-sm text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 dark:text-[#F1F5F9]"
           />
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F7F8FA] text-[#64748B] dark:bg-[#0B1526]">
             <Search className="h-4 w-4" />

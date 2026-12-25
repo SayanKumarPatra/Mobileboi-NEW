@@ -105,14 +105,14 @@ export function BookManagement() {
 
       {/* Search & Filter */}
       <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-1 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 dark:border-[#253B5E] dark:bg-[#0F213D] md:max-w-md">
+        <div className="flex flex-1 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 transition-colors focus-within:border-[#102447]/60 dark:border-[#253B5E] dark:bg-[#0F213D] dark:focus-within:border-[#C4A46B]/70 md:max-w-md">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="বইয়ের শিরোনাম বা লেখক খুঁজুন..."
             aria-label="বই খুঁজুন"
-            className="min-h-[40px] flex-1 bg-transparent px-3 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none dark:text-[#F1F5F9]"
+            className="min-h-[40px] flex-1 appearance-none bg-transparent px-3 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 dark:text-[#F1F5F9]"
           />
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F8FA] text-[#64748B] dark:bg-[#0B1526] dark:text-[#94A3B8]">
             <Search className="h-4 w-4" />

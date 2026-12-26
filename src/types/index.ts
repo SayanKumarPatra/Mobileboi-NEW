@@ -55,17 +55,29 @@ export interface HomepageSectionConfig {
   orderIndex: number;
 }
 
+export interface AdvertisementItem {
+  id: string;
+  imageUrl: string;
+  destinationUrl: string;
+  active: boolean;
+  orderIndex: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AdSlotConfig {
   enabled: boolean;
   homeBelowBanner: boolean;
   homeMidFeed: boolean;
   exploreFeed: boolean;
   bookDetailsBottom: boolean;
-  providerName: string;
-  adLabel: string;
-  adTitle: string;
-  adDescription: string;
-  adTargetUrl: string;
+  items: AdvertisementItem[];
+  // Legacy optional fields kept purely so older RTDB records load without errors
+  providerName?: string;
+  adLabel?: string;
+  adTitle?: string;
+  adDescription?: string;
+  adTargetUrl?: string;
 }
 
 export interface AppNotification {

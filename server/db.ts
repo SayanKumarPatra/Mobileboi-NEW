@@ -152,6 +152,7 @@ const DEFAULT_ADS: AdSlotConfig = {
   homeMidFeed: false,
   exploreFeed: false,
   bookDetailsBottom: false,
+  items: [],
   providerName: '',
   adLabel: 'বিজ্ঞাপন',
   adTitle: '',
@@ -259,8 +260,12 @@ export function loadDb(): DatabaseSchema {
         ? parsed.homepage_sections
         : (needsSave = true, DEFAULT_SECTIONS.map((s) => ({ ...s })));
     const ads_config: AdSlotConfig = parsed.ads_config
-      ? { ...DEFAULT_ADS, ...parsed.ads_config }
-      : (needsSave = true, { ...DEFAULT_ADS });
+      ? {
+          ...DEFAULT_ADS,
+          ...parsed.ads_config,
+          items: Array.isArray(parsed.ads_config.items) ? parsed.ads_config.items : [],
+        }
+      : (needsSave = true, { ...DEFAULT_ADS, items: [] });
 
     const books = Array.isArray(parsed.books) ? parsed.books : fallback.books;
     // Update legacy MobileBoi siteName only if unchanged from old default? Preserve user edits!

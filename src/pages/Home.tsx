@@ -213,7 +213,7 @@ export function Home() {
         if (!homeData || homeData.newBooks.length === 0) return null;
         return (
           <section key="newBooks" aria-label="নতুন সংযোজন" className="space-y-3">
-            <AdSlot ads={homeData.ads} placement="homeMidFeed" />
+            <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
             <div className="flex items-center justify-between gap-2">
               <h2 className="mb-section-title">নতুন সংযোজন</h2>
               <Link
@@ -246,10 +246,15 @@ export function Home() {
           </section>
         );
 
-      case 'adSlot':
+      case 'adSlot': {
+        const newBooksVisible =
+          Boolean(homeData && homeData.newBooks.length > 0) &&
+          sections.some((s) => s.id === 'newBooks' && s.visible);
+        if (newBooksVisible) return null;
         return homeData ? (
-          <AdSlot key="adSlot" ads={homeData.ads} placement="homeMidFeed" />
+          <AdSlot key="adSlot" ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
         ) : null;
+      }
 
       default:
         return null;

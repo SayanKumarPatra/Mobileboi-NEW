@@ -1,49 +1,62 @@
-import { ExternalLink } from 'lucide-react';
-import type { AdSlotConfig } from '../../types/index.ts';
+import type { AdSlotConfig, AdvertisementItem } from '../../types/index.ts';
 import { isSafeHttpUrl } from '../../utils/format.ts';
+import { isValidImageSource } from '../../utils/mediaUpload.ts';
 
 interface AdSlotProps {
   ads?: AdSlotConfig | null;
   placement: 'homeBelowBanner' | 'homeMidFeed' | 'exploreFeed' | 'bookDetailsBottom';
+  className?: string;
+  /** Optional index to pick a specific active ad when multiple ads exist. */
+  itemIndex?: number;
 }
 
-export function AdSlot({ ads, placement }: AdSlotProps) {
-  if (!ads || !ads.enabled || !ads[placement] || !ads.adTitle.trim()) {
+function pickActiveAd(ads: AdSlotConfig | null | undefined, itemIndex = 0): AdvertisementItem | null {
+  if (!ads || !Array.isArray(ads.items)) return null;
+  const activeItems = ads.items
+    .filter(
+      (item) =>
+        item &&
+        item.active === true &&
+        isValidImageSource(item.imageUrl) &&
+        isSafeHttpUrl(item.destinationUrl)
+    )
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+  if (activeItems.length === 0) return null;
+  return activeItems[itemIndex % activeItems.length];
+}
+
+export function AdSlot({ ads, placement, className = '', itemIndex = 0 }: AdSlotProps) {
+  if (!ads || !ads.enabled || !ads[placement]) {
     return null;
   }
 
-  const safeHref = isSafeHttpUrl(ads.adTargetUrl) ? ads.adTargetUrl : '';
+  const activeAd = pickActiveAd(ads, itemIndex);
+  if (!activeAd) {
+    return null;
+  }
 
   return (
-    <aside
-      aria-label="বিজ্ঞাপন"
-      className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_2px_8px_rgba(16,36,71,0.03)] dark:border-[#24395A] dark:bg-[#13223A]"
-    >
-      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-        <span>{ads.adLabel || 'বিজ্ঞাপন'}</span>
-        {ads.providerName && <span>{ads.providerName}</span>}
-      </div>
-      <div className="mt-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-bold text-[#0B192C] dark:text-white">{ads.adTitle}</p>
-          {ads.adDescription && (
-            <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-              {ads.adDescription}
-            </p>
-          )}
+    <aside aria-label="বিজ্ঞাপন" className={`w-full ${className}`}>
+      <p className="mb-1 text-[10.5px] font-medium leading-none tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+        বিজ্ঞাপন
+      </p>
+      <a
+        href={activeAd.destinationUrl}
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        aria-label="বিজ্ঞাপন খুলুন"
+        className="block w-full overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
+      >
+        <div className="aspect-[30/7] w-full overflow-hidden">
+          <img
+            src={activeAd.imageUrl}
+            alt="বিজ্ঞাপন"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="block h-full w-full object-contain object-center"
+          />
         </div>
-        {safeHref && (
-          <a
-            href={safeHref}
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-4 py-1.5 text-xs font-semibold text-[#102447] hover:bg-[#E8EEF7] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white"
-          >
-            <span>বিস্তারিত</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        )}
-      </div>
+      </a>
     </aside>
   );
 }

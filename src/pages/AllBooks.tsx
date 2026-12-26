@@ -222,9 +222,7 @@ export function AllBooks() {
             ))}
           </div>
 
-          <div className="mt-6">
-            <AdSlot ads={ads} placement="exploreFeed" />
-          </div>
+          <AdSlot ads={ads} placement="exploreFeed" className="mt-6" />
 
           {hasMore && (
             <div className="mt-6 flex justify-center">

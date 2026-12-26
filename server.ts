@@ -1278,12 +1278,71 @@ async function startServer(): Promise<void> {
   app.put('/api/admin/ads', requireAdmin, (req, res) => {
     const db = loadDb();
     const body = req.body || {};
+    const now = new Date().toISOString();
+    const rawItems: unknown[] = Array.isArray(body.items) ? body.items : [];
+    const items = rawItems
+      .map((entry, idx) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const raw = entry as Record<string, unknown>;
+        const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : '';
+        const isSafeImage =
+          (imageUrl.startsWith('/') && !imageUrl.startsWith('//')) ||
+          (/^data:image\/(webp|png|jpeg|jpg|gif);base64,[A-Za-z0-9+/=]+$/i.test(imageUrl) &&
+            imageUrl.length <= 480_000) ||
+          (() => {
+            try {
+              const parsed = new URL(imageUrl);
+              return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+            } catch {
+              return false;
+            }
+          })();
+        const rawDest = typeof raw.destinationUrl === 'string' ? raw.destinationUrl.trim() : '';
+        let destinationUrl = '';
+        try {
+          const parsed = new URL(rawDest);
+          if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            destinationUrl = parsed.toString();
+          }
+        } catch {
+          destinationUrl = '';
+        }
+        if (!isSafeImage || !destinationUrl) return null;
+        const id =
+          typeof raw.id === 'string' && raw.id.trim()
+            ? raw.id.trim().slice(0, 64)
+            : `ad_${Date.now()}_${idx}`;
+        const orderIndex =
+          typeof raw.orderIndex === 'number' && Number.isFinite(raw.orderIndex)
+            ? raw.orderIndex
+            : idx;
+        return {
+          id,
+          imageUrl,
+          destinationUrl,
+          active: Boolean(raw.active),
+          orderIndex,
+          createdAt:
+            typeof raw.createdAt === 'string' && raw.createdAt.trim()
+              ? raw.createdAt.trim()
+              : now,
+          updatedAt:
+            typeof raw.updatedAt === 'string' && raw.updatedAt.trim()
+              ? raw.updatedAt.trim()
+              : now,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((item, idx) => ({ ...item, orderIndex: idx }));
+
     db.ads_config = {
       enabled: Boolean(body.enabled),
       homeBelowBanner: Boolean(body.homeBelowBanner),
       homeMidFeed: Boolean(body.homeMidFeed),
       exploreFeed: Boolean(body.exploreFeed),
       bookDetailsBottom: Boolean(body.bookDetailsBottom),
+      items,
       providerName: String(body.providerName || '').trim().slice(0, 80),
       adLabel: String(body.adLabel || 'বিজ্ঞাপন').trim().slice(0, 30),
       adTitle: String(body.adTitle || '').trim().slice(0, 120),

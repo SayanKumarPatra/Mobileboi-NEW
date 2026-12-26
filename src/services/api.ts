@@ -29,6 +29,7 @@ import {
   rtdb,
   sanitizeLinkUrl,
 } from '../lib/firebase.ts';
+import { isSafeHttpUrl } from '../utils/format.ts';
 import {
   isRtdbPdfPointer,
   isValidImageSource,
@@ -44,6 +45,7 @@ import type {
   AdminBooksResponse,
   AdminStats,
   AdminUser,
+  AdvertisementItem,
   AppNotification,
   BannerItem,
   Book,
@@ -91,12 +93,51 @@ export const DEFAULT_ADS_CONFIG: AdSlotConfig = {
   homeMidFeed: false,
   exploreFeed: false,
   bookDetailsBottom: false,
-  providerName: '',
-  adLabel: 'বিজ্ঞাপন',
-  adTitle: '',
-  adDescription: '',
-  adTargetUrl: '',
+  items: [],
 };
+
+function normalizeAdvertisementItems(raw: unknown): AdvertisementItem[] {
+  const list = toArray<Record<string, unknown>>(raw);
+  const nowIso = new Date().toISOString();
+  return list
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry, idx) => {
+      const id =
+        typeof entry.id === 'string' && entry.id.trim()
+          ? entry.id.trim()
+          : `ad-${Date.now()}-${idx}`;
+      const imageUrl = typeof entry.imageUrl === 'string' ? entry.imageUrl.trim() : '';
+      const destinationUrl =
+        typeof entry.destinationUrl === 'string' ? entry.destinationUrl.trim() : '';
+      return {
+        id,
+        imageUrl,
+        destinationUrl,
+        active: entry.active !== false,
+        orderIndex:
+          typeof entry.orderIndex === 'number' && Number.isFinite(entry.orderIndex)
+            ? Math.max(0, Math.floor(entry.orderIndex))
+            : idx,
+        createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : toIsoString(entry.createdAt || nowIso),
+        updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : toIsoString(entry.updatedAt || nowIso),
+      };
+    })
+    .filter((item) => Boolean(item.imageUrl))
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+function normalizeAdsConfig(raw: unknown): AdSlotConfig {
+  if (!raw || typeof raw !== 'object') return DEFAULT_ADS_CONFIG;
+  const data = raw as Partial<AdSlotConfig>;
+  return {
+    enabled: data.enabled === true,
+    homeBelowBanner: data.homeBelowBanner === true,
+    homeMidFeed: data.homeMidFeed === true,
+    exploreFeed: data.exploreFeed === true,
+    bookDetailsBottom: data.bookDetailsBottom === true,
+    items: normalizeAdvertisementItems(data.items),
+  };
+}
 
 // ---------------- Helpers ----------------
 
@@ -407,7 +448,7 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
       : DEFAULT_HOMEPAGE_SECTIONS;
 
   const ads: AdSlotConfig = adsSnap?.exists()
-    ? { ...DEFAULT_ADS_CONFIG, ...(adsSnap.val() as Partial<AdSlotConfig>) }
+    ? normalizeAdsConfig(adsSnap.val())
     : DEFAULT_ADS_CONFIG;
 
   return {
@@ -530,9 +571,7 @@ export function subscribeHomeData(onUpdate: (data: HomeDataResponse) => void): (
   const unsubAds = onValue(
     ref(rtdb, 'settings/ads'),
     (snap) => {
-      ads = snap.exists()
-        ? { ...DEFAULT_ADS_CONFIG, ...(snap.val() as Partial<AdSlotConfig>) }
-        : DEFAULT_ADS_CONFIG;
+      ads = snap.exists() ? normalizeAdsConfig(snap.val()) : DEFAULT_ADS_CONFIG;
       settled.add('ads');
       emit();
     },
@@ -1744,19 +1783,49 @@ export async function fetchAdminAds(): Promise<AdSlotConfig> {
   try {
     const snap = await get(ref(rtdb, 'settings/ads'));
     if (!snap.exists()) return DEFAULT_ADS_CONFIG;
-    return { ...DEFAULT_ADS_CONFIG, ...(snap.val() as Partial<AdSlotConfig>) };
+    return normalizeAdsConfig(snap.val());
   } catch (err) {
     handleDatabaseError(err, OperationType.GET, 'settings/ads');
   }
 }
 
 export async function updateAdminAds(ads: AdSlotConfig): Promise<AdSlotConfig> {
+  const nowIso = new Date().toISOString();
+  const sanitizedItems: AdvertisementItem[] = (ads.items ?? []).map((item, idx) => {
+    const cleanImg = (item.imageUrl ?? '').trim();
+    const cleanUrl = (item.destinationUrl ?? '').trim();
+    if (!isValidImageSource(cleanImg)) {
+      throw new Error('বিজ্ঞাপনের বৈধ ইমেজ আপলোড করুন।');
+    }
+    if (!isSafeHttpUrl(cleanUrl)) {
+      throw new Error('বিজ্ঞাপনের Destination URL অবশ্যই http:// বা https:// দিয়ে শুরু হতে হবে।');
+    }
+    return {
+      id: item.id?.trim() || `ad-${Date.now()}-${idx}`,
+      imageUrl: cleanImg,
+      destinationUrl: cleanUrl,
+      active: item.active !== false,
+      orderIndex: idx,
+      createdAt: item.createdAt || nowIso,
+      updatedAt: item.updatedAt || nowIso,
+    };
+  });
+
+  const payload: AdSlotConfig = {
+    enabled: Boolean(ads.enabled),
+    homeBelowBanner: Boolean(ads.homeBelowBanner),
+    homeMidFeed: Boolean(ads.homeMidFeed),
+    exploreFeed: Boolean(ads.exploreFeed),
+    bookDetailsBottom: Boolean(ads.bookDetailsBottom),
+    items: sanitizedItems,
+  };
+
   try {
     await set(ref(rtdb, 'settings/ads'), {
-      ...ads,
+      ...payload,
       updatedAt: serverTimestamp(),
     });
-    return ads;
+    return payload;
   } catch (err) {
     handleDatabaseError(err, OperationType.WRITE, 'settings/ads');
   }

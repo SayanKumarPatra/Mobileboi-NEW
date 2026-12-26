@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Mail, X } from 'lucide-react';
+import { AlertCircle, Check, Copy, Mail, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 interface ContactModalProps {
@@ -15,6 +15,43 @@ const MESSAGE_TYPES = [
 ] as const;
 
 const CONTACT_RECIPIENT_EMAIL = 'developerssayan@gmail.com';
+const SEPARATOR_LINE = '━━━━━━━━━━━━━━━━━━━━';
+
+function generateRefId(): string {
+  const timePart = Date.now().toString(36).toUpperCase().slice(-5);
+  let randNum = Math.floor(10 + Math.random() * 90);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const arr = new Uint8Array(1);
+    crypto.getRandomValues(arr);
+    randNum = 10 + (arr[0] % 90);
+  }
+  return `MB-HELP-${timePart}${randNum}`;
+}
+
+async function copyTextSafely(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall back to execCommand below
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 export function ContactModal({ open, onClose }: ContactModalProps) {
   const [name, setName] = useState('');
@@ -23,10 +60,11 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
   const [messageType, setMessageType] = useState<string>(MESSAGE_TYPES[0]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [noticeMsg, setNoticeMsg] = useState('');
   const [refId, setRefId] = useState('');
-  const [fallbackMailto, setFallbackMailto] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [preparedMailto, setPreparedMailto] = useState('');
+  const [preparedFullText, setPreparedFullText] = useState('');
+  const [copiedTarget, setCopiedTarget] = useState<'email' | 'message' | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -41,17 +79,26 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
 
   const handleClose = () => {
     setError('');
-    setSuccessMsg('');
-    setFallbackMailto('');
+    setNoticeMsg('');
+    setCopiedTarget(null);
     onClose();
   };
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleCopy = async (target: 'email' | 'message', text: string) => {
+    const ok = await copyTextSafely(text);
+    if (ok) {
+      setCopiedTarget(target);
+      window.setTimeout(() => {
+        setCopiedTarget((prev) => (prev === target ? null : prev));
+      }, 2200);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    setSuccessMsg('');
-    setRefId('');
-    setFallbackMailto('');
+    setNoticeMsg('');
+    setCopiedTarget(null);
 
     const cleanName = name.trim();
     const cleanPhone = phone.trim();
@@ -75,65 +122,59 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
       return;
     }
 
-    setSubmitting(true);
+    const newRefId = generateRefId();
+    const submittedAt = new Date().toLocaleString('bn-BD', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+
+    const subject = `[MOBILE BOI • সাহায্য] ${messageType} | ${newRefId}`;
+    const bodyLines = [
+      SEPARATOR_LINE,
+      'মোবাইল বই — সহায়তা ও মতামত কেন্দ্র',
+      SEPARATOR_LINE,
+      '',
+      `রেফারেন্স নম্বর: ${newRefId}`,
+      '',
+      `তারিখ ও সময়: ${submittedAt}`,
+      '',
+      `পাঠকের নাম: ${cleanName}`,
+      '',
+      `মোবাইল নম্বর: ${cleanPhone || 'দেওয়া হয়নি'}`,
+      '',
+      `ইমেইল ঠিকানা: ${cleanEmail || 'দেওয়া হয়নি'}`,
+      '',
+      `বার্তার ধরন: ${messageType}`,
+      '',
+      'পাঠকের বার্তা:',
+      '',
+      cleanMessage,
+      '',
+      SEPARATOR_LINE,
+      'মোবাইল বই',
+      'জ্ঞান হোক সবার জন্য উন্মুক্ত।',
+      SEPARATOR_LINE,
+    ];
+    const bodyText = bodyLines.join('\r\n');
+    const mailtoUrl = `mailto:${CONTACT_RECIPIENT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+
+    setRefId(newRefId);
+    setPreparedMailto(mailtoUrl);
+    setPreparedFullText(`প্রাপক: ${CONTACT_RECIPIENT_EMAIL}\nবিষয়: ${subject}\n\n${bodyLines.join('\n')}`);
+    setNoticeMsg(
+      'আপনার বার্তাটি প্রস্তুত হয়েছে। ইমেইল অ্যাপে পাঠান (Send) বাটনে ক্লিক করে বার্তাটি আমাদের কাছে পাঠিয়ে দিন।'
+    );
+
+    // Launch default email app via anchor click (works across Android, iOS & Desktop)
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: cleanName,
-          phone: cleanPhone,
-          email: cleanEmail,
-          messageType,
-          message: cleanMessage,
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        refId?: string;
-        message?: string;
-        error?: string;
-        fallbackMailto?: string;
-      };
-
-      if (response.ok && data.ok) {
-        setSuccessMsg(data.message || 'আপনার বার্তা সফলভাবে জমা হয়েছে। ধন্যবাদ।');
-        setRefId(data.refId || '');
-        setName('');
-        setPhone('');
-        setEmail('');
-        setMessage('');
-        setMessageType(MESSAGE_TYPES[0]);
-        return;
-      }
-
-      if (data.fallbackMailto && data.fallbackMailto.startsWith('mailto:')) {
-        setFallbackMailto(data.fallbackMailto);
-      }
-      if (data.refId) setRefId(data.refId);
-      setError(
-        data.error ||
-          'এই মুহূর্তে স্বয়ংক্রিয়ভাবে বার্তা পাঠানো যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
-      );
+      const link = document.createElement('a');
+      link.href = mailtoUrl;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     } catch {
-      const subject = `[MOBILE BOI • সাহায্য] ${messageType} — ${cleanName}`;
-      const body = [
-        'মোবাইল বই (MOBILE BOI) — নতুন সহায়তা বার্তা',
-        '',
-        `বার্তার ধরন: ${messageType}`,
-        `প্রেরকের নাম: ${cleanName}`,
-        `মোবাইল নম্বর: ${cleanPhone || 'দেওয়া হয়নি'}`,
-        `ইমেইল ঠিকানা: ${cleanEmail || 'দেওয়া হয়নি'}`,
-        '',
-        'বার্তা:',
-        cleanMessage,
-      ].join('\n');
-      setFallbackMailto(
-        `mailto:${encodeURIComponent(CONTACT_RECIPIENT_EMAIL)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-      );
-      setError('সার্ভারের সঙ্গে সংযোগ করা যায়নি। নিচের বাটনে ট্যাপ করে সরাসরি আপনার ইমেইল অ্যাপ থেকে পাঠাতে পারেন।');
-    } finally {
-      setSubmitting(false);
+      // If browser blocks programmatic trigger, user still has the direct link & copy buttons below
     }
   };
 
@@ -163,17 +204,61 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-2.5" noValidate>
-          {successMsg && (
+        <form onSubmit={handleSubmit} className="space-y-2.5" noValidate>
+          {noticeMsg && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-[8px] border border-[#15803D]/25 bg-[#DCFCE7]/80 px-3 py-2.5 text-[13px] leading-[1.45] text-[#14532D]"
+              className="rounded-[8px] border border-[#2563EB]/25 bg-[#EFF6FF] px-3 py-2.5 text-[12.5px] leading-[1.5] text-[#1E3A8A]"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="font-semibold">{successMsg}</p>
-                {refId && (
-                  <p className="mt-0.5 text-[11.5px] text-[#166534]">রেফারেন্স আইডি: {refId}</p>
+              <div className="flex items-start gap-2">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{noticeMsg}</p>
+                  {refId && (
+                    <p className="mt-1 text-[11.5px] font-semibold text-[#10243B]">
+                      রেফারেন্স নম্বর: {refId}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {preparedMailto && (
+                  <a
+                    href={preparedMailto}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10243B] px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#193659]"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>ইমেইল অ্যাপ খুলুন</span>
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopy('email', CONTACT_RECIPIENT_EMAIL)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#10243B] transition-colors hover:bg-[#F8FAFC]"
+                >
+                  {copiedTarget === 'email' ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{copiedTarget === 'email' ? 'ইমেইল কপি হয়েছে' : 'ইমেইল কপি করুন'}</span>
+                </button>
+
+                {preparedFullText && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy('message', preparedFullText)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#10243B] transition-colors hover:bg-[#F8FAFC]"
+                  >
+                    {copiedTarget === 'message' ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{copiedTarget === 'message' ? 'বার্তা কপি হয়েছে' : 'বার্তা কপি করুন'}</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -185,18 +270,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
               className="flex items-start gap-2 rounded-[8px] border border-[#DC2626]/25 bg-[#FEE2E2]/70 px-3 py-2 text-[12.5px] leading-[1.45] text-[#991B1B]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div className="min-w-0">
-                <p>{error}</p>
-                {fallbackMailto && (
-                  <a
-                    href={fallbackMailto}
-                    className="mt-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] bg-[#10243B] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#193659]"
-                  >
-                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>ইমেইল অ্যাপে পাঠান</span>
-                  </a>
-                )}
-              </div>
+              <p>{error}</p>
             </div>
           )}
 
@@ -280,10 +354,9 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] bg-[#10243B] px-4 text-[14.5px] font-semibold text-white transition-all duration-150 hover:bg-[#193659] active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] bg-[#10243B] px-4 text-[14.5px] font-semibold text-white transition-all duration-150 hover:bg-[#193659] active:scale-[0.98]"
           >
-            {submitting ? 'জমা হচ্ছে...' : 'জমা দিন'}
+            জমা দিন
           </button>
         </form>
       </div>

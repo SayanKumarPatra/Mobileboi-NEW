@@ -1,10 +1,22 @@
 import type { LucideIcon } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+
+export type LiquidCustomIcon = 'home' | 'search' | 'library' | 'download' | 'profile';
 
 export interface FloatingNavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  customIcon?: LiquidCustomIcon;
   isCenter?: boolean;
   isActive?: (pathname: string, search: string) => boolean;
 }
@@ -15,115 +27,1077 @@ interface MobileBottomNavProps {
   hideAt?: 'md' | 'lg';
 }
 
+// Geometry constants matching the reference floating pill + liquid wave crest
+const CONTAINER_H = 98;
+const PILL_TOP = 24;
+const PILL_H = 74;
+const PILL_R = PILL_H / 2;
+const CREST_Y = 2;
+
+// Spring physics constants (spec: stiffness 380, damping 30, mass 0.8)
+const SPRING_STIFFNESS = 380;
+const SPRING_DAMPING = 30;
+const SPRING_MASS = 0.8;
+
+/** Generates a smooth radial super-ellipse convex lens displacement map (PNG data URL). */
+function createLensDisplacementMap(size = 128): string {
+  if (typeof document === 'undefined') return '';
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const half = size / 2;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (x - half + 0.5) / half;
+      const ny = (y - half + 0.5) / half;
+      // Slightly rounded stadium/oval distance field
+      const d = Math.pow(Math.pow(Math.abs(nx), 2.4) + Math.pow(Math.abs(ny), 2.4), 1 / 2.4);
+
+      let rx = 0;
+      let ry = 0;
+
+      if (d > 0.001 && d < 1.0) {
+        // Keep center crystal clear; curve smoothly near the rounded glass rim
+        const edgeStart = 0.44;
+        const rimT = d <= edgeStart ? 0 : Math.min(1, (d - edgeStart) / (1 - edgeStart));
+        // Outward dome bend with smooth taper right at outer boundary
+        const strength = Math.pow(rimT, 2.0) * (1 - Math.pow(rimT, 6.0) * 0.28);
+        rx = (nx / d) * strength;
+        ry = (ny / d) * strength;
+      }
+
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.max(0, Math.min(255, Math.round(128 - rx * 124)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - ry * 124)));
+      data[idx + 2] = 128;
+      data[idx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/** Builds one seamless SVG path for the floating stadium pill + rising liquid center wave. */
+function buildLiquidBarPath(width: number): { full: string; topRim: string; waveHalf: number } {
+  const w = Math.max(240, width);
+  const cx = w / 2;
+  const hw = Math.min(58, Math.max(48, w * 0.16));
+  const top = PILL_TOP;
+  const bottom = CONTAINER_H;
+  const r = PILL_R;
+
+  const xL = cx - hw;
+  const xR = cx + hw;
+  const c1L = cx - hw * 0.61;
+  const c2L = cx - hw * 0.42;
+  const c2R = cx + hw * 0.42;
+  const c1R = cx + hw * 0.61;
+
+  const full = [
+    `M ${r} ${bottom}`,
+    `A ${r} ${r} 0 0 1 ${r} ${top}`,
+    `L ${xL.toFixed(2)} ${top}`,
+    `C ${c1L.toFixed(2)} ${top} ${c2L.toFixed(2)} ${CREST_Y} ${cx.toFixed(2)} ${CREST_Y}`,
+    `C ${c2R.toFixed(2)} ${CREST_Y} ${c1R.toFixed(2)} ${top} ${xR.toFixed(2)} ${top}`,
+    `L ${(w - r).toFixed(2)} ${top}`,
+    `A ${r} ${r} 0 0 1 ${(w - r).toFixed(2)} ${bottom}`,
+    'Z',
+  ].join(' ');
+
+  const topRim = [
+    `M ${(r * 0.35).toFixed(2)} ${(top + r * 0.45).toFixed(2)}`,
+    `A ${r} ${r} 0 0 1 ${r} ${top}`,
+    `L ${xL.toFixed(2)} ${top}`,
+    `C ${c1L.toFixed(2)} ${top} ${c2L.toFixed(2)} ${CREST_Y} ${cx.toFixed(2)} ${CREST_Y}`,
+    `C ${c2R.toFixed(2)} ${CREST_Y} ${c1R.toFixed(2)} ${top} ${xR.toFixed(2)} ${top}`,
+    `L ${(w - r).toFixed(2)} ${top}`,
+    `A ${r} ${r} 0 0 1 ${(w - r * 0.35).toFixed(2)} ${(top + r * 0.45).toFixed(2)}`,
+  ].join(' ');
+
+  return { full, topRim, waveHalf: hw };
+}
+
+/** Crisp custom SVG icons matching the attached reference image pixel-for-pixel. */
+function renderItemIcon(item: FloatingNavItem, active: boolean, className: string) {
+  if (item.customIcon === 'home') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        <path
+          d="M11.1 3.35a1.4 1.4 0 0 1 1.8 0l7.45 6.38c.46.4.65.98.65 1.54V18.5A2.5 2.5 0 0 1 18.5 21h-3.65a.85.85 0 0 1-.85-.85v-4.25a2 2 0 0 0-4 0v4.25a.85.85 0 0 1-.85.85H5.5A2.5 2.5 0 0 1 3 18.5v-7.23c0-.56.19-1.14.65-1.54l7.45-6.38Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (item.customIcon === 'search') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        <circle
+          cx="10.8"
+          cy="10.8"
+          r="6.6"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+        />
+        <path
+          d="M15.85 15.85 20.1 20.1"
+          stroke="currentColor"
+          strokeWidth={active ? '2.55' : '2.25'}
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (item.customIcon === 'library') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        {/* Left upright book with crisp bottom spine notch */}
+        <path
+          d="M6.2 8.2c0-.77.63-1.4 1.4-1.4h2.5c.77 0 1.4.63 1.4 1.4v11.4c0 .55-.45 1-1 1h-.68a1.02 1.02 0 0 0-1.94 0H7.2c-.55 0-1-.45-1-1V8.2Z"
+          fill="currentColor"
+        />
+        {/* Middle upright book */}
+        <rect x="12.5" y="6.8" width="3.9" height="13.8" rx="1.15" fill="currentColor" />
+        {/* Right book leaning outward cleanly along shelf baseline */}
+        <rect
+          x="17.8"
+          y="7.4"
+          width="3.9"
+          height="13.6"
+          rx="1.15"
+          fill="currentColor"
+          transform="rotate(-18 17.8 7.4)"
+        />
+        {/* Shelf horizontal bar */}
+        <rect x="5" y="22.8" width="22" height="2.35" rx="1.175" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (item.customIcon === 'download') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        <path
+          d="M12 4.3v10.1"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+          strokeLinecap="round"
+        />
+        <path
+          d="m7.9 10.6 4.1 4.2 4.1-4.2"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M4.6 16.3v1.2a2.2 2.2 0 0 0 2.2 2.2h10.4a2.2 2.2 0 0 0 2.2-2.2v-1.2"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (item.customIcon === 'profile') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        <circle
+          cx="12"
+          cy="8.1"
+          r="3.8"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+        />
+        <path
+          d="M5.2 19.6c0-3.25 3.04-5.4 6.8-5.4s6.8 2.15 6.8 5.4"
+          stroke="currentColor"
+          strokeWidth={active ? '2.5' : '2.25'}
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  const FallbackIcon = item.icon;
+  return <FallbackIcon className={className} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true" />;
+}
+
+interface SpringState {
+  x: number;
+  vx: number;
+  targetX: number;
+  w: number;
+  vw: number;
+  targetW: number;
+  h: number;
+  vh: number;
+  targetH: number;
+  y: number;
+  vy: number;
+  targetY: number;
+  opacity: number;
+}
+
 export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBottomNavProps) {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const rawFilterId = useId();
+  const filterId = `mb-liquid-refract-${rawFilterId.replace(/:/g, '')}`;
   const hideClass = hideAt === 'lg' ? 'lg:hidden' : 'md:hidden';
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lensRef = useRef<HTMLDivElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const mirrorScaleRef = useRef<HTMLDivElement>(null);
+  const blueBounceRef = useRef<HTMLDivElement>(null);
+  const rimHighlightRef = useRef<HTMLDivElement>(null);
+
+  const [barWidth, setBarWidth] = useState(366);
+  const [dispMapUrl, setDispMapUrl] = useState('');
+  const [useSvgRefraction, setUseSvgRefraction] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [isDraggingState, setIsDraggingState] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  // Measure actual rendered floating pill width cleanly
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 120) setBarWidth(Math.round(w));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Build displacement map + detect browser reliability for SVG HTML filter refraction
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+
+    const ua = navigator.userAgent;
+    const isSafariOnly = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua);
+    const isLowMemory = typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number'
+      && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) <= 2;
+
+    if (!isSafariOnly && !isLowMemory && !mq.matches) {
+      setDispMapUrl(createLensDisplacementMap(128));
+      setUseSvgRefraction(true);
+    }
+
+    return () => {
+      mq.removeEventListener?.('change', onChange);
+    };
+  }, []);
+
+  const itemCount = items.length;
+  const activeIndex = useMemo(() => {
+    const idx = items.findIndex((item) =>
+      item.isActive ? item.isActive(pathname, search) : pathname === item.to,
+    );
+    return idx >= 0 ? idx : 0;
+  }, [items, pathname, search]);
+
+  const tabWidth = barWidth / Math.max(1, itemCount);
+  const centerBtnSize = barWidth < 332 ? 50 : barWidth < 368 ? 55 : 58;
+  const centerBtnTop = barWidth < 332 ? 10 : barWidth < 368 ? 7.5 : 6;
+  const isCompact = barWidth < 338;
+
+  const restLensW = useMemo(
+    () => Math.min(84, Math.max(58, tabWidth * 1.04)),
+    [tabWidth],
+  );
+  const restLensH = 64;
+  const dragLensH = 72;
+
+  const getTabCenterX = useCallback(
+    (index: number) => (index + 0.5) * tabWidth,
+    [tabWidth],
+  );
+
+  const getLensTopForState = useCallback(
+    (centerX: number, dragging: boolean) => {
+      if (dragging) return PILL_TOP + 2; // Lifts slightly like a convex droplet riding the glass
+      const barMid = barWidth / 2;
+      const distFromCenter = Math.abs(centerX - barMid);
+      const centerInfluence = Math.max(0, 1 - distFromCenter / (tabWidth * 0.72));
+      // Over regular tabs sit nicely centered inside the 74px pill; gently rise when over center wave
+      return PILL_TOP + (PILL_H - restLensH) / 2 - centerInfluence * 4.5;
+    },
+    [barWidth, tabWidth],
+  );
+
+  const springRef = useRef<SpringState>({
+    x: getTabCenterX(activeIndex),
+    vx: 0,
+    targetX: getTabCenterX(activeIndex),
+    w: restLensW,
+    vw: 0,
+    targetW: restLensW,
+    h: restLensH,
+    vh: 0,
+    targetH: restLensH,
+    y: getLensTopForState(getTabCenterX(activeIndex), false),
+    vy: 0,
+    targetY: getLensTopForState(getTabCenterX(activeIndex), false),
+    opacity: 1,
+  });
+
+  const rafRef = useRef<number | null>(null);
+  const lastTimeRef = useRef<number>(0);
+  const pointerStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
+    dragging: boolean;
+    suppressClick: boolean;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocityX: 0,
+    dragging: false,
+    suppressClick: false,
+  });
+
+  const applyLensDOM = useCallback(() => {
+    const s = springRef.current;
+    const lens = lensRef.current;
+    const mirror = mirrorRef.current;
+    const mirrorScale = mirrorScaleRef.current;
+    const bounce = blueBounceRef.current;
+    const rim = rimHighlightRef.current;
+    if (!lens || !mirror || !mirrorScale) return;
+
+    const left = s.x - s.w / 2;
+    const top = s.y;
+
+    lens.style.width = `${s.w.toFixed(2)}px`;
+    lens.style.height = `${s.h.toFixed(2)}px`;
+    lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
+
+    // Keep cloned mirror locked pixel-for-pixel directly over the real nav strip beneath
+    mirror.style.transform = `translate3d(${(-left).toFixed(2)}px, ${(-top).toFixed(2)}px, 0)`;
+    // Subtle convex optical magnification centered directly inside the moving lens
+    const mag = 1.055;
+    mirrorScale.style.transformOrigin = `${s.x.toFixed(2)}px ${(top + s.h / 2).toFixed(2)}px`;
+    mirrorScale.style.transform = `scale(${mag})`;
+
+    // Directional royal-blue bounce light caught inside the curved glass edge facing the center button
+    if (bounce) {
+      const barCenter = barWidth / 2;
+      const dx = barCenter - s.x; // negative means center button is to the LEFT of the lens
+      const absDx = Math.abs(dx);
+      const proximity = Math.max(0, 1 - absDx / (tabWidth * 1.9));
+      const sideX = dx < 0 ? 12 : dx > 0 ? 88 : 50;
+      const alpha = (0.08 + proximity * 0.24).toFixed(3);
+      bounce.style.background = `radial-gradient(ellipse 56% 72% at ${sideX}% 42%, rgba(45, 92, 255, ${alpha}) 0%, rgba(75, 128, 255, ${(Number(alpha) * 0.35).toFixed(3)}) 48%, rgba(255, 255, 255, 0) 100%)`;
+    }
+
+    if (rim) {
+      const speedNorm = Math.min(1, Math.abs(s.vx) / 650);
+      rim.style.opacity = (pointerStateRef.current.active ? 0.96 : 0.78 + speedNorm * 0.18).toFixed(2);
+    }
+  }, [barWidth, tabWidth]);
+
+  const startSpringLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+    lastTimeRef.current = performance.now();
+
+    const step = (now: number) => {
+      const rawDt = (now - lastTimeRef.current) / 1000;
+      lastTimeRef.current = now;
+      const dt = Math.min(0.032, Math.max(0.001, rawDt));
+      const s = springRef.current;
+
+      if (reducedMotion) {
+        s.x = s.targetX;
+        s.vx = 0;
+        s.w = s.targetW;
+        s.vw = 0;
+        s.h = s.targetH;
+        s.vh = 0;
+        s.y = s.targetY;
+        s.vy = 0;
+        applyLensDOM();
+        rafRef.current = null;
+        return;
+      }
+
+      const integrate = (pos: number, vel: number, target: number, stiff: number, damp: number) => {
+        const force = -stiff * (pos - target) - damp * vel;
+        const acc = force / SPRING_MASS;
+        const nextVel = vel + acc * dt;
+        const nextPos = pos + nextVel * dt;
+        return [nextPos, nextVel] as const;
+      };
+
+      const isDrag = pointerStateRef.current.dragging;
+      const posStiff = isDrag ? 720 : SPRING_STIFFNESS;
+      const posDamp = isDrag ? 42 : SPRING_DAMPING;
+
+      [s.x, s.vx] = integrate(s.x, s.vx, s.targetX, posStiff, posDamp);
+      [s.w, s.vw] = integrate(s.w, s.vw, s.targetW, 420, 32);
+      [s.h, s.vh] = integrate(s.h, s.vh, s.targetH, 420, 32);
+      [s.y, s.vy] = integrate(s.y, s.vy, s.targetY, 390, 30);
+
+      applyLensDOM();
+
+      const settled =
+        Math.abs(s.x - s.targetX) < 0.15 &&
+        Math.abs(s.vx) < 0.4 &&
+        Math.abs(s.w - s.targetW) < 0.15 &&
+        Math.abs(s.h - s.targetH) < 0.15 &&
+        Math.abs(s.y - s.targetY) < 0.15;
+
+      if (settled && !isDrag) {
+        s.x = s.targetX;
+        s.vx = 0;
+        s.w = s.targetW;
+        s.vw = 0;
+        s.h = s.targetH;
+        s.vh = 0;
+        s.y = s.targetY;
+        s.vy = 0;
+        applyLensDOM();
+        rafRef.current = null;
+        return;
+      }
+
+      rafRef.current = requestAnimationFrame(step);
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+  }, [applyLensDOM, reducedMotion]);
+
+  // Sync lens smoothly whenever route or viewport width changes
+  useEffect(() => {
+    if (pointerStateRef.current.dragging) return;
+    const cx = getTabCenterX(activeIndex);
+    const s = springRef.current;
+    s.targetX = cx;
+    s.targetW = restLensW;
+    s.targetH = restLensH;
+    s.targetY = getLensTopForState(cx, false);
+    startSpringLoop();
+  }, [activeIndex, getTabCenterX, getLensTopForState, restLensW, startSpringLoop]);
+
+  // Initial DOM paint & cleanup
+  useEffect(() => {
+    applyLensDOM();
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+  }, [applyLensDOM]);
+
+  const clampWithRubberBand = useCallback(
+    (rawX: number) => {
+      const minX = getTabCenterX(0);
+      const maxX = getTabCenterX(itemCount - 1);
+      if (rawX < minX) return minX - (minX - rawX) * 0.22;
+      if (rawX > maxX) return maxX + (rawX - maxX) * 0.22;
+      return rawX;
+    },
+    [getTabCenterX, itemCount],
+  );
+
+  const handlePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const localX = e.clientX - rect.left;
+      const ps = pointerStateRef.current;
+
+      ps.active = true;
+      ps.pointerId = e.pointerId;
+      ps.startX = localX;
+      ps.startY = e.clientY;
+      ps.lastX = localX;
+      ps.lastTime = performance.now();
+      ps.velocityX = 0;
+      ps.dragging = false;
+      ps.suppressClick = false;
+
+      // Subtle tactile expansion on initial touch (120–160ms spring)
+      const s = springRef.current;
+      s.targetW = restLensW * 1.1;
+      s.targetH = restLensH + 3;
+      startSpringLoop();
+    },
+    [restLensW, startSpringLoop],
+  );
+
+  const handlePointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const ps = pointerStateRef.current;
+      if (!ps.active || ps.pointerId !== e.pointerId) return;
+      const el = containerRef.current;
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      const localX = e.clientX - rect.left;
+      const dx = localX - ps.startX;
+      const dy = e.clientY - ps.startY;
+
+      if (!ps.dragging) {
+        // Preserve normal vertical page scroll if user drags vertically
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          ps.active = false;
+          ps.pointerId = null;
+          const cx = getTabCenterX(activeIndex);
+          const s = springRef.current;
+          s.targetX = cx;
+          s.targetW = restLensW;
+          s.targetH = restLensH;
+          s.targetY = getLensTopForState(cx, false);
+          startSpringLoop();
+          return;
+        }
+        if (Math.abs(dx) > 8) {
+          ps.dragging = true;
+          ps.suppressClick = true;
+          setIsDraggingState(true);
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore capture errors on synthetic events
+          }
+        } else {
+          return;
+        }
+      }
+
+      const now = performance.now();
+      const dt = Math.max(4, now - ps.lastTime);
+      const instantVx = ((localX - ps.lastX) / dt) * 1000;
+      ps.velocityX = ps.velocityX * 0.55 + instantVx * 0.45;
+      ps.lastX = localX;
+      ps.lastTime = now;
+
+      const clampedX = clampWithRubberBand(localX);
+      // Organic velocity stretch between 114% and 125% width
+      const speedFactor = Math.min(1, Math.abs(ps.velocityX) / 900);
+      const dynamicW = restLensW * (1.14 + speedFactor * 0.11);
+      const dynamicH = dragLensH - speedFactor * 4;
+
+      const s = springRef.current;
+      s.targetX = clampedX;
+      s.targetW = dynamicW;
+      s.targetH = dynamicH;
+      s.targetY = getLensTopForState(clampedX, true);
+
+      const nearest = Math.max(0, Math.min(itemCount - 1, Math.floor(clampedX / tabWidth)));
+      setHoveredIndex(nearest);
+
+      startSpringLoop();
+    },
+    [
+      activeIndex,
+      clampWithRubberBand,
+      getLensTopForState,
+      getTabCenterX,
+      itemCount,
+      restLensW,
+      startSpringLoop,
+      tabWidth,
+    ],
+  );
+
+  const finishGesture = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+      const ps = pointerStateRef.current;
+      if (!ps.active || (ps.pointerId !== null && ps.pointerId !== e.pointerId)) return;
+
+      const el = containerRef.current;
+      if (el && ps.pointerId !== null) {
+        try {
+          if (el.hasPointerCapture(ps.pointerId)) el.releasePointerCapture(ps.pointerId);
+        } catch {
+          // Ignore
+        }
+      }
+
+      const wasDragging = ps.dragging;
+      const vx = ps.velocityX;
+      ps.active = false;
+      ps.pointerId = null;
+      ps.dragging = false;
+      setIsDraggingState(false);
+      setHoveredIndex(null);
+
+      let targetIndex = activeIndex;
+      if (wasDragging && !cancelled) {
+        // Project slightly using finger velocity for natural flick navigation
+        const projectedX = springRef.current.targetX + vx * 0.085;
+        targetIndex = Math.max(0, Math.min(itemCount - 1, Math.floor(projectedX / tabWidth)));
+      }
+
+      const cx = getTabCenterX(targetIndex);
+      const s = springRef.current;
+      s.targetX = cx;
+      s.targetW = restLensW;
+      s.targetH = restLensH;
+      s.targetY = getLensTopForState(cx, false);
+      startSpringLoop();
+
+      if (wasDragging && !cancelled) {
+        const target = items[targetIndex];
+        if (target && targetIndex !== activeIndex) {
+          navigate(target.to);
+        }
+        // Reset click suppression on next tick so trailing click doesn't double-fire
+        window.setTimeout(() => {
+          pointerStateRef.current.suppressClick = false;
+        }, 60);
+      } else if (cancelled) {
+        pointerStateRef.current.suppressClick = false;
+      }
+    },
+    [
+      activeIndex,
+      getLensTopForState,
+      getTabCenterX,
+      itemCount,
+      items,
+      navigate,
+      restLensW,
+      startSpringLoop,
+      tabWidth,
+    ],
+  );
+
+  const barPath = useMemo(() => buildLiquidBarPath(barWidth), [barWidth]);
+
+  /** Renders the 5-item row (shared cleanly between the interactive layer and the optical lens mirror). */
+  const renderItemsRow = (isMirror: boolean) => (
+    <ul
+      className="relative grid h-full grid-cols-5 items-stretch"
+      style={{ height: `${CONTAINER_H}px` }}
+      aria-hidden={isMirror || undefined}
+    >
+      {items.map((item, index) => {
+        const active = item.isActive
+          ? item.isActive(pathname, search)
+          : pathname === item.to;
+        const isHighlighted = isMirror && hoveredIndex === index && isDraggingState;
+        const visualActive = active || isHighlighted;
+
+        const labelClass = `mt-[4px] whitespace-nowrap leading-[1.15] transition-colors duration-200 ${
+          isCompact ? 'text-[10.5px]' : 'text-[11.5px]'
+        } ${
+          visualActive
+            ? 'font-bold text-[#1428C9] dark:text-[#93B4FF]'
+            : 'font-medium text-[#50586A] dark:text-[#CBD5E1]'
+        }`;
+
+        if (item.isCenter) {
+          const content = (
+            <>
+              <span
+                className={`mb-liquid-center-btn relative flex shrink-0 items-center justify-center rounded-full text-white transition-transform duration-150 ease-out ${
+                  isMirror ? '' : 'group-active:scale-[0.94]'
+                } ${
+                  active && !isMirror
+                    ? 'ring-[2px] ring-white/95 dark:ring-[#93B4FF]/70'
+                    : 'ring-[1.5px] ring-white/80 dark:ring-white/25'
+                }`}
+                style={{
+                  width: `${centerBtnSize}px`,
+                  height: `${centerBtnSize}px`,
+                  marginTop: `${centerBtnTop}px`,
+                }}
+              >
+                {renderItemIcon(
+                  item,
+                  active,
+                  barWidth < 332 ? 'h-[26px] w-[26px]' : 'h-[30px] w-[30px]',
+                )}
+              </span>
+              <span
+                className={`absolute inset-x-0 bottom-[12px] text-center whitespace-nowrap leading-[1.15] transition-colors duration-200 ${
+                  isCompact ? 'text-[10.5px]' : 'text-[11.5px]'
+                } ${
+                  visualActive
+                    ? 'font-bold text-[#1428C9] dark:text-[#93B4FF]'
+                    : 'font-medium text-[#50586A] dark:text-[#CBD5E1]'
+                }`}
+              >
+                {item.label}
+              </span>
+            </>
+          );
+
+          if (isMirror) {
+            return (
+              <li key={`m-${item.to}`} className="relative flex flex-col items-center">
+                <div className="relative flex h-full w-full flex-col items-center">{content}</div>
+              </li>
+            );
+          }
+
+          return (
+            <li key={item.to + item.label} className="relative flex min-w-0 justify-center">
+              <Link
+                to={item.to}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                draggable={false}
+                onClick={(e) => {
+                  if (pointerStateRef.current.suppressClick) {
+                    e.preventDefault();
+                    return;
+                  }
+                  const cx = getTabCenterX(index);
+                  springRef.current.targetX = cx;
+                  springRef.current.targetW = restLensW;
+                  springRef.current.targetH = restLensH;
+                  springRef.current.targetY = getLensTopForState(cx, false);
+                  startSpringLoop();
+                }}
+                className="group relative flex h-full min-h-[44px] w-full min-w-[44px] flex-col items-center select-none focus-visible:rounded-[28px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#1736E8]"
+              >
+                {content}
+              </Link>
+            </li>
+          );
+        }
+
+        const inner = (
+          <span className="absolute inset-x-0 bottom-[12px] flex flex-col items-center">
+            <span
+              className={`flex h-[25px] w-[25px] items-center justify-center transition-colors duration-200 ${
+                visualActive
+                  ? 'text-[#1736E8] dark:text-[#93B4FF]'
+                  : 'text-[#50586A] dark:text-[#CBD5E1]'
+              }`}
+            >
+              {renderItemIcon(item, visualActive, 'h-[24px] w-[24px]')}
+            </span>
+            <span className={labelClass}>{item.label}</span>
+          </span>
+        );
+
+        if (isMirror) {
+          return (
+            <li key={`m-${item.to}`} className="relative flex flex-col items-center">
+              {inner}
+            </li>
+          );
+        }
+
+        return (
+          <li key={item.to + item.label} className="relative flex min-w-0 justify-center">
+            <Link
+              to={item.to}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              draggable={false}
+              onClick={(e) => {
+                if (pointerStateRef.current.suppressClick) {
+                  e.preventDefault();
+                  return;
+                }
+                const cx = getTabCenterX(index);
+                springRef.current.targetX = cx;
+                springRef.current.targetW = restLensW;
+                springRef.current.targetH = restLensH;
+                springRef.current.targetY = getLensTopForState(cx, false);
+                startSpringLoop();
+              }}
+              className="group relative flex h-full min-h-[44px] w-full min-w-[44px] items-end justify-center select-none transition-transform duration-150 ease-out active:scale-[0.95] focus-visible:rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#1736E8]"
+            >
+              {inner}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  /** Renders the unified milky-white glass pill + center wave surface. */
+  const renderBarBackground = (isMirror: boolean) => {
+    const idPrefix = `${filterId}-${isMirror ? 'm' : 'b'}`;
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ height: `${CONTAINER_H}px` }}
+      >
+        {/* Real-time frosted translucent glass clipped seamlessly to the unified pill+wave path */}
+        <div
+          className={`mb-liquid-pill-glass absolute inset-0 ${isMirror ? 'opacity-95' : ''}`}
+          style={{ clipPath: `path('${barPath.full}')` }}
+        />
+
+        {/* Sculptural rim, inner wave glow & soft translucent sheen */}
+        <svg
+          width={barWidth}
+          height={CONTAINER_H}
+          viewBox={`0 0 ${barWidth} ${CONTAINER_H}`}
+          fill="none"
+          className="absolute inset-0 block h-full w-full"
+        >
+          <defs>
+            <radialGradient
+              id={`${idPrefix}-wave-glow-l`}
+              cx={barWidth / 2 - barPath.waveHalf * 0.65}
+              cy={PILL_TOP + 2}
+              r="38"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor="#4169FF" stopOpacity="0.22" />
+              <stop offset="55%" stopColor="#6B93FF" stopOpacity="0.09" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient
+              id={`${idPrefix}-wave-glow-r`}
+              cx={barWidth / 2 + barPath.waveHalf * 0.65}
+              cy={PILL_TOP + 2}
+              r="38"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor="#4169FF" stopOpacity="0.22" />
+              <stop offset="55%" stopColor="#6B93FF" stopOpacity="0.09" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Soft inner fill fallback + gentle milky edge sheen */}
+          <path
+            d={barPath.full}
+            className="fill-white/75 dark:fill-[#13223A]/78"
+          />
+
+          {/* Delicate royal-blue bounce glow hugging the concave liquid wave neck */}
+          <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-l)`} />
+          <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-r)`} />
+
+          {/* Crisp white outer border around the entire pill+wave */}
+          <path
+            d={barPath.full}
+            className="stroke-white/75 dark:stroke-white/18"
+            strokeWidth="1.2"
+          />
+
+          {/* Bright top specular highlight riding smoothly over the wave crest */}
+          <path
+            d={barPath.topRim}
+            className="stroke-white/95 dark:stroke-white/35"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+    );
+  };
 
   return (
     <nav
       aria-label={ariaLabel}
-      className={`fixed inset-x-0 bottom-0 z-40 w-full pb-[env(safe-area-inset-bottom)] ${hideClass}`}
+      className={`mb-liquid-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 px-[12px] pb-[calc(12px+env(safe-area-inset-bottom))] ${hideClass}`}
     >
-      {/* Frosted Liquid Glass curved bar matching reference silhouette */}
-      <div className="relative mx-auto w-full max-w-[640px]">
-        {/* Upward curved arch sitting flush above bar top edge (zero seam line) */}
+      {/* Hidden SVG Optical Refraction + Subtle Chromatic Dispersion Filter */}
+      {useSvgRefraction && dispMapUrl && (
         <svg
+          width="0"
+          height="0"
           aria-hidden="true"
-          viewBox="0 0 132 22"
-          fill="none"
-          className="pointer-events-none absolute -top-[21px] left-1/2 z-0 h-[22px] w-[132px] -translate-x-1/2 drop-shadow-[0_-4px_10px_rgba(17,36,64,0.06)]"
+          className="pointer-events-none fixed left-0 top-0 overflow-hidden"
         >
-          <path
-            d="M0 22C22 22 34 2 66 2C98 2 110 22 132 22H0Z"
-            className="fill-white/82 dark:fill-[#13223A]/82"
-          />
-          <path
-            d="M0 21.5C22 21.5 34 2 66 2C98 2 110 21.5 132 21.5"
-            className="stroke-white/95 dark:stroke-white/20"
-            strokeWidth="1.2"
-          />
+          <defs>
+            <filter
+              id={filterId}
+              x="-8%"
+              y="-8%"
+              width="116%"
+              height="116%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feImage
+                href={dispMapUrl}
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                result="dispMap"
+              />
+              {/* Red channel slightly stronger rim refraction */}
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="dispMap"
+                scale="13.5"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="dispR"
+              />
+              <feColorMatrix
+                in="dispR"
+                type="matrix"
+                values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="chanR"
+              />
+              {/* Green channel center refraction */}
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="dispMap"
+                scale="10.8"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="dispG"
+              />
+              <feColorMatrix
+                in="dispG"
+                type="matrix"
+                values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="chanG"
+              />
+              {/* Blue channel tighter rim refraction */}
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="dispMap"
+                scale="8.2"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="dispB"
+              />
+              <feColorMatrix
+                in="dispB"
+                type="matrix"
+                values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+                result="chanB"
+              />
+              <feBlend in="chanR" in2="chanG" mode="screen" result="rg" />
+              <feBlend in="rg" in2="chanB" mode="screen" result="rgb" />
+              <feComposite in="rgb" in2="dispG" operator="in" />
+            </filter>
+          </defs>
         </svg>
+      )}
 
-        {/* Main Liquid Glass bar surface */}
+      {/* Floating pill container with soft diffused shadow & pointer gesture handling */}
+      <div
+        ref={containerRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishGesture(e, false)}
+        onPointerCancel={(e) => finishGesture(e, true)}
+        className="pointer-events-auto relative mx-auto w-full max-w-[460px] touch-pan-y select-none drop-shadow-[0_12px_28px_rgba(35,51,125,0.18)] dark:drop-shadow-[0_14px_30px_rgba(0,0,0,0.48)]"
+        style={{ height: `${CONTAINER_H}px` }}
+      >
+        {/* Base Layer: Unified Milky Glass Bar + Wave */}
+        {renderBarBackground(false)}
+
+        {/* Base Layer: Real Interactive 5 Navigation Items */}
+        <div className="relative z-10 h-full">{renderItemsRow(false)}</div>
+
+        {/* Hero Feature: Movable Realistic Optical Liquid Glass Lens */}
         <div
-          className="relative z-10 h-[70px] rounded-t-[26px] border-t border-white/90 bg-white/80 shadow-[0_-8px_28px_rgba(17,36,64,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl dark:border-white/15 dark:bg-[#13223A]/82 dark:shadow-[0_-8px_28px_rgba(0,0,0,0.40),inset_0_1px_0_rgba(255,255,255,0.10)]"
-          style={{ WebkitBackdropFilter: 'blur(20px) saturate(160%)' }}
+          ref={lensRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 z-20 will-change-transform"
+          style={{
+            width: `${restLensW}px`,
+            height: `${restLensH}px`,
+            borderRadius: '999px',
+          }}
         >
-          <ul className="relative z-10 grid h-full grid-cols-5 items-center px-1.5">
-            {items.map((item) => {
-              const Icon = item.icon;
-              const active = item.isActive
-                ? item.isActive(pathname, search)
-                : pathname === item.to;
+          {/* Optical Clipped Viewport containing magnified & refracted mirror of the bar below */}
+          <div className="relative h-full w-full overflow-hidden rounded-full">
+            {/* Apply spherical displacement + chromatic aberration strictly to the moving lens bounds */}
+            <div
+              className="pointer-events-none relative h-full w-full overflow-hidden rounded-full"
+              style={{
+                filter: useSvgRefraction && dispMapUrl ? `url(#${filterId})` : undefined,
+              }}
+            >
+              <div
+                ref={mirrorRef}
+                className="pointer-events-none absolute left-0 top-0 will-change-transform"
+                style={{
+                  width: `${barWidth}px`,
+                  height: `${CONTAINER_H}px`,
+                }}
+              >
+                <div ref={mirrorScaleRef} className="relative h-full w-full will-change-transform">
+                  {renderBarBackground(true)}
+                  {renderItemsRow(true)}
+                </div>
+              </div>
+            </div>
 
-              if (item.isCenter) {
-                return (
-                  <li key={item.to + item.label} className="flex min-w-0 justify-center">
-                    <Link
-                      to={item.to}
-                      aria-current={active ? 'page' : undefined}
-                      className="group flex min-h-[60px] w-full flex-col items-center justify-end pb-2 focus-visible:rounded-[14px] focus-visible:outline-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
-                    >
-                      <span
-                        className={`-mt-9 flex h-[54px] w-[54px] items-center justify-center rounded-full bg-gradient-to-b from-[#162E5C] to-[#0A1D42] text-white shadow-[0_8px_20px_rgba(11,31,77,0.34),inset_0_1px_1px_rgba(255,255,255,0.28)] transition-all duration-150 ease-in-out group-active:scale-[0.95] ${
-                          active
-                            ? 'ring-[3px] ring-[#F4C542] ring-offset-2 ring-offset-white/90 dark:ring-offset-[#13223A]'
-                            : 'ring-[2px] ring-white/80 dark:ring-white/20'
-                        }`}
-                      >
-                        <Icon className="h-[25px] w-[25px]" strokeWidth={2} />
-                      </span>
-                      <span
-                        className={`mt-1.5 text-[11.5px] leading-[1.15] whitespace-nowrap transition-colors duration-150 ${
-                          active
-                            ? 'font-bold text-[#112440] dark:text-[#F4C542]'
-                            : 'font-semibold text-[#1E293B] dark:text-[#E2E8F0]'
-                        }`}
-                      >
-                        {item.label}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              }
+            {/* Subtle frosted optical rim ring keeping center completely sharp & legible */}
+            <div className="mb-liquid-lens-edge-blur pointer-events-none absolute inset-0 rounded-full" />
 
-              const isHomeFilled = item.to === '/' && active;
+            {/* Directional royal-blue caustic bounce from the center Library button */}
+            <div
+              ref={blueBounceRef}
+              className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200"
+            />
+          </div>
 
-              return (
-                <li key={item.to + item.label} className="flex min-w-0 justify-center">
-                  <Link
-                    to={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-[54px] w-full flex-col items-center justify-center gap-1 rounded-[14px] px-0.5 transition-all duration-150 ease-in-out active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${
-                      active
-                        ? 'text-[#0E244D] dark:text-white'
-                        : 'text-[#475569] hover:text-[#112440] dark:text-[#94A3B8] dark:hover:text-white'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-[24px] w-[24px] ${isHomeFilled ? 'fill-current' : ''}`}
-                      strokeWidth={active ? 2.15 : 1.85}
-                    />
-                    <span
-                      className={`text-[11.5px] leading-[1.15] whitespace-nowrap transition-colors duration-150 ${
-                        active ? 'font-bold' : 'font-medium'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {/* Convex Glass Dome Outer Shell, Shadows, Specular Arc & Thin-Film Chromatic Rim */}
+          <div className="mb-liquid-lens-shell pointer-events-none absolute inset-0 rounded-full" />
+          <div
+            ref={rimHighlightRef}
+            className="mb-liquid-lens-rim pointer-events-none absolute inset-0 rounded-full transition-opacity duration-150"
+          />
+          <div className="mb-liquid-lens-specular pointer-events-none absolute inset-x-[6%] top-[2px] h-[44%] rounded-full" />
+          <div className="mb-liquid-lens-caustic pointer-events-none absolute inset-x-[12%] bottom-[2px] h-[28%] rounded-full" />
         </div>
       </div>
-
-      {/* Bottom safe-area frosted extension */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-[env(safe-area-inset-bottom)] bg-white/80 backdrop-blur-xl dark:bg-[#13223A]/82"
-      />
     </nav>
   );
 }

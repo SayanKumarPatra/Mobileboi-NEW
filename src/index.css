@@ -850,3 +850,169 @@ h4 {
   background: linear-gradient(180deg, #dce2ea 0%, #c8d1dc 100%);
 }
 
+/* ============================================================
+   MobileBottomNav — Apple iOS-Inspired Liquid Glass Styles
+   (Strictly scoped to .mb-liquid-nav; global fonts untouched)
+   ============================================================ */
+
+.mb-liquid-nav {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mb-liquid-pill-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(248, 250, 255, 0.82) 55%,
+    rgba(244, 247, 255, 0.88) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.dark .mb-liquid-pill-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 42, 70, 0.88) 0%,
+    rgba(16, 30, 52, 0.84) 55%,
+    rgba(14, 26, 46, 0.90) 100%
+  );
+}
+
+.mb-liquid-lens-shell {
+  background:
+    radial-gradient(
+      ellipse 78% 58% at 50% 42%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(232, 241, 255, 0.14) 72%,
+      rgba(255, 255, 255, 0.34) 100%
+    );
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.94),
+    inset 0 -2px 5px rgba(130, 168, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 6px 16px rgba(35, 51, 125, 0.14),
+    0 1px 3px rgba(35, 51, 125, 0.08);
+  backdrop-filter: blur(1.2px) saturate(125%);
+  -webkit-backdrop-filter: blur(1.2px) saturate(125%);
+}
+
+.dark .mb-liquid-lens-shell {
+  background:
+    radial-gradient(
+      ellipse 78% 58% at 50% 42%,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(120, 160, 255, 0.12) 74%,
+      rgba(215, 232, 255, 0.22) 100%
+    );
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -2px 6px rgba(80, 130, 255, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 8px 18px rgba(0, 0, 0, 0.38);
+}
+
+/* Prismatic thin-film outer rim strictly confined to the curved edge */
+.mb-liquid-lens-rim {
+  background: conic-gradient(
+    from 140deg at 50% 50%,
+    rgba(255, 255, 255, 0.92) 0deg,
+    rgba(135, 198, 255, 0.48) 52deg,
+    rgba(255, 255, 255, 0.85) 115deg,
+    rgba(198, 178, 255, 0.36) 170deg,
+    rgba(125, 211, 252, 0.42) 225deg,
+    rgba(253, 224, 155, 0.30) 285deg,
+    rgba(255, 255, 255, 0.92) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  padding: 1.5px;
+}
+
+/* Frosted optical rim ring leaving the center crystal clear */
+.mb-liquid-lens-edge-blur {
+  backdrop-filter: blur(11px) saturate(145%);
+  -webkit-backdrop-filter: blur(11px) saturate(145%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 52% 52% at 50% 50%,
+    transparent 48%,
+    rgba(0, 0, 0, 0.35) 72%,
+    rgba(0, 0, 0, 0.95) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 52% 52% at 50% 50%,
+    transparent 48%,
+    rgba(0, 0, 0, 0.35) 72%,
+    rgba(0, 0, 0, 0.95) 100%
+  );
+}
+
+/* Curved glossy top specular crescent reflection */
+.mb-liquid-lens-specular {
+  background: radial-gradient(
+    ellipse 74% 38% at 50% 10%,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.dark .mb-liquid-lens-specular {
+  background: radial-gradient(
+    ellipse 74% 38% at 50% 10%,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Subtle bottom inner caustic bounce reflection */
+.mb-liquid-lens-caustic {
+  background: radial-gradient(
+    ellipse 64% 28% at 50% 94%,
+    rgba(190, 222, 255, 0.56) 0%,
+    rgba(255, 240, 210, 0.20) 52%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.mb-liquid-center-btn {
+  background: linear-gradient(180deg, #3265ff 0%, #1736e8 54%, #0916bd 100%);
+  box-shadow:
+    0 8px 20px rgba(23, 54, 232, 0.34),
+    0 2px 8px rgba(65, 105, 255, 0.26),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.52),
+    inset 0 -4px 8px rgba(6, 12, 118, 0.44);
+}
+
+.mb-liquid-center-btn::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 4px;
+  height: 40%;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.10) 62%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-liquid-nav * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+

@@ -109,16 +109,16 @@ export function BookDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8" aria-busy="true">
+      <div className="mx-auto max-w-[1040px] overflow-x-clip px-4 pt-2 pb-3 sm:px-6 sm:pt-3 sm:pb-5" aria-busy="true">
         <div className="mb-skeleton h-5 w-16 rounded" />
-        <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-12">
+        <div className="mt-2 flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-8">
           <div className="mb-skeleton mx-auto aspect-[2/3] w-48 rounded-[14px] lg:mx-0" />
-          <div className="flex-1 space-y-3">
-            <div className="mb-skeleton h-8 w-3/4 rounded-[10px]" />
-            <div className="mb-skeleton h-5 w-1/3 rounded" />
-            <div className="mt-4 flex gap-3">
-              <div className="mb-skeleton h-11 w-36 rounded-[12px]" />
-              <div className="mb-skeleton h-11 w-36 rounded-[12px]" />
+          <div className="flex-1 space-y-2">
+            <div className="mb-skeleton h-7 w-3/4 rounded-[10px]" />
+            <div className="mb-skeleton h-4 w-1/3 rounded" />
+            <div className="mt-2 flex gap-2">
+              <div className="mb-skeleton h-11 w-32 rounded-[12px]" />
+              <div className="mb-skeleton h-11 w-32 rounded-[12px]" />
             </div>
           </div>
         </div>
@@ -163,20 +163,20 @@ export function BookDetails() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 py-3 sm:px-6 sm:py-6">
-      {/* Subtle Back Navigation directly on page background */}
+    <div className="mx-auto max-w-[1040px] overflow-x-clip px-4 pt-1 pb-3 sm:px-6 sm:pt-2.5 sm:pb-5">
+      {/* Subtle Back Navigation directly on page background (44px touch target) */}
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="inline-flex min-h-[38px] items-center gap-1.5 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#102447] dark:text-[#94A3B8] dark:hover:text-white"
+        className="inline-flex min-h-[44px] items-center gap-1.5 pr-2 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#102447] dark:text-[#94A3B8] dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4 shrink-0" />
         <span>পিছনে</span>
       </button>
 
       {/* Main Split directly on natural page background (zero card/box/blue backdrop) */}
-      <section className="mt-2 grid grid-cols-1 gap-5 sm:mt-4 lg:grid-cols-12 lg:items-center lg:gap-10">
-        {/* 3D Hardcover Book Showcase with Elliptical Pedestal preserved intact */}
+      <section className="grid grid-cols-1 gap-1.5 sm:mt-1 sm:gap-3 lg:grid-cols-12 lg:items-center lg:gap-8">
+        {/* 3D Hardcover Book Showcase with Elliptical Pedestal preserved intact at original size */}
         <div className="flex items-center justify-center overflow-x-clip lg:col-span-5">
           <div className="w-full max-w-[290px] sm:hidden">
             <Book3DShowcase
@@ -208,24 +208,24 @@ export function BookDetails() {
         </div>
 
         {/* Book Info & Compact Action Buttons directly on page background */}
-        <div className="min-w-0 lg:col-span-7">
-          <h1 className="text-[22px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[28px] lg:text-[32px] dark:text-white">
+        <div className="-mt-1.5 min-w-0 sm:mt-0 lg:col-span-7">
+          <h1 className="text-[20px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[26px] lg:text-[30px] dark:text-white">
             {book.title}
           </h1>
 
-          <p className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-[14.5px] leading-[1.45] text-[#475569] sm:text-[15.5px] dark:text-[#94A3B8]">
-            <User className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+          <p className="mt-1 inline-flex max-w-full items-center gap-1.5 text-[14px] leading-[1.4] text-[#475569] sm:text-[15px] dark:text-[#94A3B8]">
+            <User className="h-[15px] w-[15px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
             <span className="min-w-0">{book.author}</span>
           </p>
 
-          {/* Unboxed Metadata Row */}
-          <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-[#E2E8F0] py-3 text-[13px] tabular-nums dark:border-[#24395A]">
+          {/* Compact Unboxed Metadata Row */}
+          <dl className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-[#E2E8F0] py-2 text-[12.5px] tabular-nums sm:mt-3 sm:gap-x-5 sm:py-2.5 sm:text-[13px] dark:border-[#24395A]">
             {metadataItems.map((item) => (
-              <div key={item.label} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+              <div key={item.label} className="inline-flex items-baseline gap-1 whitespace-nowrap">
                 <dt className="text-[#64748B] dark:text-[#94A3B8]">{item.label}:</dt>
                 <dd
                   className={`font-semibold text-[#0B192C] dark:text-white ${
-                    item.mono ? 'font-mono text-[12.5px]' : ''
+                    item.mono ? 'font-mono text-[12px]' : ''
                   }`}
                 >
                   {item.value}
@@ -234,13 +234,13 @@ export function BookDetails() {
             ))}
           </dl>
 
-          {/* Compact Action Buttons (No Heart/Favorite/Bookmark button) */}
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          {/* Compact Action Buttons (44–46px height, 14px text, 6px icon gap) */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
-              className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#112440] px-5 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:h-[48px] sm:flex-none"
+              className="inline-flex h-[44px] min-w-[126px] flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-[#112440] px-3 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4"
             >
-              <BookOpen className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+              <BookOpen className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
               <span>পড়া শুরু করুন</span>
             </Link>
 
@@ -251,9 +251,9 @@ export function BookDetails() {
                 rel={isExternalDownload ? 'noopener noreferrer' : undefined}
                 download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
                 onClick={handleDownload}
-                className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
+                className="inline-flex h-[44px] min-w-[126px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-[#CBD5E1] bg-white px-3 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4 dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
               >
-                <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                <Download className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
                 <span>ডাউনলোড করুন</span>
               </a>
             ) : (
@@ -261,9 +261,9 @@ export function BookDetails() {
                 type="button"
                 onClick={() => setShowAuthGate(true)}
                 aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
-                className="inline-flex h-[46px] min-w-[144px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#E2E8F0] px-4 text-[14px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
+                className="inline-flex h-[44px] min-w-[126px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[#CBD5E1] bg-[#E2E8F0] px-3 text-[14px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
               >
-                <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                <Download className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
                 <span>ডাউনলোড করুন</span>
               </button>
             )}
@@ -273,9 +273,9 @@ export function BookDetails() {
               onClick={() => void handleShare()}
               aria-label="বইটি শেয়ার করুন"
               title="শেয়ার করুন"
-              className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[12px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:w-[48px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
+              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:w-[46px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
-              <Share2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
+              <Share2 className="h-[17px] w-[17px]" strokeWidth={1.9} />
             </button>
           </div>
         </div>
@@ -283,16 +283,16 @@ export function BookDetails() {
 
       {/* Editorial Information Sections directly on page background (only when data exists) */}
       {(hasDescription || hasAuthorBio || hasChapters || hasCopyright) && (
-        <div className="mt-8 space-y-6 border-t border-[#E2E8F0] pt-6 sm:mt-10 sm:space-y-7 sm:pt-8 dark:border-[#24395A]">
+        <div className="mt-3.5 space-y-3 border-t border-[#E2E8F0] pt-3 sm:mt-5 sm:space-y-4 sm:pt-4 dark:border-[#24395A]">
           {hasDescription && (
             <section aria-labelledby="book-desc-heading" className="max-w-3xl">
               <h2
                 id="book-desc-heading"
-                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 বই সম্পর্কে
               </h2>
-              <p className="mt-2 whitespace-pre-line text-[14.5px] leading-[1.75] text-[#334155] sm:text-[15px] dark:text-[#CBD5E1]">
+              <p className="mt-1 whitespace-pre-line text-[14px] leading-[1.6] text-[#334155] sm:text-[14.5px] sm:leading-[1.65] dark:text-[#CBD5E1]">
                 {book.description.trim()}
               </p>
             </section>
@@ -302,11 +302,11 @@ export function BookDetails() {
             <section aria-labelledby="book-author-heading" className="max-w-3xl">
               <h2
                 id="book-author-heading"
-                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 লেখক পরিচিতি
               </h2>
-              <p className="mt-2 whitespace-pre-line text-[14.5px] leading-[1.75] text-[#334155] sm:text-[15px] dark:text-[#CBD5E1]">
+              <p className="mt-1 whitespace-pre-line text-[14px] leading-[1.6] text-[#334155] sm:text-[14.5px] sm:leading-[1.65] dark:text-[#CBD5E1]">
                 {book.authorBio?.trim()}
               </p>
             </section>
@@ -316,17 +316,17 @@ export function BookDetails() {
             <section aria-labelledby="book-toc-heading" className="max-w-3xl">
               <h2
                 id="book-toc-heading"
-                className="text-[17px] font-semibold text-[#0B192C] sm:text-[18px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 সূচিপত্র
               </h2>
-              <ul className="mt-2.5 divide-y divide-[#E2E8F0] text-[14px] dark:divide-[#24395A]">
+              <ul className="mt-1.5 divide-y divide-[#E2E8F0] text-[13.5px] sm:text-[14px] dark:divide-[#24395A]">
                 {book.chapters?.map((ch, idx) => (
                   <li
                     key={`${ch.title}-${idx}`}
-                    className="flex items-start justify-between gap-3 py-2.5 text-[#334155] dark:text-[#CBD5E1]"
+                    className="flex items-start justify-between gap-3 py-1.5 text-[#334155] dark:text-[#CBD5E1]"
                   >
-                    <span className="min-w-0 leading-[1.55]">{ch.title}</span>
+                    <span className="min-w-0 leading-[1.45]">{ch.title}</span>
                     <span className="shrink-0 whitespace-nowrap font-mono text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                       পৃষ্ঠা {toBengaliNumber(ch.page)}
                     </span>
@@ -340,12 +340,12 @@ export function BookDetails() {
             <section aria-labelledby="book-copyright-heading" className="max-w-3xl">
               <h2
                 id="book-copyright-heading"
-                className="inline-flex items-center gap-1.5 text-[16px] font-semibold text-[#0B192C] sm:text-[17px] dark:text-white"
+                className="inline-flex items-center gap-1.5 text-[15px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[16px] dark:text-white"
               >
                 <FileText className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
                 <span>কপিরাইট তথ্য</span>
               </h2>
-              <p className="mt-1.5 text-[13.5px] leading-[1.7] text-[#475569] sm:text-[14px] dark:text-[#94A3B8]">
+              <p className="mt-1 text-[13px] leading-[1.55] text-[#475569] sm:text-[13.5px] dark:text-[#94A3B8]">
                 {book.copyrightNote?.trim()}
               </p>
             </section>
@@ -355,9 +355,9 @@ export function BookDetails() {
 
       {/* Related Books */}
       {related.length > 0 && (
-        <section className="mt-9 border-t border-[#E2E8F0] pt-7 sm:mt-11 dark:border-[#24395A]">
-          <h2 className="mb-section-title mb-3.5">সম্পর্কিত বই</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <section className="mt-4 border-t border-[#E2E8F0] pt-3.5 sm:mt-6 sm:pt-4 dark:border-[#24395A]">
+          <h2 className="mb-section-title mb-2.5">সম্পর্কিত বই</h2>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {related.map((item) => (
               <BookCard key={item.id} book={item} />
             ))}
@@ -366,7 +366,7 @@ export function BookDetails() {
       )}
 
       {/* Optional Ad Slot at bottom of Book Details (zero empty margin when disabled) */}
-      <AdSlot ads={ads} placement="bookDetailsBottom" className="mt-6" />
+      <AdSlot ads={ads} placement="bookDetailsBottom" className="mt-3.5 sm:mt-4" />
 
       <DownloadAuthModal
         open={showAuthGate}

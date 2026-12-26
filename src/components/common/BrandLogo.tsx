@@ -38,8 +38,8 @@ export function BrandLogo({
   }
 
   const sizeClass = compact
-    ? 'h-[34px] sm:h-[40px] md:h-[44px]'
-    : 'h-[40px] sm:h-[46px] md:h-[52px]';
+    ? 'h-[42px] sm:h-[48px] md:h-[52px]'
+    : 'h-[48px] sm:h-[54px] md:h-[60px]';
 
   if (variant === 'light-bg') {
     return (

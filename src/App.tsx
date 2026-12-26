@@ -49,6 +49,7 @@ function HomeEntry() {
 }
 
 function AppRouter() {
+  const { authChecked } = useAppState();
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(SPLASH_SESSION_KEY) !== '1';
@@ -70,7 +71,7 @@ function AppRouter() {
     <>
       <OfflineBanner />
       <PWAUpdateBanner />
-      {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
+      {showSplash && <SplashScreen onFinish={handleSplashFinish} isReady={authChecked} />}
       <BrowserRouter>
         <Routes>
           {/* Onboarding & Unified Reader Auth */}

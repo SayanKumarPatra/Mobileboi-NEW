@@ -1002,18 +1002,19 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
           {/* Soft inner fill fallback + gentle milky edge sheen */}
           <path
             d={barPath.full}
-            className="fill-white/75 dark:fill-[#13223A]/78"
+            className="fill-white/78 dark:fill-[#13223A]/82"
           />
 
           {/* Delicate royal-blue bounce glow hugging the concave liquid wave neck */}
           <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-l)`} />
           <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-r)`} />
 
-          {/* Crisp white outer border around the entire pill+wave */}
+          {/* Crisp outer edge stroke along top and sides only (bottom edge sits flush on screen) */}
           <path
-            d={barPath.full}
+            d={barPath.topRim}
             className="stroke-white/75 dark:stroke-white/18"
             strokeWidth="1.2"
+            strokeLinecap="round"
           />
 
           {/* Bright top specular highlight riding smoothly over the wave crest */}
@@ -1184,11 +1185,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         </div>
       </div>
 
-      {/* Seamless frosted safe-area filler for devices with bottom gesture bar (zero gap) */}
+      {/* Seamless frosted safe-area filler locked flush to bottom screen edge (zero gap) */}
       <div
         aria-hidden="true"
-        className="mb-liquid-pill-glass pointer-events-none w-full"
-        style={{ height: 'env(safe-area-inset-bottom, 0px)' }}
+        className="mb-liquid-pill-glass pointer-events-none -mt-px w-full bg-white/82 dark:bg-[#13223A]/85"
+        style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 1px)' }}
       />
     </nav>
   );

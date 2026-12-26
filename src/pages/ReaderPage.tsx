@@ -690,6 +690,7 @@ export function ReaderPage() {
       <DownloadAuthModal
         open={showAuthGate}
         bookTitle={book?.title}
+        aboveBottomNav={false}
         onClose={() => setShowAuthGate(false)}
       />
     </div>

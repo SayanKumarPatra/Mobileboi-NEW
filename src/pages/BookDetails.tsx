@@ -208,18 +208,18 @@ export function BookDetails() {
         </div>
 
         {/* Book Info & Compact Action Buttons directly on page background */}
-        <div className="-mt-1.5 min-w-0 sm:mt-0 lg:col-span-7">
-          <h1 className="text-[20px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[26px] lg:text-[30px] dark:text-white">
+        <div className="-mt-2 min-w-0 sm:mt-0 lg:col-span-7">
+          <h1 className="text-[20px] font-semibold leading-[1.22] text-[#0B192C] sm:text-[26px] lg:text-[30px] dark:text-white">
             {book.title}
           </h1>
 
-          <p className="mt-1 inline-flex max-w-full items-center gap-1.5 text-[14px] leading-[1.4] text-[#475569] sm:text-[15px] dark:text-[#94A3B8]">
-            <User className="h-[15px] w-[15px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+          <p className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[14px] leading-[1.25] text-[#475569] sm:text-[15px] dark:text-[#94A3B8]">
+            <User className="h-[14px] w-[14px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
             <span className="min-w-0">{book.author}</span>
           </p>
 
           {/* Compact Unboxed Metadata Row */}
-          <dl className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-[#E2E8F0] py-2 text-[12.5px] tabular-nums sm:mt-3 sm:gap-x-5 sm:py-2.5 sm:text-[13px] dark:border-[#24395A]">
+          <dl className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 border-y border-[#E2E8F0] py-1.5 text-[12.5px] leading-[1.3] tabular-nums sm:mt-2 sm:gap-x-5 sm:py-2 sm:text-[13px] dark:border-[#24395A]">
             {metadataItems.map((item) => (
               <div key={item.label} className="inline-flex items-baseline gap-1 whitespace-nowrap">
                 <dt className="text-[#64748B] dark:text-[#94A3B8]">{item.label}:</dt>
@@ -235,7 +235,7 @@ export function BookDetails() {
           </dl>
 
           {/* Compact Action Buttons (44–46px height, 14px text, 6px icon gap) */}
-          <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:mt-2.5">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
               className="inline-flex h-[44px] min-w-[126px] flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-[#112440] px-3 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4"
@@ -283,16 +283,16 @@ export function BookDetails() {
 
       {/* Editorial Information Sections directly on page background (only when data exists) */}
       {(hasDescription || hasAuthorBio || hasChapters || hasCopyright) && (
-        <div className="mt-3.5 space-y-3 border-t border-[#E2E8F0] pt-3 sm:mt-5 sm:space-y-4 sm:pt-4 dark:border-[#24395A]">
+        <div className="mt-2 space-y-2 border-t border-[#E2E8F0] pt-2 sm:mt-3.5 sm:space-y-3 sm:pt-3 dark:border-[#24395A]">
           {hasDescription && (
             <section aria-labelledby="book-desc-heading" className="max-w-3xl">
               <h2
                 id="book-desc-heading"
-                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 বই সম্পর্কে
               </h2>
-              <p className="mt-1 whitespace-pre-line text-[14px] leading-[1.6] text-[#334155] sm:text-[14.5px] sm:leading-[1.65] dark:text-[#CBD5E1]">
+              <p className="mt-0.5 whitespace-pre-line text-[14px] leading-[1.5] text-[#334155] sm:text-[14.5px] sm:leading-[1.58] dark:text-[#CBD5E1]">
                 {book.description.trim()}
               </p>
             </section>
@@ -302,11 +302,11 @@ export function BookDetails() {
             <section aria-labelledby="book-author-heading" className="max-w-3xl">
               <h2
                 id="book-author-heading"
-                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 লেখক পরিচিতি
               </h2>
-              <p className="mt-1 whitespace-pre-line text-[14px] leading-[1.6] text-[#334155] sm:text-[14.5px] sm:leading-[1.65] dark:text-[#CBD5E1]">
+              <p className="whitespace-pre-line text-[14px] leading-[1.48] text-[#334155] sm:text-[14.5px] sm:leading-[1.55] dark:text-[#CBD5E1]">
                 {book.authorBio?.trim()}
               </p>
             </section>
@@ -316,17 +316,17 @@ export function BookDetails() {
             <section aria-labelledby="book-toc-heading" className="max-w-3xl">
               <h2
                 id="book-toc-heading"
-                className="text-[15.5px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[17px] dark:text-white"
+                className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
                 সূচিপত্র
               </h2>
-              <ul className="mt-1.5 divide-y divide-[#E2E8F0] text-[13.5px] sm:text-[14px] dark:divide-[#24395A]">
+              <ul className="mt-1 divide-y divide-[#E2E8F0] text-[13.5px] sm:text-[14px] dark:divide-[#24395A]">
                 {book.chapters?.map((ch, idx) => (
                   <li
                     key={`${ch.title}-${idx}`}
                     className="flex items-start justify-between gap-3 py-1.5 text-[#334155] dark:text-[#CBD5E1]"
                   >
-                    <span className="min-w-0 leading-[1.45]">{ch.title}</span>
+                    <span className="min-w-0 leading-[1.4]">{ch.title}</span>
                     <span className="shrink-0 whitespace-nowrap font-mono text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                       পৃষ্ঠা {toBengaliNumber(ch.page)}
                     </span>
@@ -340,12 +340,12 @@ export function BookDetails() {
             <section aria-labelledby="book-copyright-heading" className="max-w-3xl">
               <h2
                 id="book-copyright-heading"
-                className="inline-flex items-center gap-1.5 text-[15px] font-semibold leading-[1.35] text-[#0B192C] sm:text-[16px] dark:text-white"
+                className="inline-flex items-center gap-1.5 text-[15px] font-semibold leading-[1.2] text-[#0B192C] sm:text-[16px] dark:text-white"
               >
-                <FileText className="h-4 w-4 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+                <FileText className="h-[15px] w-[15px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
                 <span>কপিরাইট তথ্য</span>
               </h2>
-              <p className="mt-1 text-[13px] leading-[1.55] text-[#475569] sm:text-[13.5px] dark:text-[#94A3B8]">
+              <p className="text-[13px] leading-[1.45] text-[#475569] sm:text-[13.5px] dark:text-[#94A3B8]">
                 {book.copyrightNote?.trim()}
               </p>
             </section>

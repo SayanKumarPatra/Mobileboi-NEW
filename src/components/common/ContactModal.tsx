@@ -1,6 +1,5 @@
-import { AlertCircle, Mail, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Mail, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 
 interface ContactModalProps {
   open: boolean;
@@ -15,14 +14,18 @@ const MESSAGE_TYPES = [
   'অন্যান্য',
 ] as const;
 
+const CONTACT_RECIPIENT_EMAIL = 'developerssayan@gmail.com';
+
 export function ContactModal({ open, onClose }: ContactModalProps) {
-  const { settings } = useSiteSettings();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [messageType, setMessageType] = useState<string>(MESSAGE_TYPES[0]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [refId, setRefId] = useState('');
+  const [fallbackMailto, setFallbackMailto] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -36,9 +39,19 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
 
   if (!open) return null;
 
+  const handleClose = () => {
+    setError('');
+    setSuccessMsg('');
+    setFallbackMailto('');
+    onClose();
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
+    setSuccessMsg('');
+    setRefId('');
+    setFallbackMailto('');
 
     const cleanName = name.trim();
     const cleanPhone = phone.trim();
@@ -75,13 +88,50 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
           message: cleanMessage,
         }),
       });
-      if (!response.ok) {
-        throw new Error('BACKEND_UNAVAILABLE');
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        refId?: string;
+        message?: string;
+        error?: string;
+        fallbackMailto?: string;
+      };
+
+      if (response.ok && data.ok) {
+        setSuccessMsg(data.message || 'আপনার বার্তা সফলভাবে জমা হয়েছে। ধন্যবাদ।');
+        setRefId(data.refId || '');
+        setName('');
+        setPhone('');
+        setEmail('');
+        setMessage('');
+        setMessageType(MESSAGE_TYPES[0]);
+        return;
       }
-    } catch {
+
+      if (data.fallbackMailto && data.fallbackMailto.startsWith('mailto:')) {
+        setFallbackMailto(data.fallbackMailto);
+      }
+      if (data.refId) setRefId(data.refId);
       setError(
-        'এই মুহূর্তে ফর্মের মাধ্যমে বার্তা পাঠানোর সার্ভার সংযোগ চালু নেই। তাই আপনার বার্তাটি জমা হয়নি।'
+        data.error ||
+          'এই মুহূর্তে স্বয়ংক্রিয়ভাবে বার্তা পাঠানো যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
       );
+    } catch {
+      const subject = `[MOBILE BOI • সাহায্য] ${messageType} — ${cleanName}`;
+      const body = [
+        'মোবাইল বই (MOBILE BOI) — নতুন সহায়তা বার্তা',
+        '',
+        `বার্তার ধরন: ${messageType}`,
+        `প্রেরকের নাম: ${cleanName}`,
+        `মোবাইল নম্বর: ${cleanPhone || 'দেওয়া হয়নি'}`,
+        `ইমেইল ঠিকানা: ${cleanEmail || 'দেওয়া হয়নি'}`,
+        '',
+        'বার্তা:',
+        cleanMessage,
+      ].join('\n');
+      setFallbackMailto(
+        `mailto:${encodeURIComponent(CONTACT_RECIPIENT_EMAIL)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+      );
+      setError('সার্ভারের সঙ্গে সংযোগ করা যায়নি। নিচের বাটনে ট্যাপ করে সরাসরি আপনার ইমেইল অ্যাপ থেকে পাঠাতে পারেন।');
     } finally {
       setSubmitting(false);
     }
@@ -93,7 +143,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="footer-contact-title"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="w-full max-w-[440px] max-h-[88dvh] overflow-y-auto rounded-t-[20px] bg-[#FFFFFF] p-4 pb-[max(16px,env(safe-area-inset-bottom))] text-[#10243B] transition-all duration-200 sm:rounded-[16px] sm:p-5"
@@ -105,7 +155,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="বন্ধ করুন"
             className="inline-flex h-11 w-11 -mr-2 items-center justify-center rounded-full text-[#475569] transition-colors duration-150 hover:bg-[#F1F5F9] hover:text-[#10243B]"
           >
@@ -114,6 +164,21 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-2.5" noValidate>
+          {successMsg && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-[8px] border border-[#15803D]/25 bg-[#DCFCE7]/80 px-3 py-2.5 text-[13px] leading-[1.45] text-[#14532D]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="font-semibold">{successMsg}</p>
+                {refId && (
+                  <p className="mt-0.5 text-[11.5px] text-[#166534]">রেফারেন্স আইডি: {refId}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -122,13 +187,13 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p>{error}</p>
-                {settings.contactEmail && (
+                {fallbackMailto && (
                   <a
-                    href={`mailto:${settings.contactEmail}`}
-                    className="mt-1 inline-flex items-center gap-1 font-semibold text-[#10243B] underline underline-offset-2"
+                    href={fallbackMailto}
+                    className="mt-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] bg-[#10243B] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#193659]"
                   >
-                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{settings.contactEmail}</span>
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>ইমেইল অ্যাপে পাঠান</span>
                   </a>
                 )}
               </div>

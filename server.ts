@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
+import nodemailer from 'nodemailer';
 import { createServer as createViteServer } from 'vite';
 import {
   BANNERS_DIR,
@@ -284,6 +286,193 @@ async function startServer(): Promise<void> {
       .filter((n) => n.active)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     res.json({ notifications: active });
+  });
+
+  // ------------------------------------------------------------------
+  // Public Contact / Help Form Email API (SMTP via server env vars)
+  // ------------------------------------------------------------------
+  const CONTACT_MESSAGE_TYPES = new Set([
+    'অভিযোগ',
+    'মতামত ও ফিডব্যাক',
+    'সমস্যা রিপোর্ট',
+    'বইয়ের অনুরোধ',
+    'অন্যান্য',
+  ]);
+  const CONTACT_RATE_WINDOW_MS = 15 * 60 * 1000;
+  const CONTACT_RATE_MAX = 5;
+  const contactRateBuckets = new Map<string, number[]>();
+
+  const stripHeaderChars = (value: string): string =>
+    value.replace(/[\r\n\0]+/g, ' ').trim();
+
+  const escapeHtml = (value: string): string =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const checkContactRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const existing = contactRateBuckets.get(ip) ?? [];
+    const recent = existing.filter((ts) => now - ts < CONTACT_RATE_WINDOW_MS);
+    if (recent.length >= CONTACT_RATE_MAX) {
+      contactRateBuckets.set(ip, recent);
+      return false;
+    }
+    recent.push(now);
+    contactRateBuckets.set(ip, recent);
+    if (contactRateBuckets.size > 500) {
+      for (const [key, list] of contactRateBuckets.entries()) {
+        if (list.every((ts) => now - ts >= CONTACT_RATE_WINDOW_MS)) {
+          contactRateBuckets.delete(key);
+        }
+      }
+    }
+    return true;
+  };
+
+  app.post('/api/contact', async (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!checkContactRateLimit(clientIp)) {
+      res.status(429).json({
+        ok: false,
+        error: 'অল্প সময়ে অনেক বার্তা পাঠানো হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
+      });
+      return;
+    }
+
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 120) : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim().slice(0, 40) : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().slice(0, 180) : '';
+    const rawType = typeof req.body?.messageType === 'string' ? req.body.messageType.trim() : '';
+    const messageType = CONTACT_MESSAGE_TYPES.has(rawType) ? rawType : 'অন্যান্য';
+    const message =
+      typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 3000) : '';
+
+    if (!name) {
+      res.status(400).json({ ok: false, error: 'অনুগ্রহ করে আপনার নাম লিখুন।' });
+      return;
+    }
+    if (!phone && !email) {
+      res.status(400).json({
+        ok: false,
+        error: 'মোবাইল নম্বর অথবা ইমেইল ঠিকানার মধ্যে অন্তত একটি দিন।',
+      });
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'সঠিক ইমেইল ঠিকানা লিখুন।' });
+      return;
+    }
+    if (!message) {
+      res.status(400).json({ ok: false, error: 'অনুগ্রহ করে আপনার বার্তা লিখুন।' });
+      return;
+    }
+
+    const toEmail = (process.env.CONTACT_TO_EMAIL || 'developerssayan@gmail.com').trim();
+    const refId = `MB-HELP-${Date.now().toString(36).toUpperCase().slice(-5)}${crypto.randomInt(10, 99)}`;
+    const safeSubjectName = stripHeaderChars(name).slice(0, 60);
+    const subject = `[MOBILE BOI • সাহায্য] ${messageType} — ${safeSubjectName} (${refId})`;
+    const submittedAt = new Date().toLocaleString('bn-BD', {
+      timeZone: 'Asia/Dhaka',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+
+    const plainText = [
+      '========================================',
+      'মোবাইল বই (MOBILE BOI) — নতুন সহায়তা বার্তা',
+      `রেফারেন্স আইডি: ${refId}`,
+      '========================================',
+      '',
+      `বার্তার ধরন: ${messageType}`,
+      `প্রেরকের নাম: ${name}`,
+      `মোবাইল নম্বর: ${phone || 'দেওয়া হয়নি'}`,
+      `ইমেইল ঠিকানা: ${email || 'দেওয়া হয়নি'}`,
+      `সময়: ${submittedAt}`,
+      '',
+      'বার্তা:',
+      message,
+      '',
+      '----------------------------------------',
+      'এই বার্তাটি MOBILE BOI (মোবাইল বই) ওয়েবসাইটের যোগাযোগ ফর্ম থেকে পাঠানো হয়েছে।',
+    ].join('\n');
+
+    const fallbackMailto = `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+
+    const smtpUser = (process.env.SMTP_USER || '').trim();
+    const smtpPass = (process.env.SMTP_PASS || '').trim();
+    const smtpHost = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+    const smtpPort = Number(process.env.SMTP_PORT) || 465;
+
+    if (!smtpUser || !smtpPass) {
+      res.status(503).json({
+        ok: false,
+        refId,
+        fallbackMailto,
+        error:
+          'স্বয়ংক্রিয় ইমেইল সার্ভিস এখনো কনফিগার করা হয়নি। নিচের বাটনে ট্যাপ করে আপনার ইমেইল অ্যাপ থেকে সরাসরি বার্তাটি পাঠাতে পারেন।',
+      });
+      return;
+    }
+
+    const htmlBody = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;color:#10243B;">
+        <div style="background:#10243B;color:#ffffff;padding:16px 20px;">
+          <div style="font-size:12px;letter-spacing:0.6px;opacity:0.85;">MOBILE BOI • সাহায্য ও যোগাযোগ</div>
+          <h2 style="margin:6px 0 0;font-size:18px;">নতুন পাঠক বার্তা (${escapeHtml(refId)})</h2>
+        </div>
+        <div style="padding:18px 20px;font-size:14px;line-height:1.6;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
+            <tr><td style="padding:6px 0;color:#475569;width:130px;"><strong>বার্তার ধরন:</strong></td><td style="padding:6px 0;">${escapeHtml(messageType)}</td></tr>
+            <tr><td style="padding:6px 0;color:#475569;"><strong>প্রেরকের নাম:</strong></td><td style="padding:6px 0;">${escapeHtml(name)}</td></tr>
+            <tr><td style="padding:6px 0;color:#475569;"><strong>মোবাইল নম্বর:</strong></td><td style="padding:6px 0;">${escapeHtml(phone || 'দেওয়া হয়নি')}</td></tr>
+            <tr><td style="padding:6px 0;color:#475569;"><strong>ইমেইল ঠিকানা:</strong></td><td style="padding:6px 0;">${escapeHtml(email || 'দেওয়া হয়নি')}</td></tr>
+            <tr><td style="padding:6px 0;color:#475569;"><strong>সময়:</strong></td><td style="padding:6px 0;">${escapeHtml(submittedAt)}</td></tr>
+          </table>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;white-space:pre-wrap;">${escapeHtml(message)}</div>
+          <p style="margin:14px 0 0;font-size:12px;color:#64748b;">এই বার্তাটি MOBILE BOI (মোবাইল বই) ওয়েবসাইটের যোগাযোগ ফর্ম থেকে পাঠানো হয়েছে।</p>
+        </div>
+      </div>
+    `;
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: `"MOBILE BOI — মোবাইল বই" <${stripHeaderChars(smtpUser)}>`,
+        to: stripHeaderChars(toEmail),
+        ...(email ? { replyTo: stripHeaderChars(email) } : {}),
+        subject,
+        text: plainText,
+        html: htmlBody,
+      });
+
+      res.status(200).json({
+        ok: true,
+        refId,
+        message: 'আপনার বার্তা সফলভাবে জমা হয়েছে। ধন্যবাদ।',
+      });
+    } catch (err) {
+      console.error('Contact email send error:', err instanceof Error ? err.message : String(err));
+      res.status(502).json({
+        ok: false,
+        refId,
+        fallbackMailto,
+        error:
+          'এই মুহূর্তে স্বয়ংক্রিয়ভাবে মেইল পাঠানো যায়নি। নিচের বাটনে ট্যাপ করে সরাসরি আপনার ইমেইল অ্যাপ থেকে পাঠাতে পারেন।',
+      });
+    }
   });
 
   app.get('/api/home', (_req, res) => {

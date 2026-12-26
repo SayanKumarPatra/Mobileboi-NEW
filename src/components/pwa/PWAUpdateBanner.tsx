@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 const LOGO_SRC = '/assets/aistudio/MB_LOGO__526c0376.png';
+const LOGO_WEBP = '/assets/aistudio/logo-icon.webp';
 const EXIT_DURATION_MS = 250;
 
 function UpdateIllustration() {
@@ -41,13 +42,19 @@ function UpdateIllustration() {
         {/* Real Mobile Boi logo inside screen */}
         <div className="flex flex-1 flex-col items-center justify-center gap-1">
           {!logoFailed ? (
-            <img
-              src={LOGO_SRC}
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={() => setLogoFailed(true)}
-              className="h-[22px] w-auto object-contain min-[375px]:h-[25px]"
-            />
+            <picture className="block">
+              <source srcSet={LOGO_WEBP} type="image/webp" />
+              <img
+                src={LOGO_SRC}
+                alt=""
+                width={256}
+                height={224}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setLogoFailed(true)}
+                className="h-[22px] w-auto object-contain min-[375px]:h-[25px]"
+              />
+            </picture>
           ) : (
             <span className="text-[11px] font-bold leading-none tracking-wide text-white">
               MB

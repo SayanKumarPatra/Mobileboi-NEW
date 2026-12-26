@@ -1,5 +1,5 @@
 import { BookOpen, Download } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Book } from '../../types/index.ts';
 import { toBengaliNumber } from '../../utils/format.ts';
@@ -9,7 +9,7 @@ interface BookCardProps {
   variant?: 'grid' | 'horizontal' | 'carousel';
 }
 
-export function BookCard({ book, variant = 'grid' }: BookCardProps) {
+export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -48,6 +48,7 @@ export function BookCard({ book, variant = 'grid' }: BookCardProps) {
           src={book.coverUrl}
           alt={`${book.title} — ${book.author}`}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="h-full w-full object-contain object-center transition-transform duration-200 ease-in-out group-hover:scale-[1.02]"
           onError={() => setImgFailed(true)}
@@ -155,4 +156,4 @@ export function BookCard({ book, variant = 'grid' }: BookCardProps) {
       </article>
     </div>
   );
-}
+});

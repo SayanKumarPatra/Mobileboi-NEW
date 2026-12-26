@@ -7,6 +7,7 @@ interface SplashScreenProps {
 }
 
 const SPLASH_LOGO_SRC = '/assets/aistudio/20261226_184646_2b97065f.png';
+const SPLASH_LOGO_WEBP = '/assets/aistudio/logo-splash.webp';
 const INTRO_DURATION_MS = 3850;
 const REDUCED_MOTION_DURATION_MS = 2000;
 const EXIT_DURATION_MS = 230;
@@ -110,14 +111,20 @@ export function SplashScreen({ onFinish, isReady = true }: SplashScreenProps) {
 
           {/* Phase 02: Exact Original Transparent White PNG Logo emerging via center clip-path reveal */}
           <div className="mb-splash-logo relative z-10 -my-[38px] flex items-center justify-center sm:-my-[44px]">
-            <img
-              src={SPLASH_LOGO_SRC}
-              alt="MOBILE BOI — মোবাইল বই"
-              draggable={false}
-              loading="eager"
-              decoding="sync"
-              className="block h-auto w-[138px] object-contain select-none sm:w-[158px]"
-            />
+            <picture className="block">
+              <source srcSet={SPLASH_LOGO_WEBP} type="image/webp" />
+              <img
+                src={SPLASH_LOGO_SRC}
+                alt="MOBILE BOI — মোবাইল বই"
+                width={520}
+                height={736}
+                draggable={false}
+                loading="eager"
+                fetchPriority="high"
+                decoding="sync"
+                className="block h-auto w-[138px] object-contain select-none sm:w-[158px]"
+              />
+            </picture>
           </div>
         </div>
 

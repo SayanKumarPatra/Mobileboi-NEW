@@ -376,17 +376,34 @@ export function subscribeSiteSettings(
   );
 }
 
+let cachedNotifications: { data: AppNotification[]; expiresAt: number } | null = null;
+let pendingNotificationsFetch: Promise<AppNotification[]> | null = null;
+
 export async function fetchNotifications(): Promise<AppNotification[]> {
-  try {
-    const q = query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true));
-    const snap = await get(q);
-    if (!snap.exists()) return [];
-    return toEntries(snap.val())
-      .map(([k, v]) => normalizeNotification(k, v))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  } catch {
-    return [];
+  if (cachedNotifications && Date.now() < cachedNotifications.expiresAt) {
+    return cachedNotifications.data;
   }
+  if (pendingNotificationsFetch) return pendingNotificationsFetch;
+
+  pendingNotificationsFetch = (async () => {
+    try {
+      const q = query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true));
+      const snap = await get(q);
+      const list = snap.exists()
+        ? toEntries(snap.val())
+            .map(([k, v]) => normalizeNotification(k, v))
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        : [];
+      cachedNotifications = { data: list, expiresAt: Date.now() + 10_000 };
+      return list;
+    } catch {
+      return [];
+    } finally {
+      pendingNotificationsFetch = null;
+    }
+  })();
+
+  return pendingNotificationsFetch;
 }
 
 export async function fetchHomeData(): Promise<HomeDataResponse> {

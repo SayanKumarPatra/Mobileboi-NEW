@@ -9,8 +9,11 @@ interface BrandLogoProps {
 }
 
 const WHITE_FULL_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const WHITE_FULL_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
 const NAVY_FULL_LOGO_SRC = '/assets/aistudio/20261226_184524_1d2e662b.png';
+const NAVY_FULL_LOGO_WEBP = '/assets/aistudio/logo-navy.webp';
 const ICON_ONLY_FALLBACK_SRC = '/assets/aistudio/MB_LOGO__526c0376.png';
+const ICON_ONLY_FALLBACK_WEBP = '/assets/aistudio/logo-icon.webp';
 
 export function BrandLogo({
   siteName = 'MOBILE BOI',
@@ -22,17 +25,36 @@ export function BrandLogo({
   const [iconFailed, setIconFailed] = useState(false);
 
   if (hideText) {
-    const iconSrc = !iconFailed && logoUrl ? logoUrl : ICON_ONLY_FALLBACK_SRC;
+    const useCustom = !iconFailed && Boolean(logoUrl);
     return (
       <span className="inline-flex shrink-0 items-center whitespace-nowrap">
-        <img
-          src={iconSrc}
-          alt={siteName}
-          referrerPolicy="no-referrer"
-          draggable={false}
-          className="h-7 w-auto shrink-0 object-contain"
-          onError={() => setIconFailed(true)}
-        />
+        {useCustom ? (
+          <img
+            src={logoUrl}
+            alt={siteName}
+            width={32}
+            height={28}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="h-7 w-auto shrink-0 object-contain"
+            onError={() => setIconFailed(true)}
+          />
+        ) : (
+          <picture className="inline-flex shrink-0 items-center">
+            <source srcSet={ICON_ONLY_FALLBACK_WEBP} type="image/webp" />
+            <img
+              src={ICON_ONLY_FALLBACK_SRC}
+              alt={siteName}
+              width={32}
+              height={28}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              draggable={false}
+              className="h-7 w-auto shrink-0 object-contain"
+            />
+          </picture>
+        )}
       </span>
     );
   }
@@ -44,30 +66,49 @@ export function BrandLogo({
   if (variant === 'light-bg') {
     return (
       <span className="inline-flex shrink-0 items-center whitespace-nowrap">
-        <img
-          src={NAVY_FULL_LOGO_SRC}
-          alt={`${siteName} — মোবাইল বই`}
-          draggable={false}
-          className={`${sizeClass} block w-auto shrink-0 object-contain dark:hidden`}
-        />
-        <img
-          src={WHITE_FULL_LOGO_SRC}
-          alt={`${siteName} — মোবাইল বই`}
-          draggable={false}
-          className={`${sizeClass} hidden w-auto shrink-0 object-contain dark:block`}
-        />
+        <picture className="block dark:hidden">
+          <source srcSet={NAVY_FULL_LOGO_WEBP} type="image/webp" />
+          <img
+            src={NAVY_FULL_LOGO_SRC}
+            alt={`${siteName} — মোবাইল বই`}
+            width={640}
+            height={236}
+            decoding="async"
+            draggable={false}
+            className={`${sizeClass} block w-auto shrink-0 object-contain`}
+          />
+        </picture>
+        <picture className="hidden dark:block">
+          <source srcSet={WHITE_FULL_LOGO_WEBP} type="image/webp" />
+          <img
+            src={WHITE_FULL_LOGO_SRC}
+            alt={`${siteName} — মোবাইল বই`}
+            width={640}
+            height={236}
+            decoding="async"
+            draggable={false}
+            className={`${sizeClass} block w-auto shrink-0 object-contain`}
+          />
+        </picture>
       </span>
     );
   }
 
   return (
     <span className="inline-flex shrink-0 items-center whitespace-nowrap">
-      <img
-        src={WHITE_FULL_LOGO_SRC}
-        alt={`${siteName} — মোবাইল বই`}
-        draggable={false}
-        className={`${sizeClass} block w-auto shrink-0 object-contain`}
-      />
+      <picture className="block">
+        <source srcSet={WHITE_FULL_LOGO_WEBP} type="image/webp" />
+        <img
+          src={WHITE_FULL_LOGO_SRC}
+          alt={`${siteName} — মোবাইল বই`}
+          width={640}
+          height={236}
+          fetchPriority="high"
+          decoding="async"
+          draggable={false}
+          className={`${sizeClass} block w-auto shrink-0 object-contain`}
+        />
+      </picture>
     </span>
   );
 }

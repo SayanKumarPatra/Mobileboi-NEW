@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState.tsx';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
 const HERO_WEBP_SRC = '/assets/aistudio/welcome-hero.webp';
 const HERO_PNG_SRC = '/assets/aistudio/image_0a0dca0b.png';
 
@@ -27,13 +28,19 @@ export function Welcome() {
           aria-label="মোবাইল বই হোম পেজ"
           className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
         >
-          <img
-            src={WHITE_LOGO_SRC}
-            alt="MOBILE BOI — মোবাইল বই"
-            draggable={false}
-            referrerPolicy="no-referrer"
-            className="h-[34px] w-auto object-contain sm:h-[38px] lg:h-[42px]"
-          />
+          <picture className="block">
+            <source srcSet={WHITE_LOGO_WEBP} type="image/webp" />
+            <img
+              src={WHITE_LOGO_SRC}
+              alt="MOBILE BOI — মোবাইল বই"
+              width={640}
+              height={236}
+              decoding="async"
+              draggable={false}
+              referrerPolicy="no-referrer"
+              className="h-[34px] w-auto object-contain sm:h-[38px] lg:h-[42px]"
+            />
+          </picture>
         </Link>
 
         <button

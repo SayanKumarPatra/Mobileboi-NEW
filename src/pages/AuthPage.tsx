@@ -7,6 +7,7 @@ import { requestPasswordHelp } from '../services/api.ts';
 type AuthMode = 'login' | 'register' | 'forgot';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
 const AUTH_HERO_WEBP_SRC = '/assets/aistudio/auth-hero.webp';
 const AUTH_HERO_PNG_SRC = '/assets/aistudio/image_dcb6019c.png';
 
@@ -192,13 +193,19 @@ export function AuthPage() {
               aria-label="মোবাইল বই হোম পেজ"
               className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
             >
-              <img
-                src={WHITE_LOGO_SRC}
-                alt="MOBILE BOI — মোবাইল বই"
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className="h-[38px] w-auto object-contain min-[390px]:h-[42px] sm:h-[46px]"
-              />
+              <picture className="block">
+                <source srcSet={WHITE_LOGO_WEBP} type="image/webp" />
+                <img
+                  src={WHITE_LOGO_SRC}
+                  alt="MOBILE BOI — মোবাইল বই"
+                  width={640}
+                  height={236}
+                  decoding="async"
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-[38px] w-auto object-contain min-[390px]:h-[42px] sm:h-[46px]"
+                />
+              </picture>
             </Link>
           </div>
           {/* Open-book glow zone breathes naturally below the logo */}

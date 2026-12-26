@@ -236,6 +236,7 @@ export function Home() {
       key: string;
       label: string;
       iconSrc?: string;
+      iconWebpSrc?: string;
       icon?: typeof BookOpen;
       iconClass?: string;
       to?: string;
@@ -247,6 +248,7 @@ export function Home() {
         key: 'all',
         label: 'সকল বই',
         iconSrc: '/assets/aistudio/Glossy_Purple_Open_Book_Icon_feab591c.png',
+        iconWebpSrc: '/assets/aistudio/icon-all-books.webp',
         to: '/explore',
       });
     }
@@ -254,6 +256,7 @@ export function Home() {
       key: 'subjects',
       label: 'বিষয়ভিত্তিক',
       iconSrc: '/assets/aistudio/Glossy_Orange_Collection_Grid_Icon_aab33d8b.png',
+      iconWebpSrc: '/assets/aistudio/icon-subjects.webp',
       onClick: () => {
         const el = document.getElementById('subject-categories');
         el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -264,6 +267,7 @@ export function Home() {
         key: 'authors',
         label: 'লেখক',
         iconSrc: '/assets/aistudio/Glossy_Blue_Author_Quill_Icon_23416037.png',
+        iconWebpSrc: '/assets/aistudio/icon-authors.webp',
         onClick: () => setAuthorsOpen(true),
       });
     }
@@ -272,6 +276,7 @@ export function Home() {
         key: 'popular',
         label: 'জনপ্রিয়',
         iconSrc: '/assets/aistudio/Glossy_Pink_Flame_Button_b7910672.png',
+        iconWebpSrc: '/assets/aistudio/icon-popular.webp',
         to: '/explore?sort=popular',
       });
     }
@@ -305,14 +310,21 @@ export function Home() {
             const inner = (
               <>
                 {item.iconSrc ? (
-                  <img
-                    src={item.iconSrc}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    className="h-[48px] w-[48px] shrink-0 object-contain select-none min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]"
-                  />
+                  <picture className="block shrink-0">
+                    {item.iconWebpSrc && <source srcSet={item.iconWebpSrc} type="image/webp" />}
+                    <img
+                      src={item.iconSrc}
+                      alt=""
+                      aria-hidden="true"
+                      width={256}
+                      height={256}
+                      fetchPriority="high"
+                      decoding="async"
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      className="h-[48px] w-[48px] shrink-0 object-contain select-none min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]"
+                    />
+                  </picture>
                 ) : FallbackIcon ? (
                   <span
                     className={`flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px] ${item.iconClass ?? ''}`}

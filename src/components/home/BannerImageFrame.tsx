@@ -71,6 +71,7 @@ export function BannerImageFrame({
           src={src}
           alt=""
           aria-hidden="true"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
         />
@@ -88,6 +89,8 @@ export function BannerImageFrame({
       <img
         src={src}
         alt={alt}
+        fetchPriority="high"
+        decoding="async"
         referrerPolicy="no-referrer"
         onLoad={(e) => {
           const img = e.currentTarget;
@@ -98,8 +101,8 @@ export function BannerImageFrame({
         onError={onError}
         className={
           useCover
-            ? 'relative z-[1] block h-full w-full object-cover object-center transition-opacity duration-300'
-            : 'relative z-[1] mx-auto block h-full w-full object-contain object-center transition-opacity duration-300'
+            ? 'relative z-[1] block h-full w-full object-cover object-center'
+            : 'relative z-[1] mx-auto block h-full w-full object-contain object-center'
         }
       />
 

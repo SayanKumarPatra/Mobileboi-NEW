@@ -7,6 +7,7 @@ import { ContactModal } from './ContactModal.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
 
 const LIBRARY_LINKS = [
   { to: '/', label: 'হোম' },
@@ -31,13 +32,20 @@ export function PublicFooter() {
               aria-label="মোবাইল বই হোম পেজ"
               className="inline-flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-white"
             >
-              <img
-                src={WHITE_LOGO_SRC}
-                alt={`${settings.siteName || 'MOBILE BOI'} — মোবাইল বই`}
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className="h-auto w-[108px] object-contain sm:w-[114px]"
-              />
+              <picture className="block">
+                <source srcSet={WHITE_LOGO_WEBP} type="image/webp" />
+                <img
+                  src={WHITE_LOGO_SRC}
+                  alt={`${settings.siteName || 'MOBILE BOI'} — মোবাইল বই`}
+                  width={640}
+                  height={236}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-auto w-[108px] object-contain sm:w-[114px]"
+                />
+              </picture>
             </Link>
 
             <FooterAppDownloadBadge />

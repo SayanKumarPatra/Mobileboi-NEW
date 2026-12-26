@@ -368,6 +368,98 @@ h4 {
   }
 }
 
+/* Signature Welcome Screen — Cinematic Entrance Animations */
+@keyframes mb-welcome-hero-zoom {
+  from {
+    transform: translateZ(0) scale(1.03);
+  }
+  to {
+    transform: translateZ(0) scale(1);
+  }
+}
+
+@keyframes mb-welcome-header-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mb-welcome-heading-reveal {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 28% 0);
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mb-welcome-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.mb-welcome-hero {
+  animation: mb-welcome-hero-zoom 1600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.mb-welcome-header {
+  animation: mb-welcome-header-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mb-welcome-heading {
+  animation: mb-welcome-heading-reveal 450ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.mb-welcome-heading-gradient {
+  background: linear-gradient(110deg, #ffffff 4%, #dcebff 30%, #60a5fa 64%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.mb-welcome-desc {
+  animation: mb-welcome-fade-up 350ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.mb-welcome-btn-1 {
+  animation: mb-welcome-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+}
+
+.mb-welcome-btn-2 {
+  animation: mb-welcome-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-welcome-hero,
+  .mb-welcome-header,
+  .mb-welcome-heading,
+  .mb-welcome-desc,
+  .mb-welcome-btn-1,
+  .mb-welcome-btn-2 {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+}
+
 /* StPageFlip realism (preserved intact) */
 .stf__parent {
   position: relative;

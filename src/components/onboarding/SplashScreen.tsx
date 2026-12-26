@@ -7,10 +7,10 @@ interface SplashScreenProps {
 }
 
 const SPLASH_LOGO_SRC = '/assets/aistudio/20261226_184646_2b97065f.png';
-const INTRO_DURATION_MS = 1450;
-const REDUCED_MOTION_DURATION_MS = 450;
+const INTRO_DURATION_MS = 3850;
+const REDUCED_MOTION_DURATION_MS = 2000;
 const EXIT_DURATION_MS = 230;
-const MAX_WAIT_SAFETY_MS = 4200;
+const MAX_WAIT_SAFETY_MS = 6500;
 
 export function SplashScreen({ onFinish, isReady = true }: SplashScreenProps) {
   const [introDone, setIntroDone] = useState(false);

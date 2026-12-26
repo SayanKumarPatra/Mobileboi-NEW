@@ -1,46 +1,16 @@
-import { ArrowRight, BookOpen, Download, Library } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
-import { fetchPublicBooks } from '../services/api.ts';
-import type { Book } from '../types/index.ts';
 
-const WELCOME_FALLBACKS = [
-  { title: 'পথের পাঁচালী', author: 'বিভূতিভূষণ' },
-  { title: 'গীতাঞ্জলি', author: 'রবীন্দ্রনাথ' },
-  { title: 'আরণ্যক', author: 'বিভূতিভূষণ' },
-];
+const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const HERO_WEBP_SRC = '/assets/aistudio/welcome-hero.webp';
+const HERO_PNG_SRC = '/assets/aistudio/image_0a0dca0b.png';
 
 export function Welcome() {
   const navigate = useNavigate();
-  const { settings } = useSiteSettings();
   const { completeOnboardingAsGuest } = useAppState();
-  const [featuredCovers, setFeaturedCovers] = useState<Book[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    fetchPublicBooks({ page: 1, limit: 3, sort: 'popular' })
-      .then((res) => {
-        if (active) setFeaturedCovers(res.books.slice(0, 3));
-      })
-      .catch(() => {
-        // Keep clean editorial fallback covers when offline or before seeding.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const cards = [0, 1, 2].map((index) => {
-    const book = featuredCovers[index];
-    return {
-      title: book?.title || WELCOME_FALLBACKS[index].title,
-      author: book?.author || WELCOME_FALLBACKS[index].author,
-      coverUrl: book?.coverUrl || '',
-    };
-  });
+  const [heroFailed, setHeroFailed] = useState(false);
 
   const handleSkip = () => {
     completeOnboardingAsGuest();
@@ -48,135 +18,122 @@ export function Welcome() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#0B192C]">
-      <div className="mx-auto flex min-h-screen max-w-[1160px] flex-col lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
-        {/* Top / Left Editorial Visual Header */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#17365D] via-[#102447] to-[#0B192C] px-6 pt-8 pb-14 text-white lg:col-span-6 lg:rounded-3xl lg:p-10 lg:shadow-[0_24px_60px_rgba(16,36,71,0.2)]">
-          <div className="flex items-center justify-between">
-            <Link to="/" aria-label="মোবাইল বই হোম পেজ" className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white">
-              <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
-            </Link>
+    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-gradient-to-b from-[#10243E] via-[#07192B] to-[#041222] text-white lg:flex-row">
+      {/* Floating Header — seamlessly blended over hero image */}
+      <header className="mb-welcome-header absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2 sm:px-6 lg:px-10">
+        <Link
+          to="/"
+          onClick={() => completeOnboardingAsGuest()}
+          aria-label="মোবাইল বই হোম পেজ"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <img
+            src={WHITE_LOGO_SRC}
+            alt="MOBILE BOI — মোবাইল বই"
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className="h-[34px] w-auto object-contain sm:h-[38px] lg:h-[42px]"
+          />
+        </Link>
 
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="min-h-[40px] rounded-full px-3.5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              এড়িয়ে যান
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={handleSkip}
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-full px-1 focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#041222]/45 px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-white/90 backdrop-blur-sm transition-colors duration-150 hover:border-white/35 hover:bg-[#07192B]/70 hover:text-white active:scale-[0.98] sm:text-[13px]">
+            <span>এড়িয়ে যান</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </span>
+        </button>
+      </header>
 
-          {/* Editorial Book Cover Stack using live Firestore covers with graceful fallback */}
-          <div className="mt-10 flex items-end justify-center gap-3 sm:gap-5">
-            {cards.map((card, idx) => {
-              const containerClass =
-                idx === 1
-                  ? 'z-10 aspect-[3/4] w-28 -translate-y-3 overflow-hidden rounded-xl border-2 border-[#C4A46B]/80 bg-[#0B192C] shadow-2xl sm:w-36 lg:w-40'
-                  : idx === 0
-                    ? 'aspect-[3/4] w-24 -rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32'
-                    : 'aspect-[3/4] w-24 rotate-6 overflow-hidden rounded-xl border border-white/25 bg-[#0B192C] shadow-2xl sm:w-28 lg:w-32';
-              return (
-                <div key={idx} className={containerClass}>
-                  {card.coverUrl ? (
-                    <img
-                      src={card.coverUrl}
-                      alt={card.title}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#17365D] via-[#102447] to-[#0B192C] p-3 text-left">
-                      <BookOpen className="h-4 w-4 text-[#C4A46B]" />
-                      <div>
-                        <p className="line-clamp-2 text-xs font-bold leading-snug text-white">
-                          {card.title}
-                        </p>
-                        <p className="mt-1 line-clamp-1 text-[10px] text-white/70">
-                          {card.author}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Curved mobile bottom divider */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1440 80"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute right-0 -bottom-1 left-0 h-10 w-full text-[#F7F8FA] lg:hidden"
-          >
-            <path
-              d="M0 30C360 85 1080 -10 1440 40V80H0V30Z"
-              fill="currentColor"
+      {/* Hero Photo Section — full-width responsive with seamless navy blend */}
+      <section className="relative h-[59dvh] min-h-[260px] max-h-[620px] w-full shrink-0 overflow-hidden bg-[#07192B] sm:h-[60dvh] sm:max-h-[640px] lg:h-[100dvh] lg:max-h-none lg:w-[56%]">
+        {!heroFailed && (
+          <picture className="block h-full w-full">
+            <source srcSet={HERO_WEBP_SRC} type="image/webp" />
+            <img
+              src={HERO_PNG_SRC}
+              alt="মোবাইলে বই পড়ছেন একজন পাঠিকা"
+              fetchPriority="high"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroFailed(true)}
+              className="mb-welcome-hero h-full w-full object-cover object-[50%_18%] sm:object-[50%_20%] lg:object-[52%_22%]"
             />
-          </svg>
-        </div>
+          </picture>
+        )}
 
-        {/* Bottom / Right Content & Features */}
-        <div className="flex flex-1 flex-col justify-between px-6 pt-4 pb-8 sm:px-10 lg:col-span-6 lg:p-4">
-          <div>
-            <h1 className="text-balance text-[30px] font-bold leading-[1.4] tracking-[-0.015em] text-[#0B192C] sm:text-[38px] lg:text-[42px]">
-              আপনার হাতে বইয়ের বিশাল জগৎ
+        {/* Top header legibility scrim */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[112px] lg:h-[132px]"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4, 18, 34, 0.78) 0%, rgba(7, 25, 43, 0.36) 58%, rgba(7, 25, 43, 0) 100%)',
+          }}
+        />
+
+        {/* Bottom seamless blend into dark navy background (mobile & tablet) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] lg:h-[26%]"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(7, 25, 43, 0) 0%, rgba(7, 25, 43, 0.24) 34%, rgba(7, 25, 43, 0.72) 64%, rgba(7, 25, 43, 0.96) 86%, #07192B 100%)',
+          }}
+        />
+
+        {/* Right edge seamless blend for desktop split */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[36%] lg:block"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(7, 25, 43, 0) 0%, rgba(7, 25, 43, 0.48) 54%, rgba(7, 25, 43, 0.92) 86%, #07192B 100%)',
+          }}
+        />
+      </section>
+
+      {/* Main Content & Primary Actions */}
+      <main className="relative z-10 -mt-14 flex flex-1 flex-col justify-center bg-gradient-to-b from-transparent via-[#07192B]/65 to-[#041222] px-4 pb-[max(24px,env(safe-area-inset-bottom))] min-[360px]:px-5 sm:-mt-16 sm:px-6 lg:mt-0 lg:w-[44%] lg:bg-none lg:px-12 lg:py-16 xl:px-16">
+        <div className="mx-auto flex w-full max-w-[420px] flex-col">
+          {/* Multicolor Gradient Bengali Heading */}
+          <div className="mb-welcome-heading text-center">
+            <h1 className="mb-welcome-heading-gradient inline-block py-[0.14em] text-[28px] font-bold leading-[1.36] tracking-[-0.01em] min-[390px]:text-[31px] sm:text-[36px] lg:text-[42px]">
+              <span className="block">আপনার হাতে</span>
+              <span className="block">বইয়ের বিশাল জগৎ।</span>
             </h1>
-            <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-[#64748B] sm:text-[17px]">
-              সম্পূর্ণ বিনামূল্যে আপনার পছন্দের বই পড়ুন, ডাউনলোড করুন এবং নিজের ডিজিটাল লাইব্রেরি গড়ে তুলুন।
-            </p>
-
-            {/* Three Core Features */}
-            <div className="mt-7 grid grid-cols-3 gap-3 sm:gap-4">
-              <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-white p-4 text-center shadow-[0_2px_10px_rgba(16,36,71,0.03)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447]">
-                  <BookOpen className="h-5 w-5" />
-                </span>
-                <span className="mt-2.5 text-[12px] font-semibold leading-snug text-[#0B192C] sm:text-sm">
-                  বিনামূল্যে পড়ুন
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-white p-4 text-center shadow-[0_2px_10px_rgba(16,36,71,0.03)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447]">
-                  <Download className="h-5 w-5" />
-                </span>
-                <span className="mt-2.5 text-[12px] font-semibold leading-snug text-[#0B192C] sm:text-sm">
-                  বিনামূল্যে ডাউনলোড
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-white p-4 text-center shadow-[0_2px_10px_rgba(16,36,71,0.03)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#102447]/8 text-[#102447]">
-                  <Library className="h-5 w-5" />
-                </span>
-                <span className="mt-2.5 text-[12px] font-semibold leading-snug text-[#0B192C] sm:text-sm">
-                  নিজের লাইব্রেরি
-                </span>
-              </div>
-            </div>
           </div>
 
-          <div className="mt-8 space-y-3">
+          {/* Exact Description */}
+          <p className="mb-welcome-desc mx-auto mt-[10px] max-w-[330px] text-center text-[13.5px] leading-[1.58] text-[#D1D9E6] min-[390px]:text-[14.5px] sm:mt-3 sm:max-w-[360px] sm:text-[15px]">
+            পছন্দের বই পড়ুন, ডাউনলোড করুন এবং নিজের ডিজিটাল লাইব্রেরি গড়ে তুলুন।
+          </p>
+
+          {/* Action Buttons */}
+          <div className="mt-5 flex flex-col gap-[10px] sm:mt-6 sm:gap-3">
             <button
               type="button"
               onClick={() => navigate('/auth')}
-              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#102447] px-6 py-3.5 text-[16px] font-semibold text-white shadow-[0_8px_24px_rgba(16,36,71,0.22)] transition-all hover:bg-[#17365D] active:scale-[0.99]"
+              className="mb-welcome-btn-1 inline-flex h-[48px] w-full items-center justify-center gap-2.5 rounded-[25px] bg-gradient-to-b from-[#FFFFFF] to-[#E6F1FF] px-6 text-[15px] font-semibold whitespace-nowrap text-[#07192B] transition-all duration-150 hover:from-[#FFFFFF] hover:to-[#DCEBFF] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] sm:h-[50px] sm:text-[16px]"
             >
+              <BookOpen className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               <span>শুরু করুন</span>
-              <ArrowRight className="h-5 w-5" />
+              <ArrowRight className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={handleSkip}
-              className="inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#F1F5F9]"
+              className="mb-welcome-btn-2 inline-flex h-[46px] w-full items-center justify-center rounded-[24px] border border-white/25 bg-transparent px-4 text-[13.5px] font-medium whitespace-nowrap text-white transition-all duration-150 hover:border-white/40 hover:bg-white/[0.06] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-[360px]:px-5 min-[360px]:text-[14px] sm:h-[48px] sm:text-[15px]"
             >
               অ্যাকাউন্ট ছাড়াই ব্যবহার করুন
             </button>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

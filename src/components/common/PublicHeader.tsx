@@ -81,11 +81,11 @@ export function PublicHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#112440] text-white shadow-[0_2px_10px_rgba(11,25,44,0.18)]">
+      <header className="sticky top-0 z-40 bg-[#112440] text-white">
         <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 md:h-[68px]">
           <Link
             to="/"
-            className="inline-flex min-w-0 shrink-0 items-center rounded-[12px] py-1 focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex min-w-0 shrink-0 items-center rounded-[13px] py-1 focus-visible:outline-2 focus-visible:outline-white"
             aria-label={`${settings.siteName} হোম পেজ`}
           >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
@@ -124,7 +124,7 @@ export function PublicHeader() {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label={hasUnread ? 'নতুন নোটিফিকেশন দেখুন' : 'নোটিফিকেশন দেখুন'}
-              className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-[12px] border border-white/15 bg-[#233C5E]/80 text-white transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
+              className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-[13px] border border-white/15 bg-[#233C5E]/85 text-white shadow-[0_2px_8px_rgba(0,0,0,0.16)] transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
               <Bell className="h-[22px] w-[22px]" strokeWidth={1.85} />
               {hasUnread && (
@@ -138,9 +138,9 @@ export function PublicHeader() {
             <Link
               to={user ? '/profile' : '/auth'}
               aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
-              className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[12px] bg-white px-2.5 text-[#112440] shadow-[0_1px_4px_rgba(11,25,44,0.12)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.97] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
+              className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[13px] bg-white px-2.5 text-[#112440] shadow-[0_2px_8px_rgba(0,0,0,0.16)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <CircleUserRound className="h-[22px] w-[22px] shrink-0" strokeWidth={1.9} />
+              <CircleUserRound className="h-[23px] w-[23px] shrink-0" strokeWidth={1.9} />
               <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">
                 {user ? user.name.split(' ')[0] : 'লগইন'}
               </span>

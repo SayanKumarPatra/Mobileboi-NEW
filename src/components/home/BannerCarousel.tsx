@@ -147,17 +147,17 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 type="button"
                 onClick={handlePrev}
                 aria-label="আগের ব্যানার"
-                className="absolute top-1/2 left-2 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] sm:left-3 sm:h-10 sm:w-10"
+                className="absolute top-1/2 left-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] md:inline-flex"
               >
-                <ChevronLeft className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2} />
+                <ChevronLeft className="h-5 w-5" strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={handleNext}
                 aria-label="পরের ব্যানার"
-                className="absolute top-1/2 right-2 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] sm:right-3 sm:h-10 sm:w-10"
+                className="absolute top-1/2 right-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] md:inline-flex"
               >
-                <ChevronRight className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2} />
+                <ChevronRight className="h-5 w-5" strokeWidth={2} />
               </button>
             </>
           )}

@@ -122,7 +122,7 @@ export function SearchBar({
         onSubmit={handleFormSubmit}
         role="search"
         aria-label={ariaLabel}
-        className={`flex h-[50px] w-full items-center gap-2 rounded-[14px] pl-3.5 pr-1.5 transition-all duration-200 ease-in-out sm:h-[52px] sm:gap-2.5 sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
+        className={`flex h-[50px] w-full items-center gap-2 rounded-[15px] pl-3.5 pr-1.5 transition-all duration-200 ease-in-out sm:h-[52px] sm:gap-2.5 sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
       >
         <Search
           className="h-[20px] w-[20px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"

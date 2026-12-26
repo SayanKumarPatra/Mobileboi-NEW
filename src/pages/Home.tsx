@@ -1,9 +1,15 @@
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   BookPlus,
   CircleAlert,
   Clock,
+  Code2,
+  GraduationCap,
+  Layers,
+  LayoutGrid,
+  MoreHorizontal,
   RefreshCw,
   TrendingUp,
   UsersRound,
@@ -26,6 +32,96 @@ function hasValidCreatedAt(book: Book): boolean {
   const ts = new Date(book.createdAt).getTime();
   return Number.isFinite(ts) && ts > 0;
 }
+
+/** Crisp SVG Monitor-with-Code icon matching the Web Development card in reference */
+function MonitorCodeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="3.5" width="19" height="13" rx="2.2" />
+      <path d="M8.5 20.5h7" />
+      <path d="M12 16.5v4" />
+      <path d="M10.1 8.1L8.3 10l1.8 1.9" />
+      <path d="M13.9 8.1L15.7 10l-1.8 1.9" />
+    </svg>
+  );
+}
+
+interface SubjectCategoryShortcut {
+  id: string;
+  label: string;
+  to: string;
+  cardBgClass: string;
+  iconBgClass: string;
+  iconColorClass: string;
+  renderIcon: (cls: string) => React.ReactNode;
+}
+
+// Exact 6 UI shortcut cards per user specification (uses real search filter or /explore; no fake DB data)
+const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
+  {
+    id: 'programming',
+    label: 'প্রোগ্রামিং',
+    to: `/explore?q=${encodeURIComponent('প্রোগ্রামিং')}`,
+    cardBgClass: 'bg-[#FAF9FD] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#F1E8FF] dark:bg-[#7C3AED]/20',
+    iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
+    renderIcon: (cls) => <Code2 className={cls} strokeWidth={2.1} />,
+  },
+  {
+    id: 'web-development',
+    label: 'ওয়েব ডেভেলপমেন্ট',
+    to: `/explore?q=${encodeURIComponent('ওয়েব ডেভেলপমেন্ট')}`,
+    cardBgClass: 'bg-[#F8FCFD] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#E0F7FA] dark:bg-[#0891B2]/20',
+    iconColorClass: 'text-[#0891B2] dark:text-[#67E8F9]',
+    renderIcon: (cls) => <MonitorCodeIcon className={cls} />,
+  },
+  {
+    id: 'data-science',
+    label: 'ডেটা সায়েন্স',
+    to: `/explore?q=${encodeURIComponent('ডেটা সায়েন্স')}`,
+    cardBgClass: 'bg-[#FAF8FF] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#F0E7FF] dark:bg-[#7C3AED]/20',
+    iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
+    renderIcon: (cls) => <BarChart3 className={cls} strokeWidth={2.1} />,
+  },
+  {
+    id: 'it-software',
+    label: 'আইটি ও সফটওয়্যার',
+    to: `/explore?q=${encodeURIComponent('আইটি')}`,
+    cardBgClass: 'bg-[#FCF9FF] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#F3E8FF] dark:bg-[#9333EA]/20',
+    iconColorClass: 'text-[#9333EA] dark:text-[#D8B4FE]',
+    renderIcon: (cls) => <Layers className={cls} strokeWidth={2} />,
+  },
+  {
+    id: 'education-career',
+    label: 'শিক্ষা ও ক্যারিয়ার',
+    to: `/explore?q=${encodeURIComponent('শিক্ষা')}`,
+    cardBgClass: 'bg-[#F7FCFA] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#DCFCE7] dark:bg-[#059669]/20',
+    iconColorClass: 'text-[#059669] dark:text-[#6EE7B7]',
+    renderIcon: (cls) => <GraduationCap className={cls} strokeWidth={2} />,
+  },
+  {
+    id: 'others',
+    label: 'অন্যান্য বিষয়',
+    to: '/explore',
+    cardBgClass: 'bg-[#FFF9FC] dark:bg-[#13223A]',
+    iconBgClass: 'bg-[#FCE7F3] dark:bg-[#EC4899]/20',
+    iconColorClass: 'text-[#EC4899] dark:text-[#F9A8D4]',
+    renderIcon: (cls) => <MoreHorizontal className={cls} strokeWidth={2.4} />,
+  },
+];
 
 export function Home() {
   const navigate = useNavigate();
@@ -140,18 +236,40 @@ export function Home() {
       key: string;
       label: string;
       icon: typeof BookOpen;
+      tileClass: string;
+      iconClass: string;
       to?: string;
       onClick?: () => void;
     }> = [];
 
     if (totalLoadedBooks > 0) {
-      items.push({ key: 'all', label: 'সকল বই', icon: BookOpen, to: '/explore' });
+      items.push({
+        key: 'all',
+        label: 'সকল বই',
+        icon: BookOpen,
+        tileClass: 'border-[#DBEAFE] bg-[#EFF6FF] dark:border-[#1E3A5F] dark:bg-[#142947]',
+        iconClass: 'text-[#1D4ED8] dark:text-[#60A5FA]',
+        to: '/explore',
+      });
     }
+    items.push({
+      key: 'subjects',
+      label: 'বিষয়ভিত্তিক',
+      icon: LayoutGrid,
+      tileClass: 'border-[#EDE9FE] bg-[#F5F3FF] dark:border-[#342A5E] dark:bg-[#1E1B3A]',
+      iconClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
+      onClick: () => {
+        const el = document.getElementById('subject-categories');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+    });
     if (uniqueAuthors.length > 0) {
       items.push({
         key: 'authors',
         label: 'লেখক',
         icon: UsersRound,
+        tileClass: 'border-[#EDE9FE] bg-[#F5F3FF] dark:border-[#342A5E] dark:bg-[#1E1B3A]',
+        iconClass: 'text-[#6D28D9] dark:text-[#A78BFA]',
         onClick: () => setAuthorsOpen(true),
       });
     }
@@ -160,6 +278,8 @@ export function Home() {
         key: 'popular',
         label: 'জনপ্রিয়',
         icon: TrendingUp,
+        tileClass: 'border-[#E0E7FF] bg-[#EEF2FF] dark:border-[#2C3466] dark:bg-[#1A2042]',
+        iconClass: 'text-[#4338CA] dark:text-[#818CF8]',
         to: '/explore?sort=popular',
       });
     }
@@ -168,6 +288,8 @@ export function Home() {
         key: 'new',
         label: 'নতুন বই',
         icon: BookPlus,
+        tileClass: 'border-[#FFEDD5] bg-[#FFF7ED] dark:border-[#4D3422] dark:bg-[#2E2018]',
+        iconClass: 'text-[#EA580C] dark:text-[#FB923C]',
         to: '/explore?sort=latest',
       });
     }
@@ -176,6 +298,8 @@ export function Home() {
         key: 'reading',
         label: 'পড়া চলছে',
         icon: Clock,
+        tileClass: 'border-[#D1FAE5] bg-[#ECFDF5] dark:border-[#1F4A3C] dark:bg-[#132F28]',
+        iconClass: 'text-[#047857] dark:text-[#34D399]',
         to: '/library?tab=reading',
       });
     }
@@ -189,8 +313,8 @@ export function Home() {
             const Icon = item.icon;
             const inner = (
               <>
-                <span className="flex h-[42px] w-[42px] items-center justify-center rounded-[12px] bg-[#112440]/[0.07] text-[#112440] transition-colors duration-200 group-hover:bg-[#112440]/[0.12] dark:bg-white/10 dark:text-[#F4C542]">
-                  <Icon className="h-[22px] w-[22px]" strokeWidth={1.85} />
+                <span className={`flex h-[32px] w-[32px] items-center justify-center ${item.iconClass}`}>
+                  <Icon className="h-[25px] w-[25px]" strokeWidth={1.9} />
                 </span>
                 <span className="w-full truncate text-center text-[12px] font-semibold leading-[1.3] text-[#101828] dark:text-[#E2E8F0]">
                   {item.label}
@@ -198,8 +322,7 @@ export function Home() {
               </>
             );
 
-            const cls =
-              'mb-card group flex min-h-[78px] w-[78px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[16px] px-1.5 py-2.5 active:scale-[0.97] sm:w-[88px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]';
+            const cls = `group flex h-[80px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[16px] border px-1.5 py-2 shadow-[0_2px_8px_rgba(17,36,64,0.04)] transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_6px_16px_rgba(17,36,64,0.08)] active:scale-[0.96] sm:h-[84px] sm:w-[88px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${item.tileClass}`;
 
             if (item.onClick) {
               return (
@@ -314,31 +437,68 @@ export function Home() {
       case 'popular':
         if (!homeData || homeData.popularBooks.length === 0) return null;
         return (
-          <section key="popular" aria-label="জনপ্রিয় বই">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="mb-section-title">জনপ্রিয় বই</h2>
-              <Link
-                to="/explore?sort=popular"
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
-              >
-                <span>সব দেখুন</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
-              </Link>
-            </div>
+          <div key="popular" className="space-y-6">
+            <section aria-label="জনপ্রিয় বই">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="mb-section-title">জনপ্রিয় বই</h2>
+                <Link
+                  to="/explore?sort=popular"
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                >
+                  <span>সব দেখুন</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                </Link>
+              </div>
 
-            <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
-              {homeData.popularBooks.slice(0, 6).map((book) => (
-                <div key={book.id} className="md:hidden">
-                  <BookCard book={book} variant="carousel" />
-                </div>
-              ))}
-              {homeData.popularBooks.slice(0, 5).map((book) => (
-                <div key={`desk-${book.id}`} className="hidden md:block">
-                  <BookCard book={book} variant="grid" />
-                </div>
-              ))}
-            </div>
-          </section>
+              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
+                {homeData.popularBooks.slice(0, 6).map((book) => (
+                  <div key={book.id} className="md:hidden">
+                    <BookCard book={book} variant="carousel" />
+                  </div>
+                ))}
+                {homeData.popularBooks.slice(0, 5).map((book) => (
+                  <div key={`desk-${book.id}`} className="hidden md:block">
+                    <BookCard book={book} variant="grid" />
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Subject-wise Books — Exact 6 Category Shortcuts (3×2 mobile grid) */}
+            <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-20">
+              <div className="mb-[14px] flex items-center justify-between gap-2">
+                <h2 className="mb-section-title">বিষয়ভিত্তিক বই</h2>
+                <Link
+                  to="/explore"
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                >
+                  <span>সব দেখুন</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:grid-cols-6">
+                {SUBJECT_CATEGORIES.map((cat) => (
+                  <Link
+                    key={cat.id}
+                    to={cat.to}
+                    className={`group flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#DCE3ED] px-1.5 py-2 text-center transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.07)] active:scale-[0.97] min-[375px]:flex-row min-[375px]:justify-start min-[375px]:text-left sm:min-h-[60px] sm:gap-2.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] ${cat.cardBgClass}`}
+                  >
+                    <span
+                      className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-150 group-hover:scale-105 sm:h-[36px] sm:w-[36px] ${cat.iconBgClass} ${cat.iconColorClass}`}
+                    >
+                      {cat.renderIcon('h-[19px] w-[19px] sm:h-[22px] sm:w-[22px]')}
+                    </span>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[11px] font-semibold leading-[1.3] text-[#101828] sm:text-[13px] dark:text-[#F1F5F9]">
+                      {cat.label}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            {/* Offline Reading standalone image banner slot — awaiting user-supplied image asset */}
+          </div>
         );
 
       case 'newBooks':
@@ -397,8 +557,8 @@ export function Home() {
 
   return (
     <div>
-      {/* Compact Navy Search Strip */}
-      <div className="bg-[#112440] px-4 pt-1 pb-4 sm:px-6 sm:pb-5">
+      {/* Rounded Deep Navy Search Strip seamlessly merged with Header */}
+      <div className="rounded-b-[24px] bg-[#112440] px-4 pt-1 pb-5 shadow-[0_6px_18px_rgba(17,36,64,0.12)] sm:px-6 sm:pb-6">
         <div className="mx-auto max-w-[1280px]">
           <SearchBar
             value={searchQuery}
@@ -406,7 +566,7 @@ export function Home() {
             onSubmit={handleSearch}
             onFilterClick={() => navigate('/explore')}
             filterAriaLabel="ফিল্টার ও সব বই"
-            placeholder="বই, লেখক বা বিষয় খুঁজুন..."
+            placeholder="বই, লেখক, বিষয় বা প্রকাশনী খুঁজুন..."
             ariaLabel="বই অনুসন্ধান"
             surface="navy"
             showSubmitButton
@@ -507,6 +667,7 @@ export function Home() {
                   </button>
                 </section>
               )}
+
             </>
           )}
         </div>

@@ -570,7 +570,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           <div
             role="status"
             aria-live="polite"
-            className={`animate-toast-in fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-[60] flex max-w-[calc(100vw-32px)] items-center gap-2 rounded-[12px] px-4 py-2.5 text-[13.5px] font-medium text-white shadow-[0_8px_24px_rgba(11,25,44,0.24)] md:bottom-6 ${
+            className={`animate-toast-in fixed bottom-[calc(96px+env(safe-area-inset-bottom))] left-1/2 z-[60] flex max-w-[calc(100vw-32px)] items-center gap-2 rounded-[12px] px-4 py-2.5 text-[13.5px] font-medium text-white shadow-[0_8px_24px_rgba(11,25,44,0.24)] md:bottom-6 ${
               isErrorToast ? 'bg-[#DC2626]' : 'bg-[#112440]'
             }`}
           >

@@ -11,7 +11,7 @@ export function PublicFooter() {
 
   return (
     <footer className="border-t border-[#E2E8F0] bg-white dark:border-[#24395A] dark:bg-[#13223A]">
-      <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-[calc(88px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-5">
+      <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-5">
         <div className="grid grid-cols-1 gap-4 text-left md:grid-cols-12 md:gap-6">
           {/* Brand Section — Left Aligned */}
           <div className="flex min-w-0 flex-col items-start text-left md:col-span-6">

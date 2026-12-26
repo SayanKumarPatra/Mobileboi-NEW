@@ -1,4 +1,4 @@
-import { CircleUserRound, Download, Home, LibraryBig, Search } from 'lucide-react';
+import { Download, Home, LibraryBig, Search, User } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
 import { MobileBottomNav, type FloatingNavItem } from './MobileBottomNav.tsx';
 import { PublicFooter } from './PublicFooter.tsx';
@@ -21,6 +21,7 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
     to: '/library',
     label: 'লাইব্রেরি',
     icon: LibraryBig,
+    isCenter: true,
     isActive: (pathname) => pathname === '/library',
   },
   {
@@ -32,7 +33,7 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
   {
     to: '/profile',
     label: 'প্রোফাইল',
-    icon: CircleUserRound,
+    icon: User,
     isActive: (pathname) => pathname === '/profile' || pathname === '/about' || pathname === '/contact',
   },
 ];

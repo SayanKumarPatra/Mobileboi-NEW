@@ -1,7 +1,9 @@
 import {
   BookOpen,
+  BookOpenCheck,
   Bookmark,
   ChevronRight,
+  Clock,
   Download,
   FileText,
   Globe,
@@ -16,14 +18,20 @@ import {
   TrendingUp,
   User,
   UserPlus,
+  Users,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
+import { recordVisitSession, subscribeTotalVisits } from '../services/visitorCounter.ts';
 import { toBengaliNumber } from '../utils/format.ts';
-import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
+import {
+  formatReadingDurationBn,
+  getHonestProgressPercent,
+  getPagesReadCount,
+} from '../utils/readingProgress.ts';
 
 export function Profile() {
   const { settings } = useSiteSettings();
@@ -41,19 +49,44 @@ export function Profile() {
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
+  const [totalVisits, setTotalVisits] = useState<number | null>(null);
 
-  const avgProgress = useMemo(() => {
-    if (readingHistory.length === 0) return 0;
-    const sum = readingHistory.reduce((acc, item) => acc + getHonestProgressPercent(item), 0);
-    return Math.round(sum / readingHistory.length);
-  }, [readingHistory]);
+  // Live real-time subscription to total site visits without page refresh
+  useEffect(() => {
+    void recordVisitSession();
+    const unsubscribe = subscribeTotalVisits((count) => {
+      setTotalVisits(count);
+    });
+    return () => unsubscribe();
+  }, []);
 
-  const totalReadingTimeLabel = useMemo(() => {
-    const totalSec = readingHistory.reduce(
-      (acc, item) => acc + (item.activeDurationSeconds ?? 0),
-      0
-    );
-    return formatReadingDurationBn(totalSec);
+  const stats = useMemo(() => {
+    const totalBooksRead = readingHistory.length;
+    let currentlyReading = 0;
+    let completedBooks = 0;
+    let totalPagesRead = 0;
+    let progressSum = 0;
+    let totalSec = 0;
+
+    for (const item of readingHistory) {
+      const pct = getHonestProgressPercent(item);
+      progressSum += pct;
+      if (pct >= 100) completedBooks += 1;
+      else currentlyReading += 1;
+      totalPagesRead += getPagesReadCount(item);
+      totalSec += item.activeDurationSeconds ?? 0;
+    }
+
+    const avgProgress = totalBooksRead > 0 ? Math.round(progressSum / totalBooksRead) : 0;
+
+    return {
+      totalBooksRead,
+      currentlyReading,
+      completedBooks,
+      totalPagesRead,
+      avgProgress,
+      totalReadingTimeLabel: formatReadingDurationBn(totalSec),
+    };
   }, [readingHistory]);
 
   const handleSaveName = async (e: FormEvent) => {
@@ -70,36 +103,48 @@ export function Profile() {
 
   const overviewStats = [
     {
-      label: 'পড়া বই',
-      value: toBengaliNumber(readingHistory.length),
+      label: 'মোট পড়া বই',
+      value: toBengaliNumber(stats.totalBooksRead),
       icon: BookOpen,
+      to: '/library?tab=history',
+    },
+    {
+      label: 'বর্তমানে পড়ছেন',
+      value: toBengaliNumber(stats.currentlyReading),
+      icon: Clock,
       to: '/library?tab=reading',
     },
     {
-      label: 'সংরক্ষিত',
-      value: toBengaliNumber(savedSlugs.length),
-      icon: Bookmark,
-      to: '/library?tab=saved',
+      label: 'সম্পূর্ণ পড়া বই',
+      value: toBengaliNumber(stats.completedBooks),
+      icon: BookOpenCheck,
+      to: '/library?tab=history',
     },
     {
-      label: 'ডাউনলোড',
+      label: 'মোট পড়া পৃষ্ঠা',
+      value: toBengaliNumber(stats.totalPagesRead),
+      icon: FileText,
+      to: '/library?tab=history',
+    },
+    {
+      label: 'মোট ভিজিট',
+      value: totalVisits === null ? '—' : toBengaliNumber(totalVisits),
+      icon: Users,
+      to: '',
+    },
+    {
+      label: 'মোট ডাউনলোড',
       value: toBengaliNumber(downloads.length),
       icon: Download,
       to: '/downloads',
-    },
-    {
-      label: 'গড় অগ্রগতি',
-      value: `${toBengaliNumber(avgProgress)}%`,
-      icon: TrendingUp,
-      to: '/library?tab=history',
     },
   ];
 
   const accountLinks = [
     { label: 'আমার লাইব্রেরি', icon: Bookmark, to: '/library?tab=saved', meta: `${toBengaliNumber(savedSlugs.length)}টি` },
-    { label: 'পড়া চলছে', icon: BookOpen, to: '/library?tab=reading', meta: `${toBengaliNumber(readingHistory.length)}টি` },
+    { label: 'পড়া চলছে', icon: BookOpen, to: '/library?tab=reading', meta: `${toBengaliNumber(stats.currentlyReading)}টি` },
     { label: 'ডাউনলোড তালিকা', icon: Download, to: '/downloads', meta: `${toBengaliNumber(downloads.length)}টি` },
-    { label: 'পড়ার ইতিহাস', icon: History, to: '/library?tab=history', meta: '' },
+    { label: 'পড়ার ইতিহাস', icon: History, to: '/library?tab=history', meta: `${toBengaliNumber(stats.totalBooksRead)}টি` },
   ];
 
   const supportLinks = [
@@ -179,27 +224,49 @@ export function Profile() {
         )}
       </section>
 
-      {/* B. Reading Overview (Real user data only) */}
+      {/* B. Real-Time Reading & Activity Overview */}
       <section aria-label="পড়ার সারসংক্ষেপ" className="mt-5">
-        <div className="mb-2.5 flex items-baseline justify-between gap-2">
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[14px] font-semibold text-[#0B192C] dark:text-white">
             পড়ার সারসংক্ষেপ
           </h2>
-          {totalReadingTimeLabel && (
+          {stats.totalReadingTimeLabel && (
             <span className="text-xs font-medium text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-              মোট সময়: {totalReadingTimeLabel}
+              মোট সময়: {stats.totalReadingTimeLabel}
             </span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+
+        {/* Reading Progress Summary Card */}
+        <div className="mb-card mb-3 rounded-xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#0B192C] dark:text-white">
+              <TrendingUp className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
+              <span>পড়ার অগ্রগতি</span>
+            </span>
+            <span className="text-[15px] font-bold text-[#102447] tabular-nums dark:text-[#C4A46B]">
+              {toBengaliNumber(stats.avgProgress)}%
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+            <div
+              className="h-full rounded-full bg-[#102447] transition-all duration-300 dark:bg-[#C4A46B]"
+              style={{ width: `${stats.avgProgress}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+            {stats.totalBooksRead > 0
+              ? `${toBengaliNumber(stats.totalBooksRead)}টি বইয়ে মোট ${toBengaliNumber(stats.totalPagesRead)} পৃষ্ঠা পড়া হয়েছে`
+              : 'যেকোনো বই পড়া শুরু করলে এখানে রিয়েল-টাইম অগ্রগতি দেখাবে'}
+          </p>
+        </div>
+
+        {/* 6 Core Real-Time Stat Tiles */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
           {overviewStats.map((stat) => {
             const Icon = stat.icon;
-            return (
-              <Link
-                key={stat.label}
-                to={stat.to}
-                className="mb-card flex flex-col rounded-xl p-3 sm:p-3.5"
-              >
+            const inner = (
+              <>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
                     {stat.label}
@@ -209,6 +276,24 @@ export function Profile() {
                 <p className="mt-1.5 text-[20px] font-semibold leading-[1.25] text-[#0B192C] tabular-nums sm:text-[22px] dark:text-white">
                   {stat.value}
                 </p>
+              </>
+            );
+
+            if (!stat.to) {
+              return (
+                <div key={stat.label} className="mb-card flex flex-col rounded-xl p-3 sm:p-3.5">
+                  {inner}
+                </div>
+              );
+            }
+
+            return (
+              <Link
+                key={stat.label}
+                to={stat.to}
+                className="mb-card flex flex-col rounded-xl p-3 sm:p-3.5"
+              >
+                {inner}
               </Link>
             );
           })}

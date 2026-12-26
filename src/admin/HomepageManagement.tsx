@@ -63,7 +63,7 @@ function LiveBannerPreview({
   if (imageOnly) {
     if (!hasImage) {
       return (
-        <div className="flex aspect-[2/1] max-h-[200px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F7F8FA] p-6 text-center sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px] dark:border-[#253B5E] dark:bg-[#0B1526]">
+        <div className="flex aspect-[2.35/1] max-h-[164px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F7F8FA] p-5 text-center sm:aspect-auto sm:h-[240px] sm:max-h-none sm:p-6 md:h-[270px] lg:h-[300px] dark:border-[#253B5E] dark:bg-[#0B1526]">
           <ImagePlus className="h-7 w-7 text-[#64748B] dark:text-[#94A3B8]" />
           <p className="mt-2 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
             ব্যানার ছবি আপলোড করলে নির্ধারিত ফিক্সড ফ্রেমে এখানে হুবহু প্রিভিউ দেখাবে
@@ -82,7 +82,7 @@ function LiveBannerPreview({
   }
 
   return (
-    <div className="relative aspect-[2/1] max-h-[200px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
+    <div className="relative aspect-[2.35/1] max-h-[164px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
       {hasImage && (
         <img
           src={safeImg}

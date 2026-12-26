@@ -163,7 +163,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
           )}
         </div>
       ) : (
-        <div className="relative aspect-[2/1] max-h-[200px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
+        <div className="relative aspect-[2.35/1] max-h-[164px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
           {showImage && (
             <img
               key={imageKey}

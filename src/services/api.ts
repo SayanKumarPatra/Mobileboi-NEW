@@ -36,10 +36,13 @@ import {
   isValidPdfSource,
   RTDB_PDF_POINTER_PREFIX,
 } from '../utils/mediaUpload.ts';
+import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
+import { recordBookDownload } from './analytics.ts';
 import type {
   AdSlotConfig,
   AdminAuthStatus,
   AdminBooksResponse,
+  AdminStats,
   AdminUser,
   AppNotification,
   BannerItem,
@@ -53,6 +56,7 @@ import type {
   ReadingProgressItem,
   SiteSettings,
   SortOrder,
+  UserReadingProgressSummary,
 } from '../types/index.ts';
 
 // ---------------- Defaults ----------------
@@ -684,9 +688,8 @@ export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
   return book;
 }
 
-export function trackBookDownloadCount(_slug: string): void {
-  // Public book nodes are strictly admin-write only; per-user downloads are recorded
-  // privately inside userLibraries/{uid} (or localStorage for Guest Mode).
+export function trackBookDownloadCount(slug: string): void {
+  void recordBookDownload(slug);
 }
 
 // ---------------- Reader Auth & Library Sync (RTDB userLibraries/{uid}) ----------------
@@ -718,6 +721,35 @@ export async function fetchReaderLibrary(uid: string): Promise<{
   } catch {
     return { savedSlugs: [], readingHistory: [], downloads: [] };
   }
+}
+
+export function subscribeReaderLibrary(
+  uid: string,
+  onUpdate: (lib: {
+    savedSlugs: string[];
+    readingHistory: ReadingProgressItem[];
+    downloads: DownloadRecord[];
+  }) => void
+): () => void {
+  const libRef = ref(rtdb, `userLibraries/${uid}`);
+  return onValue(
+    libRef,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate({ savedSlugs: [], readingHistory: [], downloads: [] });
+        return;
+      }
+      const data = snap.val() as Record<string, unknown>;
+      onUpdate({
+        savedSlugs: toArray<string>(data.savedSlugs),
+        readingHistory: toArray<ReadingProgressItem>(data.readingHistory),
+        downloads: toArray<DownloadRecord>(data.downloads),
+      });
+    },
+    () => {
+      // ignore offline/transient errors
+    }
+  );
 }
 
 export async function fetchReaderMe(): Promise<ReaderMeResponse> {
@@ -905,34 +937,128 @@ export async function logoutAdmin(): Promise<void> {
 
 // ---------------- Admin Books (HTTPS URLs — Spark Plan Compatible) ----------------
 
-export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
-  let booksSnap;
-  try {
-    booksSnap = await get(ref(rtdb, 'books'));
-  } catch (err) {
-    handleDatabaseError(err, OperationType.LIST, 'books');
-  }
+function computeAdminAnalytics(params: {
+  rawBooks: Array<[string, Record<string, unknown>]>;
+  rawUsers: Array<[string, Record<string, unknown>]>;
+  rawSiteStats: Record<string, unknown> | null;
+  rawBookStats: Record<string, unknown> | null;
+  rawUserLibraries: Record<string, unknown> | null;
+}): {
+  books: Book[];
+  stats: AdminStats;
+  userProgress: UserReadingProgressSummary[];
+} {
+  const bookStatsMap =
+    params.rawBookStats && typeof params.rawBookStats === 'object' ? params.rawBookStats : {};
 
-  const usersSnap = await get(ref(rtdb, 'users')).catch(() => null);
-
-  const books = booksSnap.exists()
-    ? toEntries(booksSnap.val())
-        .map(([k, v]) => normalizeBook(k, v))
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    : [];
+  const books = params.rawBooks
+    .map(([k, v]) => {
+      const base = normalizeBook(k, v);
+      const statNode = bookStatsMap[base.slug] ?? bookStatsMap[k];
+      const statsObj =
+        statNode && typeof statNode === 'object' ? (statNode as Record<string, unknown>) : null;
+      const liveViews = typeof statsObj?.views === 'number' ? Math.max(0, Math.floor(statsObj.views)) : 0;
+      const liveDownloads =
+        typeof statsObj?.downloads === 'number' ? Math.max(0, Math.floor(statsObj.downloads)) : 0;
+      return {
+        ...base,
+        viewsCount: (base.viewsCount ?? 0) + liveViews,
+        downloadsCount: (base.downloadsCount ?? 0) + liveDownloads,
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const publishedBooks = books.filter((b) => b.published).length;
-  const totalDownloads = books.reduce((sum, b) => sum + (b.downloadsCount ?? 0), 0);
-  const totalViews = books.reduce((sum, b) => sum + (b.viewsCount ?? 0), 0);
+  const sumBookDownloads = books.reduce((sum, b) => sum + (b.downloadsCount ?? 0), 0);
+  const sumBookViews = books.reduce((sum, b) => sum + (b.viewsCount ?? 0), 0);
 
-  const userEntries = usersSnap?.exists() ? toEntries(usersSnap.val()) : [];
-  const totalUsers = userEntries.length;
+  const siteVisits =
+    typeof params.rawSiteStats?.totalVisits === 'number'
+      ? Math.max(0, Math.floor(params.rawSiteStats.totalVisits))
+      : 0;
+  const siteViews =
+    typeof params.rawSiteStats?.totalViews === 'number'
+      ? Math.max(0, Math.floor(params.rawSiteStats.totalViews))
+      : 0;
+  const siteDownloads =
+    typeof params.rawSiteStats?.totalDownloads === 'number'
+      ? Math.max(0, Math.floor(params.rawSiteStats.totalDownloads))
+      : 0;
+
+  const userMap = new Map<string, Record<string, unknown>>(params.rawUsers);
+  const libEntries = toEntries(params.rawUserLibraries);
+  const activeWithProgressUids = new Set<string>();
+
+  let totalPagesRead = 0;
+  let booksInProgress = 0;
+  let booksCompleted = 0;
+  const userProgress: UserReadingProgressSummary[] = [];
+
+  for (const [uid, libVal] of libEntries) {
+    const history = toArray<ReadingProgressItem>(libVal.readingHistory);
+    const dls = toArray<DownloadRecord>(libVal.downloads);
+    if (history.length === 0 && dls.length === 0) continue;
+
+    if (history.length > 0) activeWithProgressUids.add(uid);
+
+    let userPages = 0;
+    let userInProgress = 0;
+    let userCompleted = 0;
+    let progressSum = 0;
+    let latest: ReadingProgressItem | undefined;
+
+    for (const item of history) {
+      if (!item || !item.slug) continue;
+      const pct = getHonestProgressPercent(item);
+      const pages = getPagesReadCount(item);
+      userPages += pages;
+      progressSum += pct;
+      if (pct >= 100) userCompleted += 1;
+      else userInProgress += 1;
+      if (
+        !latest ||
+        new Date(item.updatedAt || 0).getTime() >= new Date(latest.updatedAt || 0).getTime()
+      ) {
+        latest = item;
+      }
+    }
+
+    totalPagesRead += userPages;
+    booksInProgress += userInProgress;
+    booksCompleted += userCompleted;
+
+    const uData = userMap.get(uid);
+    const name =
+      (uData && typeof uData.name === 'string' && uData.name.trim()) ||
+      'নিবন্ধিত পাঠক';
+    const email = (uData && typeof uData.email === 'string' ? uData.email : '') || '';
+
+    userProgress.push({
+      uid,
+      name,
+      email,
+      booksStarted: history.length,
+      booksInProgress: userInProgress,
+      booksCompleted: userCompleted,
+      totalPagesRead: userPages,
+      avgProgressPercent: history.length > 0 ? Math.round(progressSum / history.length) : 0,
+      totalDownloads: dls.length,
+      latestBookTitle: latest?.title,
+      latestPage: latest?.currentPage,
+      latestTotalPages: latest?.totalPages,
+      latestProgressPercent: latest ? getHonestProgressPercent(latest) : undefined,
+      updatedAt: toIsoString(libVal.updatedAt || latest?.updatedAt),
+    });
+  }
+
+  userProgress.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+  const totalUsers = params.rawUsers.length;
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const activeReaders = userEntries.filter(([, data]) => {
-    return (
-      data.status !== 'blocked' &&
-      new Date(toIsoString(data.lastActiveAt)).getTime() >= weekAgo
-    );
+  const activeReaders = params.rawUsers.filter(([uid, data]) => {
+    if (data.status === 'blocked') return false;
+    const recent = new Date(toIsoString(data.lastActiveAt)).getTime() >= weekAgo;
+    return recent || activeWithProgressUids.has(uid);
   }).length;
 
   return {
@@ -943,9 +1069,166 @@ export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
       unpublishedBooks: books.length - publishedBooks,
       totalUsers,
       activeReaders,
-      totalDownloads,
-      totalViews,
+      totalDownloads: Math.max(siteDownloads, sumBookDownloads),
+      totalViews: Math.max(siteViews, sumBookViews),
+      totalVisits: siteVisits,
+      totalPagesRead,
+      booksInProgress,
+      booksCompleted,
     },
+    userProgress,
+  };
+}
+
+export async function fetchAdminBooks(): Promise<AdminBooksResponse> {
+  let booksSnap;
+  try {
+    booksSnap = await get(ref(rtdb, 'books'));
+  } catch (err) {
+    handleDatabaseError(err, OperationType.LIST, 'books');
+  }
+
+  const [usersSnap, siteStatsSnap, bookStatsSnap, userLibsSnap] = await Promise.all([
+    get(ref(rtdb, 'users')).catch(() => null),
+    get(ref(rtdb, 'siteStats')).catch(() => null),
+    get(ref(rtdb, 'bookStats')).catch(() => null),
+    get(ref(rtdb, 'userLibraries')).catch(() => null),
+  ]);
+
+  const computed = computeAdminAnalytics({
+    rawBooks: booksSnap.exists() ? toEntries(booksSnap.val()) : [],
+    rawUsers: usersSnap?.exists() ? toEntries(usersSnap.val()) : [],
+    rawSiteStats: siteStatsSnap?.exists() ? (siteStatsSnap.val() as Record<string, unknown>) : null,
+    rawBookStats: bookStatsSnap?.exists() ? (bookStatsSnap.val() as Record<string, unknown>) : null,
+    rawUserLibraries: userLibsSnap?.exists()
+      ? (userLibsSnap.val() as Record<string, unknown>)
+      : null,
+  });
+
+  return {
+    books: computed.books,
+    stats: computed.stats,
+  };
+}
+
+export interface AdminAnalyticsPayload {
+  books: Book[];
+  stats: AdminStats;
+  userProgress: UserReadingProgressSummary[];
+  rulesUpdateNeeded: boolean;
+  error?: string;
+}
+
+/**
+ * Live real-time RTDB subscription powering the Admin Dashboard analytics.
+ * Automatically updates total views, visits, downloads, readers, book-wise stats,
+ * and per-user reading progress without any page refresh.
+ */
+export function subscribeAdminAnalytics(
+  onUpdate: (payload: AdminAnalyticsPayload) => void
+): () => void {
+  let rawBooks: Array<[string, Record<string, unknown>]> = [];
+  let rawUsers: Array<[string, Record<string, unknown>]> = [];
+  let rawSiteStats: Record<string, unknown> | null = null;
+  let rawBookStats: Record<string, unknown> | null = null;
+  let rawUserLibraries: Record<string, unknown> | null = null;
+  let booksError = '';
+  let rulesUpdateNeeded = false;
+  let hasBooksEmitted = false;
+
+  const emit = () => {
+    if (!hasBooksEmitted) return;
+    const computed = computeAdminAnalytics({
+      rawBooks,
+      rawUsers,
+      rawSiteStats,
+      rawBookStats,
+      rawUserLibraries,
+    });
+    onUpdate({
+      books: computed.books,
+      stats: computed.stats,
+      userProgress: computed.userProgress,
+      rulesUpdateNeeded,
+      ...(booksError ? { error: booksError } : {}),
+    });
+  };
+
+  const unsubBooks = onValue(
+    ref(rtdb, 'books'),
+    (snap) => {
+      booksError = '';
+      rawBooks = snap.exists() ? toEntries(snap.val()) : [];
+      hasBooksEmitted = true;
+      emit();
+    },
+    (err) => {
+      booksError = getFriendlyDbError(err, 'বইয়ের পরিসংখ্যান লোড করা যায়নি।');
+      hasBooksEmitted = true;
+      emit();
+    }
+  );
+
+  const unsubUsers = onValue(
+    ref(rtdb, 'users'),
+    (snap) => {
+      rawUsers = snap.exists() ? toEntries(snap.val()) : [];
+      emit();
+    },
+    () => {
+      rawUsers = [];
+      emit();
+    }
+  );
+
+  const unsubSiteStats = onValue(
+    ref(rtdb, 'siteStats'),
+    (snap) => {
+      rawSiteStats = snap.exists() ? (snap.val() as Record<string, unknown>) : null;
+      emit();
+    },
+    (err) => {
+      if (String(err?.message || '').toLowerCase().includes('permission')) {
+        rulesUpdateNeeded = true;
+      }
+      emit();
+    }
+  );
+
+  const unsubBookStats = onValue(
+    ref(rtdb, 'bookStats'),
+    (snap) => {
+      rawBookStats = snap.exists() ? (snap.val() as Record<string, unknown>) : null;
+      emit();
+    },
+    (err) => {
+      if (String(err?.message || '').toLowerCase().includes('permission')) {
+        rulesUpdateNeeded = true;
+      }
+      emit();
+    }
+  );
+
+  const unsubUserLibs = onValue(
+    ref(rtdb, 'userLibraries'),
+    (snap) => {
+      rawUserLibraries = snap.exists() ? (snap.val() as Record<string, unknown>) : null;
+      emit();
+    },
+    (err) => {
+      if (String(err?.message || '').toLowerCase().includes('permission')) {
+        rulesUpdateNeeded = true;
+      }
+      emit();
+    }
+  );
+
+  return () => {
+    unsubBooks();
+    unsubUsers();
+    unsubSiteStats();
+    unsubBookStats();
+    unsubUserLibs();
   };
 }
 

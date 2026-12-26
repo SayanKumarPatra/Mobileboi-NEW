@@ -2,8 +2,6 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
-  Download,
-  Library,
   Play,
   RefreshCw,
 } from 'lucide-react';
@@ -284,7 +282,7 @@ export function Home() {
         <div className="mx-auto max-w-[1280px] space-y-5 px-4 sm:space-y-6 sm:px-6">
           {loading ? (
             <div className="space-y-5">
-              <div className="h-44 animate-pulse rounded-xl bg-[#E2E8F0] sm:h-60 dark:bg-[#13223A]" />
+              <div className="h-[156px] animate-pulse rounded-2xl bg-[#E2E8F0] sm:h-60 dark:bg-[#13223A]" />
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-56 animate-pulse rounded-2xl bg-[#E2E8F0] dark:bg-[#13223A]" />
@@ -334,7 +332,7 @@ export function Home() {
                     এখনো কোনো প্রকাশিত বই নেই
                   </h2>
                   <p className="mx-auto mt-1 max-w-md text-sm text-[#64748B] dark:text-[#94A3B8]">
-                    নতুন বই যুক্ত হলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে। আপনার সংরক্ষিত লাইব্রেরি বা ডাউনলোড তালিকা নিচ থেকে দেখুন।
+                    নতুন বই যুক্ত হলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।
                   </p>
                   <button
                     type="button"
@@ -346,63 +344,6 @@ export function Home() {
                   </button>
                 </section>
               )}
-
-              {/* Always-visible Quick Access Section so Home is never blank */}
-              <section aria-label="দ্রুত নেভিগেশন">
-                <h2 className="mb-section-title mb-3">সহজ পাঠাগার</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                  <Link
-                    to="/explore"
-                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <BookOpen className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
-                        বিনামূল্যে পড়ুন
-                      </p>
-                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
-                        সব প্রকাশিত বাংলা বই দেখুন
-                      </p>
-                    </div>
-                  </Link>
-
-                  <Link
-                    to="/library"
-                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <Library className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
-                        নিজের লাইব্রেরি
-                      </p>
-                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
-                        সংরক্ষিত বই ও পড়ার অগ্রগতি
-                      </p>
-                    </div>
-                  </Link>
-
-                  <Link
-                    to="/downloads"
-                    className="mb-card flex items-center gap-3 rounded-xl p-3.5 transition-colors hover:border-[#102447]/35 sm:p-4"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#102447]/8 text-[#102447] dark:bg-[#C4A46B]/15 dark:text-[#C4A46B]">
-                      <Download className="h-[18px] w-[18px]" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold leading-[1.4] text-[#0B192C] dark:text-white">
-                        ডাউনলোড তালিকা
-                      </p>
-                      <p className="text-xs leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
-                        আপনার ডাউনলোড করা PDF ইতিহাস
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              </section>
             </>
           )}
         </div>

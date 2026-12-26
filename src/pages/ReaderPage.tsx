@@ -16,11 +16,14 @@ import { FlatPdfReader } from '../components/reader/FlatPdfReader.tsx';
 import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
 import { GoogleDrivePdfPreview } from '../components/reader/GoogleDrivePdfPreview.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { recordBookView } from '../services/analytics.ts';
 import { fetchPublicBookBySlug, trackBookDownloadCount } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
+import { toBengaliNumber } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 import { probePdfForNativeReader, type PdfNativeProbeResult } from '../utils/pdfProbe.ts';
+import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
 
 type PdfViewMode = 'flip' | 'scroll';
 type DriveGateState = 'idle' | 'probing' | 'native-ready' | 'fallback-needed' | 'fallback-active';
@@ -33,7 +36,7 @@ export function ReaderPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
-  const { readingHistory, recordReadingProgress, recordDownload } = useAppState();
+  const { readingHistory, recordReadingProgress, flushLibrarySync, recordDownload } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +49,10 @@ export function ReaderPage() {
   const [driveGate, setDriveGate] = useState<DriveGateState>('idle');
   const [driveProbe, setDriveProbe] = useState<PdfNativeProbeResult | null>(null);
   const [probeRetryNonce, setProbeRetryNonce] = useState(0);
+  const [livePage, setLivePage] = useState<number>(1);
+  const [liveTotalPages, setLiveTotalPages] = useState<number>(0);
+  const [drivePageInput, setDrivePageInput] = useState<string>('');
+  const [driveTotalInput, setDriveTotalInput] = useState<string>('');
 
   // Refs for accurate active reading duration & 3s dwell unique-page confirmation (zero per-second Firebase writes)
   const bookRef = useRef<Book | null>(null);
@@ -67,6 +74,21 @@ export function ReaderPage() {
 
   const savedEntry = readingHistory.find((h) => h.slug === slug);
   const initialPage = savedEntry?.lastOpenedPage ?? savedEntry?.currentPage ?? 1;
+
+  useEffect(() => {
+    if (savedEntry) {
+      setLivePage((prev) => (prev <= 1 ? savedEntry.lastOpenedPage ?? savedEntry.currentPage : prev));
+      setLiveTotalPages((prev) => (prev <= 0 ? savedEntry.totalPages : prev));
+    }
+  }, [savedEntry]);
+
+  useEffect(() => {
+    if (!book) return;
+    const savedTotal = savedEntry?.totalPages || book.pageCount || 0;
+    const savedCurrent = savedEntry?.lastOpenedPage ?? savedEntry?.currentPage ?? 1;
+    setDrivePageInput(String(savedCurrent));
+    setDriveTotalInput(savedTotal > 0 ? String(savedTotal) : '');
+  }, [book, savedEntry?.totalPages, savedEntry?.lastOpenedPage, savedEntry?.currentPage]);
 
   const flushReadingDuration = useCallback(() => {
     const currentBook = bookRef.current;
@@ -104,6 +126,7 @@ export function ReaderPage() {
       );
       setBook(fetched);
       document.title = `${fetched.title} — MOBILE BOI`;
+      void recordBookView(fetched.slug);
     } catch (err) {
       setBook(null);
       setError(err instanceof Error ? err.message : 'বইটি লোড করা যায়নি।');
@@ -207,8 +230,9 @@ export function ReaderPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
       flushReadingDuration();
+      flushLibrarySync();
     };
-  }, [isNativeReaderActive, flushReadingDuration]);
+  }, [isNativeReaderActive, flushReadingDuration, flushLibrarySync]);
 
   const handleToggleFullscreen = async () => {
     const el = rootRef.current;
@@ -235,8 +259,10 @@ export function ReaderPage() {
       lastActivityRef.current = Date.now();
       activePageRef.current = page;
       totalPagesRef.current = total;
+      setLivePage(page);
+      setLiveTotalPages(total);
 
-      // Save last opened page immediately (debounced to RTDB by useAppState)
+      // Save last opened page and live reading percentage immediately
       recordReadingProgress({
         slug: currentBook.slug,
         title: currentBook.title,
@@ -244,9 +270,10 @@ export function ReaderPage() {
         coverUrl: currentBook.coverUrl,
         currentPage: page,
         totalPages: total,
+        visitedPageToConfirm: page,
       });
 
-      // Confirm page as uniquely visited ONLY after 3 seconds of active visible dwell time
+      // Keep optional dwell check so time/confirmation stays accurate
       if (dwellTimerRef.current) {
         window.clearTimeout(dwellTimerRef.current);
       }
@@ -264,11 +291,42 @@ export function ReaderPage() {
             currentPage: page,
             totalPages: total,
             visitedPageToConfirm: page,
+            flushNow: true,
           });
         }
       }, DWELL_CONFIRM_MS);
     },
     [recordReadingProgress]
+  );
+
+  const handleSaveDriveProgress = useCallback(
+    (nextPageRaw: number, nextTotalRaw?: number) => {
+      if (!book) return;
+      const fallbackTotal =
+        (nextTotalRaw && nextTotalRaw > 0 ? nextTotalRaw : 0) ||
+        liveTotalPages ||
+        savedEntry?.totalPages ||
+        book.pageCount ||
+        0;
+      if (fallbackTotal <= 0) return;
+      const clampedTotal = Math.max(1, Math.floor(fallbackTotal));
+      const clampedPage = Math.max(1, Math.min(clampedTotal, Math.floor(nextPageRaw || 1)));
+      setLivePage(clampedPage);
+      setLiveTotalPages(clampedTotal);
+      setDrivePageInput(String(clampedPage));
+      setDriveTotalInput(String(clampedTotal));
+      recordReadingProgress({
+        slug: book.slug,
+        title: book.title,
+        author: book.author,
+        coverUrl: book.coverUrl,
+        currentPage: clampedPage,
+        totalPages: clampedTotal,
+        visitedPageToConfirm: clampedPage,
+        flushNow: true,
+      });
+    },
+    [book, liveTotalPages, savedEntry?.totalPages, recordReadingProgress]
   );
 
   const handleDownloadClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -326,7 +384,7 @@ export function ReaderPage() {
             </h1>
             {driveGate === 'fallback-active' && (
               <p className="truncate text-[10.5px] leading-tight text-amber-200/95">
-                বিকল্প Google Drive প্রিভিউ (পেজ ফ্লিপ বা অগ্রগতি ট্র্যাকিং নয়)
+                বিকল্প প্রিভিউ — নিচ থেকে আপনার সর্বশেষ পৃষ্ঠা সেভ করুন
               </p>
             )}
           </div>
@@ -406,6 +464,38 @@ export function ReaderPage() {
           </div>
         )}
       </header>
+
+      {/* Real-Time Reading Progress Strip (Native Reader) */}
+      {showNativeControls && readerStage === 'ready' && liveTotalPages > 0 && (() => {
+        const displayTotal = liveTotalPages;
+        const displayPagesRead = savedEntry
+          ? Math.max(getPagesReadCount(savedEntry), Math.min(displayTotal, livePage))
+          : Math.min(displayTotal, livePage);
+        const displayPercent = savedEntry
+          ? Math.max(
+              getHonestProgressPercent(savedEntry),
+              Math.round((Math.min(displayTotal, livePage) / displayTotal) * 100)
+            )
+          : Math.min(100, Math.round((livePage / displayTotal) * 100));
+        return (
+          <div className="shrink-0 border-b border-[#E2E8F0] bg-white/95 px-3 py-1.5 dark:border-[#24395A] dark:bg-[#0F213D]/95 sm:px-4">
+            <div className="mx-auto flex max-w-[1000px] items-center gap-3 text-[11.5px] font-medium text-[#334155] tabular-nums dark:text-[#CBD5E1]">
+              <span className="shrink-0 whitespace-nowrap">
+                পড়া: {toBengaliNumber(displayPagesRead)}/{toBengaliNumber(displayTotal)} পৃষ্ঠা
+              </span>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+                <div
+                  className="h-full rounded-full bg-[#102447] transition-all duration-300 dark:bg-[#C4A46B]"
+                  style={{ width: `${Math.min(100, displayPercent)}%` }}
+                />
+              </div>
+              <span className="shrink-0 whitespace-nowrap font-semibold text-[#102447] dark:text-[#C4A46B]">
+                {toBengaliNumber(Math.min(100, displayPercent))}%
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Main Reader Stage */}
       <div className="relative flex min-h-0 w-full flex-1 flex-col">
@@ -492,12 +582,67 @@ export function ReaderPage() {
             </div>
           </div>
         ) : driveGate === 'fallback-active' && driveInfo ? (
-          <GoogleDrivePdfPreview
-            previewUrl={driveInfo.previewUrl}
-            openUrl={driveInfo.openUrl}
-            title={book.title}
-            onStatusChange={handleStatusChange}
-          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <GoogleDrivePdfPreview
+              previewUrl={driveInfo.previewUrl}
+              openUrl={driveInfo.openUrl}
+              title={book.title}
+              onStatusChange={handleStatusChange}
+            />
+            {/* Compact Real-Time Progress Save Bar for Google Drive Preview */}
+            <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2 dark:border-[#24395A] dark:bg-[#0F213D] sm:px-4">
+              <div className="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-2 text-xs text-[#334155] dark:text-[#CBD5E1]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="whitespace-nowrap font-medium">সর্বশেষ পৃষ্ঠা:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Number(driveTotalInput) > 0 ? Number(driveTotalInput) : undefined}
+                    value={drivePageInput}
+                    onChange={(e) => setDrivePageInput(e.target.value)}
+                    aria-label="বর্তমান পৃষ্ঠা"
+                    className="h-8 w-16 rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] px-2 text-center font-mono text-xs tabular-nums text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
+                  />
+                  <span className="text-[#64748B]">/</span>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="মোট"
+                    value={driveTotalInput}
+                    onChange={(e) => setDriveTotalInput(e.target.value)}
+                    aria-label="মোট পৃষ্ঠা"
+                    className="h-8 w-16 rounded-lg border border-[#CBD5E1] bg-[#F7F8FA] px-2 text-center font-mono text-xs tabular-nums text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSaveDriveProgress(
+                        Number(drivePageInput),
+                        Number(driveTotalInput) || book.pageCount || 0
+                      )
+                    }
+                    className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-[#102447] px-3 text-xs font-semibold text-white hover:bg-[#17365D] dark:bg-[#C4A46B] dark:text-[#0B192C]"
+                  >
+                    সেভ করুন
+                  </button>
+                </div>
+
+                {savedEntry && savedEntry.totalPages > 0 && (
+                  <div className="flex min-w-[140px] flex-1 items-center gap-2 sm:max-w-[240px]">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+                      <div
+                        className="h-full rounded-full bg-[#102447] transition-all duration-300 dark:bg-[#C4A46B]"
+                        style={{ width: `${getHonestProgressPercent(savedEntry)}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 whitespace-nowrap font-semibold text-[#102447] tabular-nums dark:text-[#C4A46B]">
+                      {toBengaliNumber(getHonestProgressPercent(savedEntry))}%
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         ) : driveGate === 'native-ready' ? (
           viewMode === 'flip' ? (
             <FlipbookReader

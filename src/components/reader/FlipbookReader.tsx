@@ -88,6 +88,10 @@ export function FlipbookReader({
   }, [soundEnabled]);
 
   useEffect(() => {
+    initialPageRef.current = initialPage;
+  }, [initialPage]);
+
+  useEffect(() => {
     onPageChangeRef.current = onPageChange;
   }, [onPageChange]);
 

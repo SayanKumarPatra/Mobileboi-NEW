@@ -63,7 +63,7 @@ export function BannerImageFrame({
   return (
     <div
       ref={frameRef}
-      className={`relative w-full aspect-[2/1] max-h-[200px] overflow-hidden rounded-2xl bg-[#102447]/8 sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px] dark:bg-[#13223A] ${className}`}
+      className={`relative w-full aspect-[2.35/1] max-h-[164px] overflow-hidden rounded-2xl bg-[#102447]/8 sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px] dark:bg-[#13223A] ${className}`}
     >
       {/* Ambient blurred backdrop shown only when image aspect ratio differs from frame */}
       {!useCover && (

@@ -5,6 +5,7 @@ import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { recordBookView } from '../services/analytics.ts';
 import { fetchHomeData, fetchPublicBookDetail, trackBookDownloadCount } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
@@ -43,6 +44,7 @@ export function BookDetails() {
         setRelated(detail.related);
         if (home) setAds(home.ads);
         document.title = `${detail.book.title} — MOBILE BOI`;
+        void recordBookView(detail.book.slug);
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'বইয়ের তথ্য পাওয়া যায়নি।');
@@ -151,9 +153,6 @@ export function BookDetails() {
   metadataItems.push({ label: 'ফরম্যাট', value: book.fileFormat || 'PDF' });
   if (sizeLabel) {
     metadataItems.push({ label: 'আকার', value: sizeLabel, mono: true });
-  }
-  if (driveInfo.isGoogleDrive) {
-    metadataItems.push({ label: 'উৎস', value: 'Google Drive' });
   }
 
   return (

@@ -7,6 +7,7 @@ import {
   loginReaderWithGoogle,
   logoutReader,
   registerReader,
+  subscribeReaderLibrary,
   syncReaderLibrary,
   updateReaderProfile,
 } from '../services/api.ts';
@@ -45,6 +46,82 @@ function readLocalLibrary(): LocalLibraryState {
   }
 }
 
+function mergeReadingHistories(
+  local: ReadingProgressItem[],
+  remote: ReadingProgressItem[]
+): ReadingProgressItem[] {
+  const bySlug = new Map<string, ReadingProgressItem>();
+
+  const consider = (item: ReadingProgressItem) => {
+    if (!item || !item.slug) return;
+    const existing = bySlug.get(item.slug);
+    if (!existing) {
+      bySlug.set(item.slug, item);
+      return;
+    }
+    const existingTs = new Date(existing.updatedAt || 0).getTime();
+    const nextTs = new Date(item.updatedAt || 0).getTime();
+    const newer = nextTs >= existingTs ? item : existing;
+    const older = nextTs >= existingTs ? existing : item;
+    const totalPages = Math.max(1, newer.totalPages || older.totalPages || 1);
+    const visitedPages = mergeVisitedPages(older.visitedPages, newer.visitedPages ?? [], totalPages);
+    const uniqueVisitedCount = Math.max(
+      visitedPages.length,
+      older.uniqueVisitedCount ?? 0,
+      newer.uniqueVisitedCount ?? 0
+    );
+    const currentPage = Math.max(1, Math.min(totalPages, newer.currentPage || 1));
+    const maxPct = Math.max(
+      newer.progressPercent ?? 0,
+      older.progressPercent ?? 0,
+      Math.round((Math.max(uniqueVisitedCount, currentPage) / totalPages) * 100)
+    );
+    bySlug.set(item.slug, {
+      ...older,
+      ...newer,
+      totalPages,
+      currentPage,
+      lastOpenedPage: newer.lastOpenedPage ?? currentPage,
+      visitedPages,
+      uniqueVisitedCount,
+      progressPercent: Math.min(100, Math.max(0, maxPct)),
+      activeDurationSeconds: Math.max(
+        older.activeDurationSeconds ?? 0,
+        newer.activeDurationSeconds ?? 0
+      ),
+    });
+  };
+
+  for (const item of remote) consider(item);
+  for (const item of local) consider(item);
+
+  return Array.from(bySlug.values())
+    .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+    .slice(0, 60);
+}
+
+function mergeDownloads(local: DownloadRecord[], remote: DownloadRecord[]): DownloadRecord[] {
+  const bySlug = new Map<string, DownloadRecord>();
+  const consider = (item: DownloadRecord) => {
+    if (!item || !item.slug) return;
+    const existing = bySlug.get(item.slug);
+    if (!existing) {
+      bySlug.set(item.slug, item);
+      return;
+    }
+    const existingTs = new Date(existing.downloadedAt || 0).getTime();
+    const nextTs = new Date(item.downloadedAt || 0).getTime();
+    if (nextTs >= existingTs) {
+      bySlug.set(item.slug, item);
+    }
+  };
+  for (const d of remote) consider(d);
+  for (const d of local) consider(d);
+  return Array.from(bySlug.values())
+    .sort((a, b) => new Date(b.downloadedAt || 0).getTime() - new Date(a.downloadedAt || 0).getTime())
+    .slice(0, 60);
+}
+
 interface AppContextValue {
   // Onboarding & Mode
   hasCompletedOnboarding: boolean;
@@ -80,7 +157,9 @@ interface AppContextValue {
     totalPages: number;
     visitedPageToConfirm?: number;
     durationDeltaSeconds?: number;
+    flushNow?: boolean;
   }) => void;
+  flushLibrarySync: () => void;
   recordDownload: (item: Omit<DownloadRecord, 'downloadedAt'>) => void;
   removeDownloadRecord: (slug: string) => void;
 
@@ -121,13 +200,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [library, setLibrary] = useState<LocalLibraryState>(readLocalLibrary);
   const [toastMessage, setToastMessage] = useState('');
   const syncTimerRef = useRef<number | null>(null);
+  const libraryRef = useRef<LocalLibraryState>(library);
   const initialHydrationDoneRef = useRef(false);
+  const skipNextRemoteSyncRef = useRef(false);
+  const activeUidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    libraryRef.current = library;
+  }, [library]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
     window.setTimeout(() => {
       setToastMessage((current) => (current === message ? '' : current));
     }, 2600);
+  }, []);
+
+  const flushLibrarySync = useCallback(() => {
+    if (!activeUidRef.current) return;
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    void syncReaderLibrary(libraryRef.current);
   }, []);
 
   // Apply dark mode class on <html>
@@ -140,7 +235,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
-  // Persist local library for Guest Mode & debounced Firestore sync for signed-in users (Spark-plan friendly)
+  // Persist local library for Guest Mode & fast debounced RTDB sync for signed-in users
   useEffect(() => {
     try {
       localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
@@ -148,26 +243,52 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     if (!user || !initialHydrationDoneRef.current) return;
+    if (skipNextRemoteSyncRef.current) {
+      skipNextRemoteSyncRef.current = false;
+      return;
+    }
     if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
     syncTimerRef.current = window.setTimeout(() => {
-      void syncReaderLibrary(library);
-    }, 1200);
+      syncTimerRef.current = null;
+      void syncReaderLibrary(libraryRef.current);
+    }, 450);
     return () => {
-      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
     };
   }, [library, user]);
 
-  // Subscribe to Firebase Auth session persistence
+  // Flush pending sync cleanly if user closes tab/switches app
+  useEffect(() => {
+    const onPageHide = () => flushLibrarySync();
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+  }, [flushLibrarySync]);
+
+  // Subscribe to Firebase Auth session persistence + live RTDB userLibraries/{uid}
   useEffect(() => {
     let active = true;
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+    let unsubLibrary: (() => void) | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (unsubLibrary) {
+        unsubLibrary();
+        unsubLibrary = null;
+      }
       if (!active) return;
+
       if (!fbUser) {
+        activeUidRef.current = null;
         setUser(null);
         setAuthChecked(true);
         initialHydrationDoneRef.current = true;
         return;
       }
+
+      activeUidRef.current = fbUser.uid;
+
       try {
         const res = await fetchReaderMe();
         if (!active) return;
@@ -181,17 +302,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // ignore
           }
+          skipNextRemoteSyncRef.current = true;
           setLibrary((prev) => ({
             savedSlugs: Array.from(new Set([...(res.savedSlugs ?? []), ...prev.savedSlugs])),
-            readingHistory:
-              (res.readingHistory?.length ?? 0) >= prev.readingHistory.length
-                ? (res.readingHistory ?? [])
-                : prev.readingHistory,
-            downloads:
-              (res.downloads?.length ?? 0) >= prev.downloads.length
-                ? (res.downloads ?? [])
-                : prev.downloads,
+            readingHistory: mergeReadingHistories(prev.readingHistory, res.readingHistory ?? []),
+            downloads: mergeDownloads(prev.downloads, res.downloads ?? []),
           }));
+        }
+
+        // Attach live RTDB listener so Profile/Library/Reader stay synced in real time across tabs/devices
+        if (active) {
+          unsubLibrary = subscribeReaderLibrary(fbUser.uid, (remoteLib) => {
+            if (!active) return;
+            skipNextRemoteSyncRef.current = true;
+            setLibrary((prev) => ({
+              savedSlugs: Array.from(new Set([...remoteLib.savedSlugs, ...prev.savedSlugs])),
+              readingHistory: mergeReadingHistories(prev.readingHistory, remoteLib.readingHistory),
+              downloads: mergeDownloads(prev.downloads, remoteLib.downloads),
+            }));
+          });
         }
       } catch {
         // stay offline-safe
@@ -202,9 +331,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     });
+
     return () => {
       active = false;
-      unsubscribe();
+      if (unsubLibrary) unsubLibrary();
+      unsubscribeAuth();
     };
   }, []);
 
@@ -271,7 +402,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const logout = useCallback(async () => {
+    flushLibrarySync();
     await logoutReader();
+    activeUidRef.current = null;
     setUser(null);
     setIsGuest(true);
     try {
@@ -280,7 +413,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     showToast('সফলভাবে লগআউট হয়েছে');
-  }, [showToast]);
+  }, [flushLibrarySync, showToast]);
 
   const updateName = useCallback(async (name: string) => {
     const updated = await updateReaderProfile(name);
@@ -311,6 +444,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       totalPages: number;
       visitedPageToConfirm?: number;
       durationDeltaSeconds?: number;
+      flushNow?: boolean;
     }) => {
       const now = new Date().toISOString();
       setLibrary((prev) => {
@@ -320,13 +454,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const incomingVisited =
           item.visitedPageToConfirm && item.visitedPageToConfirm >= 1
             ? [item.visitedPageToConfirm]
-            : [];
+            : [currentPage];
         const visitedPages = mergeVisitedPages(existing?.visitedPages, incomingVisited, totalPages);
         const uniqueVisitedCount = visitedPages.length;
-        const progressPercent =
-          uniqueVisitedCount > 0
-            ? Math.min(100, Math.max(0, Math.round((uniqueVisitedCount / totalPages) * 100)))
-            : Math.min(100, Math.max(0, Math.round((currentPage / totalPages) * 100)));
+        const maxSeenPage = Math.max(uniqueVisitedCount, currentPage);
+        const progressPercent = Math.min(
+          100,
+          Math.max(
+            existing?.progressPercent ?? 0,
+            Math.round((maxSeenPage / totalPages) * 100)
+          )
+        );
         const delta = Math.max(0, Math.floor(item.durationDeltaSeconds ?? 0));
         const activeDurationSeconds = (existing?.activeDurationSeconds ?? 0) + delta;
 
@@ -346,11 +484,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         };
 
         const filtered = prev.readingHistory.filter((h) => h.slug !== item.slug);
-        return {
+        const nextState: LocalLibraryState = {
           ...prev,
           readingHistory: [nextEntry, ...filtered].slice(0, 60),
         };
+        libraryRef.current = nextState;
+        return nextState;
       });
+
+      if (item.flushNow && activeUidRef.current) {
+        if (syncTimerRef.current) {
+          window.clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = null;
+        }
+        window.setTimeout(() => {
+          void syncReaderLibrary(libraryRef.current);
+        }, 0);
+      }
     },
     []
   );
@@ -404,6 +554,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         downloads: library.downloads,
         toggleSaved,
         recordReadingProgress,
+        flushLibrarySync,
         recordDownload,
         removeDownloadRecord,
         toastMessage,

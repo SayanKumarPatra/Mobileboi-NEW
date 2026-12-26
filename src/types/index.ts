@@ -84,6 +84,27 @@ export interface AdminStats {
   activeReaders: number;
   totalDownloads: number;
   totalViews: number;
+  totalVisits: number;
+  totalPagesRead: number;
+  booksInProgress: number;
+  booksCompleted: number;
+}
+
+export interface UserReadingProgressSummary {
+  uid: string;
+  name: string;
+  email: string;
+  booksStarted: number;
+  booksInProgress: number;
+  booksCompleted: number;
+  totalPagesRead: number;
+  avgProgressPercent: number;
+  totalDownloads: number;
+  latestBookTitle?: string;
+  latestPage?: number;
+  latestTotalPages?: number;
+  latestProgressPercent?: number;
+  updatedAt: string;
 }
 
 export interface AdminBooksResponse {

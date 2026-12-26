@@ -244,7 +244,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
 
       {/* Minimal Pagination Indicators */}
       {count > 1 && (
-        <div className="mt-3 flex items-center justify-center gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
+        <div className="mt-1.5 flex items-center justify-center gap-1 sm:mt-3 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
           {activeBanners.map((b, i) => {
             const active = i === activeIdx;
             return (
@@ -259,10 +259,10 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                   setPaused(true);
                   setIndex(i);
                 }}
-                className={`h-[7px] rounded-full transition-all duration-200 ease-in-out ${
+                className={`h-[5px] rounded-full transition-all duration-200 ease-in-out sm:h-[7px] ${
                   active
-                    ? 'w-6 bg-[#112440] dark:bg-[#F4C542]'
-                    : 'w-[7px] bg-[#CBD5E1] hover:bg-[#94A3B8] dark:bg-[#334155]'
+                    ? 'w-5 bg-[#112440] sm:w-6 dark:bg-[#F4C542]'
+                    : 'w-[5px] bg-[#CBD5E1] hover:bg-[#94A3B8] sm:w-[7px] dark:bg-[#334155]'
                 }`}
               />
             );

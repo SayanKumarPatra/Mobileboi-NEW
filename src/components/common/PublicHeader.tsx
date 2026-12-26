@@ -82,13 +82,13 @@ export function PublicHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#112440] text-white">
-        <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 md:h-[68px]">
+        <div className="mx-auto flex h-[52px] max-w-[1280px] items-center justify-between gap-2 px-3 sm:h-[62px] sm:gap-4 sm:px-6 md:h-[68px]">
           <Link
             to="/"
-            className="inline-flex min-w-0 shrink-0 items-center rounded-[13px] py-1 focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex min-w-0 shrink-0 items-center rounded-[11px] py-0.5 focus-visible:outline-2 focus-visible:outline-white sm:py-1"
             aria-label={`${settings.siteName} হোম পেজ`}
           >
-            <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
+            <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" compact />
           </Link>
 
           <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-6 lg:gap-7 md:flex">
@@ -118,19 +118,19 @@ export function PublicHeader() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <PWAInstallButton variant="pill" />
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label={hasUnread ? 'নতুন নোটিফিকেশন দেখুন' : 'নোটিফিকেশন দেখুন'}
-              className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-[13px] border border-white/15 bg-[#233C5E]/85 text-white shadow-[0_2px_8px_rgba(0,0,0,0.16)] transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
+              className="relative inline-flex h-[36px] w-[36px] items-center justify-center rounded-[10px] border border-white/15 bg-[#233C5E]/85 text-white shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.96] sm:h-[42px] sm:w-[42px] sm:rounded-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <Bell className="h-[22px] w-[22px]" strokeWidth={1.85} />
+              <Bell className="h-[18px] w-[18px] sm:h-[21px] sm:w-[21px]" strokeWidth={1.85} />
               {hasUnread && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#F4C542] ring-2 ring-[#112440]"
+                  className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#F4C542] ring-2 ring-[#112440] sm:top-2.5 sm:right-2.5 sm:h-2 sm:w-2"
                 />
               )}
             </button>
@@ -138,9 +138,9 @@ export function PublicHeader() {
             <Link
               to={user ? '/profile' : '/auth'}
               aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
-              className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[13px] bg-white px-2.5 text-[#112440] shadow-[0_2px_8px_rgba(0,0,0,0.16)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
+              className="inline-flex h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-[10px] bg-white px-2 text-[#112440] shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:h-[42px] sm:min-w-[42px] sm:gap-2 sm:rounded-[13px] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <CircleUserRound className="h-[23px] w-[23px] shrink-0" strokeWidth={1.9} />
+              <CircleUserRound className="h-[19px] w-[19px] shrink-0 sm:h-[22px] sm:w-[22px]" strokeWidth={1.9} />
               <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">
                 {user ? user.name.split(' ')[0] : 'লগইন'}
               </span>

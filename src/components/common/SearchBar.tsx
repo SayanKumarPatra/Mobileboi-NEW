@@ -122,10 +122,10 @@ export function SearchBar({
         onSubmit={handleFormSubmit}
         role="search"
         aria-label={ariaLabel}
-        className={`flex h-[50px] w-full items-center gap-2 rounded-[15px] pl-3.5 pr-1.5 transition-all duration-200 ease-in-out sm:h-[52px] sm:gap-2.5 sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
+        className={`flex h-[40px] w-full items-center gap-1.5 rounded-[12px] pl-3 pr-1 transition-all duration-200 ease-in-out sm:h-[50px] sm:gap-2.5 sm:rounded-[15px] sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
       >
         <Search
-          className="h-[20px] w-[20px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+          className="h-[16px] w-[16px] shrink-0 text-[#64748B] sm:h-[20px] sm:w-[20px] dark:text-[#94A3B8]"
           strokeWidth={1.9}
           aria-hidden="true"
         />
@@ -151,7 +151,7 @@ export function SearchBar({
           aria-label={ariaLabel}
           aria-expanded={hasDropdownContent}
           aria-controls={hasDropdownContent ? listboxId : undefined}
-          className={`h-full min-w-0 flex-1 appearance-none bg-transparent text-[14px] leading-[1.4] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 sm:text-[15px] ${
+          className={`h-full min-w-0 flex-1 appearance-none bg-transparent text-[12.5px] leading-[1.35] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 sm:text-[15px] ${
             surface === 'navy'
               ? 'text-[#0B192C] placeholder:text-[#64748B]'
               : 'text-[#0B192C] placeholder:text-[#64748B] dark:text-white dark:placeholder:text-[#94A3B8]'
@@ -163,13 +163,13 @@ export function SearchBar({
             type="button"
             onClick={handleClear}
             aria-label="খোঁজার লেখা মুছুন"
-            className={`inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[10px] transition-all duration-150 active:scale-[0.95] ${
+            className={`inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] transition-all duration-150 active:scale-[0.95] sm:h-[40px] sm:w-[40px] sm:rounded-[10px] ${
               surface === 'navy'
                 ? 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#101828]'
                 : 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#101828] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white'
             }`}
           >
-            <X className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            <X className="h-[15px] w-[15px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.9} />
           </button>
         )}
 
@@ -181,7 +181,7 @@ export function SearchBar({
               onFilterClick();
             }}
             aria-label={filterAriaLabel}
-            className={`relative inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[10px] transition-all duration-150 active:scale-[0.95] ${
+            className={`relative inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] transition-all duration-150 active:scale-[0.95] sm:h-[40px] sm:w-[40px] sm:rounded-[10px] ${
               filterActive
                 ? 'bg-[#112440]/10 text-[#112440] dark:bg-[#F4C542]/20 dark:text-[#F4C542]'
                 : surface === 'navy'
@@ -189,11 +189,11 @@ export function SearchBar({
                   : 'text-[#112440] hover:bg-[#F5F7FA] dark:text-[#E2E8F0] dark:hover:bg-white/10'
             }`}
           >
-            <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={1.9} />
+            <SlidersHorizontal className="h-[16px] w-[16px] sm:h-[19px] sm:w-[19px]" strokeWidth={1.9} />
             {filterActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#F4C542]"
+                className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#F4C542] sm:top-2 sm:right-2"
               />
             )}
           </button>

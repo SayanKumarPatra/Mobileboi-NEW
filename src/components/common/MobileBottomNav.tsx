@@ -27,11 +27,11 @@ interface MobileBottomNavProps {
   hideAt?: 'md' | 'lg';
 }
 
-// Geometry constants matching the reference floating pill + liquid wave crest
-const CONTAINER_H = 98;
-const PILL_TOP = 24;
-const PILL_H = 74;
-const PILL_R = PILL_H / 2;
+// Compact flush-bottom geometry with smooth liquid center wave crest
+const CONTAINER_H = 78;
+const PILL_TOP = 20;
+const PILL_H = 58;
+const TOP_R = 20;
 const CREST_Y = 2;
 
 // Spring physics constants (spec: stiffness 380, damping 30, mass 0.8)
@@ -84,14 +84,14 @@ function createLensDisplacementMap(size = 128): string {
   return canvas.toDataURL('image/png');
 }
 
-/** Builds one seamless SVG path for the floating stadium pill + rising liquid center wave. */
+/** Builds one seamless SVG path for a full-width flush-bottom bar + rising liquid center wave. */
 function buildLiquidBarPath(width: number): { full: string; topRim: string; waveHalf: number } {
   const w = Math.max(240, width);
   const cx = w / 2;
-  const hw = Math.min(58, Math.max(48, w * 0.16));
+  const hw = Math.min(48, Math.max(40, w * 0.135));
   const top = PILL_TOP;
   const bottom = CONTAINER_H;
-  const r = PILL_R;
+  const r = TOP_R;
 
   const xL = cx - hw;
   const xR = cx + hw;
@@ -101,24 +101,26 @@ function buildLiquidBarPath(width: number): { full: string; topRim: string; wave
   const c1R = cx + hw * 0.61;
 
   const full = [
-    `M ${r} ${bottom}`,
+    `M 0 ${bottom}`,
+    `L 0 ${top + r}`,
     `A ${r} ${r} 0 0 1 ${r} ${top}`,
     `L ${xL.toFixed(2)} ${top}`,
     `C ${c1L.toFixed(2)} ${top} ${c2L.toFixed(2)} ${CREST_Y} ${cx.toFixed(2)} ${CREST_Y}`,
     `C ${c2R.toFixed(2)} ${CREST_Y} ${c1R.toFixed(2)} ${top} ${xR.toFixed(2)} ${top}`,
     `L ${(w - r).toFixed(2)} ${top}`,
-    `A ${r} ${r} 0 0 1 ${(w - r).toFixed(2)} ${bottom}`,
+    `A ${r} ${r} 0 0 1 ${w} ${top + r}`,
+    `L ${w} ${bottom}`,
     'Z',
   ].join(' ');
 
   const topRim = [
-    `M ${(r * 0.35).toFixed(2)} ${(top + r * 0.45).toFixed(2)}`,
+    `M 0.8 ${(top + r).toFixed(2)}`,
     `A ${r} ${r} 0 0 1 ${r} ${top}`,
     `L ${xL.toFixed(2)} ${top}`,
     `C ${c1L.toFixed(2)} ${top} ${c2L.toFixed(2)} ${CREST_Y} ${cx.toFixed(2)} ${CREST_Y}`,
     `C ${c2R.toFixed(2)} ${CREST_Y} ${c1R.toFixed(2)} ${top} ${xR.toFixed(2)} ${top}`,
     `L ${(w - r).toFixed(2)} ${top}`,
-    `A ${r} ${r} 0 0 1 ${(w - r * 0.35).toFixed(2)} ${(top + r * 0.45).toFixed(2)}`,
+    `A ${r} ${r} 0 0 1 ${(w - 0.8).toFixed(2)} ${(top + r).toFixed(2)}`,
   ].join(' ');
 
   return { full, topRim, waveHalf: hw };
@@ -272,6 +274,8 @@ interface SpringState {
   vy: number;
   targetY: number;
   opacity: number;
+  vOpacity: number;
+  targetOpacity: number;
 }
 
 export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBottomNavProps) {
@@ -341,48 +345,70 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   }, [items, pathname, search]);
 
   const tabWidth = barWidth / Math.max(1, itemCount);
-  const centerBtnSize = barWidth < 332 ? 50 : barWidth < 368 ? 55 : 58;
-  const centerBtnTop = barWidth < 332 ? 10 : barWidth < 368 ? 7.5 : 6;
+  const centerBtnSize = barWidth < 332 ? 42 : barWidth < 368 ? 44 : 46;
+  const centerBtnTop = barWidth < 332 ? 7 : barWidth < 368 ? 6 : 5;
   const isCompact = barWidth < 338;
 
+  // Only the 4 outer tabs (2 left, 2 right) host the sliding Liquid Glass lens
+  const sideIndices = useMemo(
+    () => items.map((item, idx) => (item.isCenter ? -1 : idx)).filter((idx) => idx >= 0),
+    [items],
+  );
+  const isCenterActive = Boolean(items[activeIndex]?.isCenter);
+
   const restLensW = useMemo(
-    () => Math.min(84, Math.max(58, tabWidth * 1.04)),
+    () => Math.min(74, Math.max(50, tabWidth * 0.96)),
     [tabWidth],
   );
-  const restLensH = 64;
-  const dragLensH = 72;
+  const restLensH = 46;
+  const dragLensH = 52;
 
   const getTabCenterX = useCallback(
     (index: number) => (index + 0.5) * tabWidth,
     [tabWidth],
   );
 
-  const getLensTopForState = useCallback(
-    (centerX: number, dragging: boolean) => {
-      if (dragging) return PILL_TOP + 2; // Lifts slightly like a convex droplet riding the glass
-      const barMid = barWidth / 2;
-      const distFromCenter = Math.abs(centerX - barMid);
-      const centerInfluence = Math.max(0, 1 - distFromCenter / (tabWidth * 0.72));
-      // Over regular tabs sit nicely centered inside the 74px pill; gently rise when over center wave
-      return PILL_TOP + (PILL_H - restLensH) / 2 - centerInfluence * 4.5;
+  const findNearestSideIndex = useCallback(
+    (rawX: number) => {
+      if (sideIndices.length === 0) return 0;
+      let best = sideIndices[0];
+      let bestDist = Infinity;
+      for (const idx of sideIndices) {
+        const d = Math.abs(getTabCenterX(idx) - rawX);
+        if (d < bestDist) {
+          bestDist = d;
+          best = idx;
+        }
+      }
+      return best;
     },
-    [barWidth, tabWidth],
+    [getTabCenterX, sideIndices],
   );
 
+  const getLensTopForState = useCallback(
+    (dragging: boolean) =>
+      dragging ? PILL_TOP + 2 : PILL_TOP + (PILL_H - restLensH) / 2,
+    [],
+  );
+
+  const initialLensIndex = isCenterActive ? (sideIndices[0] ?? 0) : activeIndex;
+
   const springRef = useRef<SpringState>({
-    x: getTabCenterX(activeIndex),
+    x: getTabCenterX(initialLensIndex),
     vx: 0,
-    targetX: getTabCenterX(activeIndex),
+    targetX: getTabCenterX(initialLensIndex),
     w: restLensW,
     vw: 0,
     targetW: restLensW,
     h: restLensH,
     vh: 0,
     targetH: restLensH,
-    y: getLensTopForState(getTabCenterX(activeIndex), false),
+    y: getLensTopForState(false),
     vy: 0,
-    targetY: getLensTopForState(getTabCenterX(activeIndex), false),
-    opacity: 1,
+    targetY: getLensTopForState(false),
+    opacity: isCenterActive ? 0 : 1,
+    vOpacity: 0,
+    targetOpacity: isCenterActive ? 0 : 1,
   });
 
   const rafRef = useRef<number | null>(null);
@@ -421,9 +447,20 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     const left = s.x - s.w / 2;
     const top = s.y;
 
+    // Smoothly fade the glass out when passing over the middle Library button so center stays completely clear
+    const barMid = barWidth / 2;
+    const distFromCenter = Math.abs(s.x - barMid);
+    const centerClearMask = Math.max(
+      0,
+      Math.min(1, (distFromCenter - tabWidth * 0.34) / (tabWidth * 0.42)),
+    );
+    const effectiveOpacity = Math.max(0, Math.min(1, s.opacity * centerClearMask));
+    const popScale = 0.88 + 0.12 * Math.max(0, Math.min(1, s.opacity));
+
     lens.style.width = `${s.w.toFixed(2)}px`;
     lens.style.height = `${s.h.toFixed(2)}px`;
-    lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
+    lens.style.opacity = effectiveOpacity.toFixed(3);
+    lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0) scale(${popScale.toFixed(3)})`;
 
     // Keep cloned mirror locked pixel-for-pixel directly over the real nav strip beneath
     mirror.style.transform = `translate3d(${(-left).toFixed(2)}px, ${(-top).toFixed(2)}px, 0)`;
@@ -468,6 +505,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         s.vh = 0;
         s.y = s.targetY;
         s.vy = 0;
+        s.opacity = s.targetOpacity;
+        s.vOpacity = 0;
         applyLensDOM();
         rafRef.current = null;
         return;
@@ -489,6 +528,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       [s.w, s.vw] = integrate(s.w, s.vw, s.targetW, 420, 32);
       [s.h, s.vh] = integrate(s.h, s.vh, s.targetH, 420, 32);
       [s.y, s.vy] = integrate(s.y, s.vy, s.targetY, 390, 30);
+      [s.opacity, s.vOpacity] = integrate(s.opacity, s.vOpacity, s.targetOpacity, 460, 34);
 
       applyLensDOM();
 
@@ -497,7 +537,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         Math.abs(s.vx) < 0.4 &&
         Math.abs(s.w - s.targetW) < 0.15 &&
         Math.abs(s.h - s.targetH) < 0.15 &&
-        Math.abs(s.y - s.targetY) < 0.15;
+        Math.abs(s.y - s.targetY) < 0.15 &&
+        Math.abs(s.opacity - s.targetOpacity) < 0.008;
 
       if (settled && !isDrag) {
         s.x = s.targetX;
@@ -508,6 +549,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         s.vh = 0;
         s.y = s.targetY;
         s.vy = 0;
+        s.opacity = s.targetOpacity;
+        s.vOpacity = 0;
         applyLensDOM();
         rafRef.current = null;
         return;
@@ -519,17 +562,30 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     rafRef.current = requestAnimationFrame(step);
   }, [applyLensDOM, reducedMotion]);
 
-  // Sync lens smoothly whenever route or viewport width changes
+  // Sync lens strictly to the 4 side tabs; smoothly hide when center Library tab is active
   useEffect(() => {
     if (pointerStateRef.current.dragging) return;
-    const cx = getTabCenterX(activeIndex);
     const s = springRef.current;
-    s.targetX = cx;
-    s.targetW = restLensW;
-    s.targetH = restLensH;
-    s.targetY = getLensTopForState(cx, false);
+    if (isCenterActive) {
+      s.targetOpacity = 0;
+      s.targetW = restLensW * 0.94;
+      s.targetH = restLensH - 4;
+      s.targetY = getLensTopForState(false);
+    } else {
+      const cx = getTabCenterX(activeIndex);
+      if (s.opacity < 0.08) {
+        // Bloom directly onto the newly selected side tab without sliding across the center button
+        s.x = cx;
+        s.vx = 0;
+      }
+      s.targetX = cx;
+      s.targetW = restLensW;
+      s.targetH = restLensH;
+      s.targetY = getLensTopForState(false);
+      s.targetOpacity = 1;
+    }
     startSpringLoop();
-  }, [activeIndex, getTabCenterX, getLensTopForState, restLensW, startSpringLoop]);
+  }, [activeIndex, getLensTopForState, getTabCenterX, isCenterActive, restLensW, startSpringLoop]);
 
   // Initial DOM paint & cleanup
   useEffect(() => {
@@ -570,13 +626,22 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       ps.dragging = false;
       ps.suppressClick = false;
 
-      // Subtle tactile expansion on initial touch (120–160ms spring)
-      const s = springRef.current;
-      s.targetW = restLensW * 1.1;
-      s.targetH = restLensH + 3;
-      startSpringLoop();
+      // Subtle tactile expansion on initial touch (skip if center tab is pressed)
+      const touchedIdx = Math.max(0, Math.min(itemCount - 1, Math.floor(localX / tabWidth)));
+      if (!items[touchedIdx]?.isCenter) {
+        const s = springRef.current;
+        if (s.opacity < 0.08) {
+          s.x = getTabCenterX(touchedIdx);
+          s.vx = 0;
+          s.targetX = s.x;
+        }
+        s.targetW = restLensW * 1.1;
+        s.targetH = restLensH + 3;
+        s.targetOpacity = 1;
+        startSpringLoop();
+      }
     },
-    [restLensW, startSpringLoop],
+    [getTabCenterX, itemCount, items, restLensW, startSpringLoop, tabWidth],
   );
 
   const handlePointerMove = useCallback(
@@ -596,12 +661,17 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
           ps.active = false;
           ps.pointerId = null;
-          const cx = getTabCenterX(activeIndex);
           const s = springRef.current;
-          s.targetX = cx;
-          s.targetW = restLensW;
-          s.targetH = restLensH;
-          s.targetY = getLensTopForState(cx, false);
+          if (isCenterActive) {
+            s.targetOpacity = 0;
+          } else {
+            const cx = getTabCenterX(activeIndex);
+            s.targetX = cx;
+            s.targetW = restLensW;
+            s.targetH = restLensH;
+            s.targetY = getLensTopForState(false);
+            s.targetOpacity = 1;
+          }
           startSpringLoop();
           return;
         }
@@ -636,22 +706,24 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       s.targetX = clampedX;
       s.targetW = dynamicW;
       s.targetH = dynamicH;
-      s.targetY = getLensTopForState(clampedX, true);
+      s.targetY = getLensTopForState(true);
+      s.targetOpacity = 1;
 
-      const nearest = Math.max(0, Math.min(itemCount - 1, Math.floor(clampedX / tabWidth)));
-      setHoveredIndex(nearest);
+      // Only highlight the 4 side tabs; never place the glass indicator on the center button
+      const nearestSide = findNearestSideIndex(clampedX);
+      setHoveredIndex(nearestSide);
 
       startSpringLoop();
     },
     [
       activeIndex,
       clampWithRubberBand,
+      findNearestSideIndex,
       getLensTopForState,
       getTabCenterX,
-      itemCount,
+      isCenterActive,
       restLensW,
       startSpringLoop,
-      tabWidth,
     ],
   );
 
@@ -677,44 +749,54 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       setIsDraggingState(false);
       setHoveredIndex(null);
 
-      let targetIndex = activeIndex;
-      if (wasDragging && !cancelled) {
-        // Project slightly using finger velocity for natural flick navigation
-        const projectedX = springRef.current.targetX + vx * 0.085;
-        targetIndex = Math.max(0, Math.min(itemCount - 1, Math.floor(projectedX / tabWidth)));
-      }
-
-      const cx = getTabCenterX(targetIndex);
       const s = springRef.current;
-      s.targetX = cx;
-      s.targetW = restLensW;
-      s.targetH = restLensH;
-      s.targetY = getLensTopForState(cx, false);
-      startSpringLoop();
 
       if (wasDragging && !cancelled) {
+        // Snap strictly to the nearest of the 4 outer side tabs (never onto center Library)
+        const projectedX = s.targetX + vx * 0.085;
+        const targetIndex = findNearestSideIndex(projectedX);
+        const cx = getTabCenterX(targetIndex);
+        s.targetX = cx;
+        s.targetW = restLensW;
+        s.targetH = restLensH;
+        s.targetY = getLensTopForState(false);
+        s.targetOpacity = 1;
+        startSpringLoop();
+
         const target = items[targetIndex];
         if (target && targetIndex !== activeIndex) {
           navigate(target.to);
         }
-        // Reset click suppression on next tick so trailing click doesn't double-fire
         window.setTimeout(() => {
           pointerStateRef.current.suppressClick = false;
         }, 60);
-      } else if (cancelled) {
-        pointerStateRef.current.suppressClick = false;
+      } else {
+        if (isCenterActive) {
+          s.targetOpacity = 0;
+        } else {
+          const cx = getTabCenterX(activeIndex);
+          s.targetX = cx;
+          s.targetW = restLensW;
+          s.targetH = restLensH;
+          s.targetY = getLensTopForState(false);
+          s.targetOpacity = 1;
+        }
+        startSpringLoop();
+        if (cancelled) {
+          pointerStateRef.current.suppressClick = false;
+        }
       }
     },
     [
       activeIndex,
+      findNearestSideIndex,
       getLensTopForState,
       getTabCenterX,
-      itemCount,
+      isCenterActive,
       items,
       navigate,
       restLensW,
       startSpringLoop,
-      tabWidth,
     ],
   );
 
@@ -734,8 +816,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         const isHighlighted = isMirror && hoveredIndex === index && isDraggingState;
         const visualActive = active || isHighlighted;
 
-        const labelClass = `mt-[4px] whitespace-nowrap leading-[1.15] transition-colors duration-200 ${
-          isCompact ? 'text-[10.5px]' : 'text-[11.5px]'
+        const labelClass = `mt-[2px] whitespace-nowrap leading-[1.12] transition-colors duration-200 ${
+          isCompact ? 'text-[10px]' : 'text-[10.5px]'
         } ${
           visualActive
             ? 'font-bold text-[#1428C9] dark:text-[#93B4FF]'
@@ -762,12 +844,12 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                 {renderItemIcon(
                   item,
                   active,
-                  barWidth < 332 ? 'h-[26px] w-[26px]' : 'h-[30px] w-[30px]',
+                  barWidth < 332 ? 'h-[22px] w-[22px]' : 'h-[24px] w-[24px]',
                 )}
               </span>
               <span
-                className={`absolute inset-x-0 bottom-[12px] text-center whitespace-nowrap leading-[1.15] transition-colors duration-200 ${
-                  isCompact ? 'text-[10.5px]' : 'text-[11.5px]'
+                className={`absolute inset-x-0 bottom-[8px] text-center whitespace-nowrap leading-[1.12] transition-colors duration-200 ${
+                  isCompact ? 'text-[10px]' : 'text-[10.5px]'
                 } ${
                   visualActive
                     ? 'font-bold text-[#1428C9] dark:text-[#93B4FF]'
@@ -799,14 +881,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                     e.preventDefault();
                     return;
                   }
-                  const cx = getTabCenterX(index);
-                  springRef.current.targetX = cx;
-                  springRef.current.targetW = restLensW;
-                  springRef.current.targetH = restLensH;
-                  springRef.current.targetY = getLensTopForState(cx, false);
+                  // Hide the sliding glass smoothly when switching to the center Library button
+                  springRef.current.targetOpacity = 0;
                   startSpringLoop();
                 }}
-                className="group relative flex h-full min-h-[44px] w-full min-w-[44px] flex-col items-center select-none focus-visible:rounded-[28px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#1736E8]"
+                className="group relative flex h-full min-h-[44px] w-full min-w-[44px] flex-col items-center select-none focus-visible:rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#1736E8]"
               >
                 {content}
               </Link>
@@ -815,15 +894,15 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         }
 
         const inner = (
-          <span className="absolute inset-x-0 bottom-[12px] flex flex-col items-center">
+          <span className="absolute inset-x-0 bottom-[8px] flex flex-col items-center">
             <span
-              className={`flex h-[25px] w-[25px] items-center justify-center transition-colors duration-200 ${
+              className={`flex h-[21px] w-[21px] items-center justify-center transition-colors duration-200 ${
                 visualActive
                   ? 'text-[#1736E8] dark:text-[#93B4FF]'
                   : 'text-[#50586A] dark:text-[#CBD5E1]'
               }`}
             >
-              {renderItemIcon(item, visualActive, 'h-[24px] w-[24px]')}
+              {renderItemIcon(item, visualActive, 'h-[20px] w-[20px]')}
             </span>
             <span className={labelClass}>{item.label}</span>
           </span>
@@ -850,10 +929,16 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                   return;
                 }
                 const cx = getTabCenterX(index);
-                springRef.current.targetX = cx;
-                springRef.current.targetW = restLensW;
-                springRef.current.targetH = restLensH;
-                springRef.current.targetY = getLensTopForState(cx, false);
+                const s = springRef.current;
+                if (s.opacity < 0.08) {
+                  s.x = cx;
+                  s.vx = 0;
+                }
+                s.targetX = cx;
+                s.targetW = restLensW;
+                s.targetH = restLensH;
+                s.targetY = getLensTopForState(false);
+                s.targetOpacity = 1;
                 startSpringLoop();
               }}
               className="group relative flex h-full min-h-[44px] w-full min-w-[44px] items-end justify-center select-none transition-transform duration-150 ease-out active:scale-[0.95] focus-visible:rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#1736E8]"
@@ -946,7 +1031,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   return (
     <nav
       aria-label={ariaLabel}
-      className={`mb-liquid-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 px-[12px] pb-[calc(12px+env(safe-area-inset-bottom))] ${hideClass}`}
+      className={`mb-liquid-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 p-0 ${hideClass}`}
     >
       {/* Hidden SVG Optical Refraction + Subtle Chromatic Dispersion Filter */}
       {useSvgRefraction && dispMapUrl && (
@@ -1027,14 +1112,14 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         </svg>
       )}
 
-      {/* Floating pill container with soft diffused shadow & pointer gesture handling */}
+      {/* Flush-bottom compact bar container with soft upward shadow & pointer gesture handling */}
       <div
         ref={containerRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishGesture(e, false)}
         onPointerCancel={(e) => finishGesture(e, true)}
-        className="pointer-events-auto relative mx-auto w-full max-w-[460px] touch-pan-y select-none drop-shadow-[0_12px_28px_rgba(35,51,125,0.18)] dark:drop-shadow-[0_14px_30px_rgba(0,0,0,0.48)]"
+        className="pointer-events-auto relative w-full touch-pan-y select-none drop-shadow-[0_-6px_18px_rgba(35,51,125,0.12)] dark:drop-shadow-[0_-6px_20px_rgba(0,0,0,0.45)]"
         style={{ height: `${CONTAINER_H}px` }}
       >
         {/* Base Layer: Unified Milky Glass Bar + Wave */}
@@ -1098,6 +1183,13 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
           <div className="mb-liquid-lens-caustic pointer-events-none absolute inset-x-[12%] bottom-[2px] h-[28%] rounded-full" />
         </div>
       </div>
+
+      {/* Seamless frosted safe-area filler for devices with bottom gesture bar (zero gap) */}
+      <div
+        aria-hidden="true"
+        className="mb-liquid-pill-glass pointer-events-none w-full"
+        style={{ height: 'env(safe-area-inset-bottom, 0px)' }}
+      />
     </nav>
   );
 }

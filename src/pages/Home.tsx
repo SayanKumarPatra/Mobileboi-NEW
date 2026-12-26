@@ -304,25 +304,28 @@ export function Home() {
       });
     }
 
-    if (items.length === 0) return null;
+    const visibleItems = items.slice(0, 4);
+    if (visibleItems.length === 0) return null;
 
     return (
-      <nav aria-label="দ্রুত নেভিগেশন" className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div className="flex gap-[10px]">
-          {items.map((item) => {
+      <nav aria-label="দ্রুত নেভিগেশন">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const inner = (
               <>
-                <span className={`flex h-[32px] w-[32px] items-center justify-center ${item.iconClass}`}>
-                  <Icon className="h-[25px] w-[25px]" strokeWidth={1.9} />
+                <span
+                  className={`flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-white/70 sm:h-[30px] sm:w-[30px] dark:bg-white/10 ${item.iconClass}`}
+                >
+                  <Icon className="h-[16px] w-[16px] sm:h-[19px] sm:w-[19px]" strokeWidth={2} />
                 </span>
-                <span className="w-full truncate text-center text-[12px] font-semibold leading-[1.3] text-[#101828] dark:text-[#E2E8F0]">
+                <span className="w-full truncate text-center text-[10.5px] font-semibold leading-[1.2] text-[#101828] sm:text-[12px] dark:text-[#E2E8F0]">
                   {item.label}
                 </span>
               </>
             );
 
-            const cls = `group flex h-[80px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[16px] border px-1.5 py-2 shadow-[0_2px_8px_rgba(17,36,64,0.04)] transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_6px_16px_rgba(17,36,64,0.08)] active:scale-[0.96] sm:h-[84px] sm:w-[88px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${item.tileClass}`;
+            const cls = `group flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-[11px] border px-1 py-1.5 shadow-[0_1px_4px_rgba(17,36,64,0.04)] transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.08)] active:scale-[0.96] sm:min-h-[66px] sm:gap-1.5 sm:rounded-[14px] sm:px-2 sm:py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${item.tileClass}`;
 
             if (item.onClick) {
               return (
@@ -347,7 +350,7 @@ export function Home() {
     switch (id) {
       case 'banners':
         return (
-          <div key="banners" className="space-y-4">
+          <div key="banners" className="space-y-2.5 sm:space-y-4">
             {homeData && homeData.banners.length > 0 && (
               <BannerCarousel banners={homeData.banners} />
             )}
@@ -360,21 +363,21 @@ export function Home() {
         if (!latestProgress) return null;
         return (
           <section key="continueReading" aria-label="পড়া চালিয়ে যান">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="mb-section-title">পড়া চালিয়ে যান</h2>
+            <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
+              <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">পড়া চালিয়ে যান</h2>
               <Link
                 to="/library?tab=reading"
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
               >
                 <span>সব দেখুন</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
               </Link>
             </div>
 
-            <div className="mb-card flex items-center gap-3.5 rounded-[18px] p-3.5 sm:gap-4 sm:p-4">
+            <div className="mb-card flex items-center gap-2.5 rounded-[14px] p-2.5 sm:gap-4 sm:rounded-[18px] sm:p-4">
               <Link
                 to={`/read/${encodeURIComponent(latestProgress.slug)}`}
-                className="aspect-[2/3] w-[62px] shrink-0 overflow-hidden rounded-[10px] border border-[#E2E8F0]/70 bg-[#F5F7FA] sm:w-[70px] dark:border-[#24395A] dark:bg-[#0F1D32]"
+                className="aspect-[2/3] w-[46px] shrink-0 overflow-hidden rounded-[8px] border border-[#E2E8F0]/70 bg-[#F5F7FA] sm:w-[70px] sm:rounded-[10px] dark:border-[#24395A] dark:bg-[#0F1D32]"
               >
                 <img
                   src={latestProgress.coverUrl}
@@ -385,15 +388,15 @@ export function Home() {
               </Link>
 
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-[16px] font-bold leading-[1.4] text-[#101828] sm:text-[17.5px] dark:text-white">
+                <h3 className="truncate text-[13.5px] font-bold leading-[1.3] text-[#101828] sm:text-[17.5px] sm:leading-[1.4] dark:text-white">
                   {latestProgress.title}
                 </h3>
-                <p className="mt-0.5 truncate text-[13px] leading-[1.45] text-[#64748B] dark:text-[#94A3B8]">
+                <p className="mt-0.5 truncate text-[11.5px] leading-[1.3] text-[#64748B] sm:text-[13px] sm:leading-[1.45] dark:text-[#94A3B8]">
                   {latestProgress.author}
                 </p>
 
                 <div
-                  className="mt-2.5 h-[6px] overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]"
+                  className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-[#E2E8F0] sm:mt-2.5 sm:h-[6px] dark:bg-[#24395A]"
                   role="progressbar"
                   aria-valuenow={progressPercent}
                   aria-valuemin={0}
@@ -405,7 +408,7 @@ export function Home() {
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-[1.4] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+                <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[10.5px] leading-[1.3] text-[#64748B] tabular-nums sm:mt-2 sm:gap-x-1.5 sm:text-[12px] sm:leading-[1.4] dark:text-[#94A3B8]">
                   <span className="whitespace-nowrap font-semibold text-[#112440] dark:text-[#F4C542]">
                     {toBengaliNumber(progressPercent)}% পড়া হয়েছে
                   </span>
@@ -426,9 +429,9 @@ export function Home() {
                 to={`/read/${encodeURIComponent(latestProgress.slug)}`}
                 aria-label="পড়া চালিয়ে যান"
                 title="পড়া চালিয়ে যান"
-                className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[12px] bg-[#112440] text-white shadow-[0_2px_8px_rgba(17,36,64,0.18)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:h-[48px] sm:w-[48px]"
+                className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#112440] text-white shadow-[0_2px_6px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:h-[48px] sm:w-[48px] sm:rounded-[12px]"
               >
-                <BookOpen className="h-[22px] w-[22px]" strokeWidth={1.9} />
+                <BookOpen className="h-[18px] w-[18px] sm:h-[22px] sm:w-[22px]" strokeWidth={1.9} />
               </Link>
             </div>
           </section>
@@ -437,20 +440,20 @@ export function Home() {
       case 'popular':
         if (!homeData || homeData.popularBooks.length === 0) return null;
         return (
-          <div key="popular" className="space-y-6">
+          <div key="popular" className="space-y-3 sm:space-y-6">
             <section aria-label="জনপ্রিয় বই">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="mb-section-title">জনপ্রিয় বই</h2>
+              <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
+                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">জনপ্রিয় বই</h2>
                 <Link
                   to="/explore?sort=popular"
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                  className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                 >
                   <span>সব দেখুন</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                 </Link>
               </div>
 
-              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
+              <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-0.5 sm:gap-3 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-5">
                 {homeData.popularBooks.slice(0, 6).map((book) => (
                   <div key={book.id} className="md:hidden">
                     <BookCard book={book} variant="carousel" />
@@ -465,31 +468,31 @@ export function Home() {
             </section>
 
             {/* Subject-wise Books — Exact 6 Category Shortcuts (3×2 mobile grid) */}
-            <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-20">
-              <div className="mb-[14px] flex items-center justify-between gap-2">
-                <h2 className="mb-section-title">বিষয়ভিত্তিক বই</h2>
+            <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-16">
+              <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-[14px]">
+                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">বিষয়ভিত্তিক বই</h2>
                 <Link
                   to="/explore"
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                  className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                 >
                   <span>সব দেখুন</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:grid-cols-6">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 lg:grid-cols-6">
                 {SUBJECT_CATEGORIES.map((cat) => (
                   <Link
                     key={cat.id}
                     to={cat.to}
-                    className={`group flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] border border-[#DCE3ED] px-1.5 py-2 text-center transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.07)] active:scale-[0.97] min-[375px]:flex-row min-[375px]:justify-start min-[375px]:text-left sm:min-h-[60px] sm:gap-2.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] ${cat.cardBgClass}`}
+                    className={`group flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] border border-[#DCE3ED] px-1.5 py-1.5 text-center transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.07)] active:scale-[0.97] min-[375px]:flex-row min-[375px]:justify-start min-[375px]:text-left sm:min-h-[60px] sm:gap-2.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] ${cat.cardBgClass}`}
                   >
                     <span
-                      className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] transition-transform duration-150 group-hover:scale-105 sm:h-[36px] sm:w-[36px] ${cat.iconBgClass} ${cat.iconColorClass}`}
+                      className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[8px] transition-transform duration-150 group-hover:scale-105 sm:h-[36px] sm:w-[36px] sm:rounded-[10px] ${cat.iconBgClass} ${cat.iconColorClass}`}
                     >
-                      {cat.renderIcon('h-[19px] w-[19px] sm:h-[22px] sm:w-[22px]')}
+                      {cat.renderIcon('h-[15px] w-[15px] sm:h-[22px] sm:w-[22px]')}
                     </span>
-                    <span className="line-clamp-2 min-w-0 flex-1 text-[11px] font-semibold leading-[1.3] text-[#101828] sm:text-[13px] dark:text-[#F1F5F9]">
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] font-semibold leading-[1.22] text-[#101828] sm:text-[13px] sm:leading-[1.3] dark:text-[#F1F5F9]">
                       {cat.label}
                     </span>
                   </Link>
@@ -504,21 +507,21 @@ export function Home() {
       case 'newBooks':
         if (!homeData || datedNewBooks.length === 0) return null;
         return (
-          <section key="newBooks" aria-label="নতুন যোগ হওয়া বই" className="space-y-4">
+          <section key="newBooks" aria-label="নতুন যোগ হওয়া বই" className="space-y-2.5 sm:space-y-4">
             <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
             <div>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="mb-section-title">নতুন যোগ হওয়া বই</h2>
+              <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
+                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">নতুন যোগ হওয়া বই</h2>
                 <Link
                   to="/explore?sort=latest"
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] dark:text-[#F4C542]"
+                  className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                 >
                   <span>সব দেখুন</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={1.9} />
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                 {datedNewBooks.slice(0, 6).map((book) => (
                   <BookCard key={book.id} book={book} variant="grid" />
                 ))}
@@ -531,8 +534,8 @@ export function Home() {
         if (!homeData || homeData.featuredBooks.length === 0) return null;
         return (
           <section key="featured" aria-label="নির্বাচিত বই">
-            <h2 className="mb-section-title mb-3">নির্বাচিত বই</h2>
-            <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
+            <h2 className="mb-section-title mb-1.5 !text-[15px] sm:mb-3 sm:!text-[1.25rem]">নির্বাচিত বই</h2>
+            <div className="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2">
               {homeData.featuredBooks.map((book) => (
                 <BookCard key={book.id} book={book} variant="horizontal" />
               ))}
@@ -558,7 +561,7 @@ export function Home() {
   return (
     <div>
       {/* Rounded Deep Navy Search Strip seamlessly merged with Header */}
-      <div className="rounded-b-[24px] bg-[#112440] px-4 pt-1 pb-5 shadow-[0_6px_18px_rgba(17,36,64,0.12)] sm:px-6 sm:pb-6">
+      <div className="rounded-b-[16px] bg-[#112440] px-3 pt-0 pb-2.5 shadow-[0_4px_14px_rgba(17,36,64,0.10)] sm:rounded-b-[24px] sm:px-6 sm:pt-1 sm:pb-6">
         <div className="mx-auto max-w-[1280px]">
           <SearchBar
             value={searchQuery}
@@ -577,35 +580,35 @@ export function Home() {
       </div>
 
       {/* Main Content Container */}
-      <div className="bg-[#F5F7FA] pt-4 pb-6 sm:pt-5 sm:pb-8 dark:bg-[#0B1526]">
-        <div className="mx-auto max-w-[1280px] space-y-6 px-4 sm:space-y-7 sm:px-6">
+      <div className="bg-[#F5F7FA] pt-2.5 pb-3 sm:pt-5 sm:pb-8 dark:bg-[#0B1526]">
+        <div className="mx-auto max-w-[1280px] space-y-3 px-3 sm:space-y-7 sm:px-6">
           {loading ? (
-            <div className="space-y-6" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
+            <div className="space-y-3 sm:space-y-6" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
               {/* Banner Skeleton */}
-              <div className="mb-skeleton aspect-[2.35/1] max-h-[164px] w-full rounded-[18px] sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]" />
+              <div className="mb-skeleton aspect-[2.35/1] max-h-[152px] w-full rounded-[14px] sm:aspect-auto sm:h-[240px] sm:max-h-none sm:rounded-[18px] md:h-[270px] lg:h-[300px]" />
 
               {/* Quick Nav Skeleton */}
-              <div className="flex gap-[10px] overflow-hidden">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="mb-skeleton h-[78px] w-[78px] shrink-0 rounded-[16px] sm:w-[88px]" />
+                  <div key={i} className="mb-skeleton h-[54px] w-full rounded-[11px] sm:h-[66px] sm:rounded-[14px]" />
                 ))}
               </div>
 
               {/* Continue Reading Skeleton */}
-              <div className="mb-skeleton h-[108px] w-full rounded-[18px]" />
+              <div className="mb-skeleton h-[76px] w-full rounded-[14px] sm:h-[108px] sm:rounded-[18px]" />
 
               {/* Book Shelf Skeleton */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div
                     key={i}
-                    className={`rounded-[14px] border border-[#E2E8F0] bg-white p-2.5 dark:border-[#24395A] dark:bg-[#13223A] ${
-                      i > 2 ? 'hidden sm:block' : ''
-                    } ${i > 3 ? 'sm:hidden lg:block' : ''}`}
+                    className={`rounded-[11px] border border-[#E2E8F0] bg-white p-1.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] dark:bg-[#13223A] ${
+                      i > 3 ? 'hidden lg:block' : ''
+                    }`}
                   >
-                    <div className="mb-skeleton aspect-[2/3] w-full rounded-[10px]" />
-                    <div className="mb-skeleton mt-2.5 h-4 w-4/5 rounded" />
-                    <div className="mb-skeleton mt-1.5 h-3 w-1/2 rounded" />
+                    <div className="mb-skeleton aspect-[3/4] w-full rounded-[8px] sm:aspect-[2/3] sm:rounded-[10px]" />
+                    <div className="mb-skeleton mt-1.5 h-3 w-4/5 rounded sm:mt-2.5 sm:h-4" />
+                    <div className="mb-skeleton mt-1 h-2.5 w-1/2 rounded sm:mt-1.5 sm:h-3" />
                   </div>
                 ))}
               </div>

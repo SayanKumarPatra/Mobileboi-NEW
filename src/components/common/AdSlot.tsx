@@ -37,7 +37,7 @@ export function AdSlot({ ads, placement, className = '', itemIndex = 0 }: AdSlot
 
   return (
     <aside aria-label="বিজ্ঞাপন" className={`w-full ${className}`}>
-      <p className="mb-1 text-[10.5px] font-medium leading-none tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+      <p className="mb-0.5 text-[9.5px] font-medium leading-none tracking-wide text-[#64748B] sm:mb-1 sm:text-[10.5px] dark:text-[#94A3B8]">
         বিজ্ঞাপন
       </p>
       <a

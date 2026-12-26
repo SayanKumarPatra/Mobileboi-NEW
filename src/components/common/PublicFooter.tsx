@@ -1,102 +1,95 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../../utils/format.ts';
 import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
-import { BrandLogo } from './BrandLogo.tsx';
+import { ContactModal } from './ContactModal.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
+
+const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+
+const LIBRARY_LINKS = [
+  { to: '/', label: 'হোম' },
+  { to: '/explore', label: 'বই খুঁজুন' },
+  { to: '/library', label: 'লাইব্রেরি' },
+  { to: '/downloads', label: 'ডাউনলোড' },
+];
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
+  const [contactOpen, setContactOpen] = useState(false);
   const currentYear = toBengaliNumber(new Date().getFullYear());
 
   return (
-    <footer className="border-t border-[#E2E8F0] bg-white dark:border-[#24395A] dark:bg-[#13223A]">
-      <div className="mx-auto max-w-[1280px] px-3 pt-3 pb-[calc(72px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-5">
-        <div className="grid grid-cols-1 gap-2.5 text-left md:grid-cols-12 md:gap-6">
-          {/* Brand Section — Left Aligned */}
-          <div className="flex min-w-0 flex-col items-start text-left md:col-span-6">
-            <Link to="/" className="inline-flex items-center rounded-lg">
-              <BrandLogo
-                siteName={settings.siteName}
-                logoUrl={settings.siteLogoUrl}
-                variant="light-bg"
-                compact
+    <>
+      <footer className="w-full bg-[#10243B] pt-[8px] pb-[calc(70px+env(safe-area-inset-bottom))] text-white md:pb-[6px]">
+        <div className="mx-auto max-w-[1280px] px-[10px] sm:px-3">
+          {/* Row 1: Original Logo (left) & Install Button (right) */}
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to="/"
+              aria-label="মোবাইল বই হোম পেজ"
+              className="inline-flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <img
+                src={WHITE_LOGO_SRC}
+                alt={`${settings.siteName || 'MOBILE BOI'} — মোবাইল বই`}
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="h-auto w-[108px] object-contain sm:w-[114px]"
               />
             </Link>
-            <p className="mt-1 max-w-sm text-[11.5px] leading-[1.45] text-[#64748B] sm:mt-1.5 sm:text-[13px] sm:leading-[1.55] dark:text-[#94A3B8]">
-              {settings.footerTagline ||
-                'বাংলা পাঠকদের জন্য একটি সহজ, নির্ভরযোগ্য ও বিনামূল্যের ডিজিটাল ই-বুক পাঠাগার।'}
-            </p>
+
             <FooterAppDownloadBadge />
           </div>
 
-          {/* Navigation Links — Left Aligned (2 compact columns) */}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-left md:col-span-6 md:gap-6">
-            <nav aria-label="প্রয়োজনীয় লিংক">
-              <h3 className="text-[12px] font-semibold text-[#0B192C] sm:text-[13px] dark:text-white">
+          {/* Row 2: Compact Bengali description */}
+          <p className="mt-[3px] mb-[5px] text-[12px] leading-[16px] text-[#CBD5E1]">
+            বিনামূল্যে বাংলা বই, ই-বুক ও PDF ডাউনলোডের একটি নির্ভরযোগ্য ডিজিটাল পাঠাগার।
+          </p>
+
+          {/* Row 3: 3-column compact horizontal grid (28 : 44 : 28) on mobile & desktop */}
+          <div className="grid grid-cols-[28fr_44fr_28fr] items-stretch gap-x-0">
+            {/* Column 1: পাঠাগার */}
+            <nav aria-label="পাঠাগার" className="min-w-0 pr-[5px] sm:pr-3">
+              <h3 className="text-[12px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:text-[13px]">
                 পাঠাগার
               </h3>
-              <ul className="mt-0.5 space-y-0 text-[12px] text-[#64748B] sm:mt-1 sm:space-y-0.5 sm:text-[13px] dark:text-[#94A3B8]">
-                <li>
-                  <Link
-                    to="/"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
-                  >
-                    হোম
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/explore"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
-                  >
-                    বই খুঁজুন
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/library"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
-                  >
-                    লাইব্রেরি
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/downloads"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
-                  >
-                    ডাউনলোড
-                  </Link>
-                </li>
+              <ul className="mt-[2px]">
+                {LIBRARY_LINKS.map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="block truncate text-[11.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </nav>
 
-            <nav aria-label="তথ্য ও নীতিমালা">
-              <h3 className="text-[12px] font-semibold text-[#0B192C] sm:text-[13px] dark:text-white">
+            {/* Column 2: তথ্য ও নীতিমালা */}
+            <nav
+              aria-label="তথ্য ও নীতিমালা"
+              className="min-w-0 border-x border-[#405268] px-[6px] sm:px-3"
+            >
+              <h3 className="text-[12px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:text-[13px]">
                 তথ্য ও নীতিমালা
               </h3>
-              <ul className="mt-0.5 space-y-0 text-[12px] text-[#64748B] sm:mt-1 sm:space-y-0.5 sm:text-[13px] dark:text-[#94A3B8]">
+              <ul className="mt-[2px]">
                 <li>
                   <Link
                     to="/about"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
+                    className="block truncate text-[11.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     আমাদের সম্পর্কে
                   </Link>
                 </li>
                 <li>
                   <Link
-                    to="/contact"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
-                  >
-                    যোগাযোগ
-                  </Link>
-                </li>
-                <li>
-                  <Link
                     to="/about#privacy"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
+                    className="block truncate text-[11.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     গোপনীয়তা নীতি
                   </Link>
@@ -104,22 +97,39 @@ export function PublicFooter() {
                 <li>
                   <Link
                     to="/about#copyright"
-                    className="inline-flex min-h-[22px] items-center hover:text-[#102447] sm:min-h-[26px] dark:hover:text-white"
+                    className="block truncate text-[11.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     ব্যবহারের শর্তাবলি
                   </Link>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(true)}
+                    className="block w-full truncate text-left text-[11.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    যোগাযোগ করুন
+                  </button>
+                </li>
               </ul>
             </nav>
+
+            {/* Column 3: মোট ভিজিট */}
+            <div className="flex min-w-0 items-center justify-center pl-[5px] sm:pl-3">
+              <VisitorCounter layout="stacked" />
+            </div>
+          </div>
+
+          {/* Row 4: Horizontal Divider & Copyright */}
+          <div className="mt-[4px] border-t border-[#405268] pt-[4px] pb-[2px] text-center">
+            <p className="text-[11px] leading-[16px] text-[#CBD5E1] min-[360px]:text-[11.5px] sm:text-[12px]">
+              © {currentYear} মোবাইল বই। সর্বস্বত্ব সংরক্ষিত।
+            </p>
           </div>
         </div>
+      </footer>
 
-        {/* Bottom Center Section — Visitor Counter & Dynamic Copyright */}
-        <div className="mt-2.5 flex flex-col items-center justify-center gap-0.5 border-t border-[#E2E8F0] pt-2 text-center text-[11.5px] text-[#64748B] sm:mt-4 sm:pt-3 sm:text-[12.5px] dark:border-[#24395A] dark:text-[#94A3B8]">
-          <VisitorCounter />
-          <p>© {currentYear} মোবাইল বই। সর্বস্বত্ব সংরক্ষিত।</p>
-        </div>
-      </div>
-    </footer>
+      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
+    </>
   );
 }

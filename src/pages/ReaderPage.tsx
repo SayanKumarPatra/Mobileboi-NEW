@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
 import { FlatPdfReader } from '../components/reader/FlatPdfReader.tsx';
 import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
 import { GoogleDrivePdfPreview } from '../components/reader/GoogleDrivePdfPreview.tsx';
@@ -36,7 +37,7 @@ export function ReaderPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
-  const { readingHistory, recordReadingProgress, flushLibrarySync, recordDownload } = useAppState();
+  const { user, readingHistory, recordReadingProgress, flushLibrarySync, recordDownload } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +45,7 @@ export function ReaderPage() {
   const [readerStage, setReaderStage] = useState<'loading-pdf' | 'ready' | 'error'>('loading-pdf');
   const [viewMode, setViewMode] = useState<PdfViewMode>('flip');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showAuthGate, setShowAuthGate] = useState(false);
 
   // Honest Google Drive native compatibility probe state
   const [driveGate, setDriveGate] = useState<DriveGateState>('idle');
@@ -331,6 +333,11 @@ export function ReaderPage() {
 
   const handleDownloadClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
+    if (!user) {
+      event.preventDefault();
+      setShowAuthGate(true);
+      return;
+    }
     trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,
@@ -448,19 +455,32 @@ export function ReaderPage() {
               </button>
             )}
 
-            <a
-              href={downloadHref}
-              target={isExternalDownload ? '_blank' : undefined}
-              rel={isExternalDownload ? 'noopener noreferrer' : undefined}
-              download={isGoogleDrivePdf ? undefined : `${book.slug}.pdf`}
-              onClick={handleDownloadClick}
-              aria-label="PDF ডাউনলোড করুন"
-              title="ডাউনলোড করুন"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-semibold text-[#102447] whitespace-nowrap transition-colors hover:bg-[#F1F5F9] active:scale-95 sm:px-3"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">ডাউনলোড</span>
-            </a>
+            {user ? (
+              <a
+                href={downloadHref}
+                target={isExternalDownload ? '_blank' : undefined}
+                rel={isExternalDownload ? 'noopener noreferrer' : undefined}
+                download={isGoogleDrivePdf ? undefined : `${book.slug}.pdf`}
+                onClick={handleDownloadClick}
+                aria-label="PDF ডাউনলোড করুন"
+                title="ডাউনলোড করুন"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-semibold text-[#102447] whitespace-nowrap transition-colors hover:bg-[#F1F5F9] active:scale-95 sm:px-3"
+              >
+                <Download className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">ডাউনলোড</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAuthGate(true)}
+                aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
+                title="ডাউনলোড করতে লগইন করুন"
+                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#64748B]/45 px-2.5 text-xs font-semibold text-[#E2E8F0] whitespace-nowrap transition-colors hover:bg-[#64748B]/60 active:scale-95 sm:px-3"
+              >
+                <Download className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">ডাউনলোড</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -666,6 +686,12 @@ export function ReaderPage() {
           )
         ) : null}
       </div>
+
+      <DownloadAuthModal
+        open={showAuthGate}
+        bookTitle={book?.title}
+        onClose={() => setShowAuthGate(false)}
+      />
     </div>
   );
 }

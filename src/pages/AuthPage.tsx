@@ -1,6 +1,6 @@
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User, UserCircle2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
@@ -11,8 +11,15 @@ type AuthMode = 'login' | 'register' | 'forgot';
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { settings } = useSiteSettings();
   const { login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
+
+  const rawFrom = (location.state as { from?: unknown } | null)?.from;
+  const redirectTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/';
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
@@ -62,7 +69,7 @@ export function AuthPage() {
     setSubmitting(true);
     try {
       await loginWithGoogle();
-      navigate('/', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google সাইন-ইন সম্পন্ন করা যায়নি।');
     } finally {
@@ -104,7 +111,7 @@ export function AuthPage() {
           // ignore
         }
       }
-      navigate('/', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'প্রবেশ সম্পন্ন করা যায়নি।');
     } finally {

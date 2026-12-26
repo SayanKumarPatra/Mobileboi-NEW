@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
+import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { recordBookView } from '../services/analytics.ts';
@@ -21,13 +22,14 @@ function formatFileSize(bytes?: number): string {
 export function BookDetails() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { recordDownload, showToast } = useAppState();
+  const { user, recordDownload, showToast } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [related, setRelated] = useState<Book[]>([]);
   const [ads, setAds] = useState<AdSlotConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showAuthGate, setShowAuthGate] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -86,6 +88,11 @@ export function BookDetails() {
 
   const handleDownload = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
+    if (!user) {
+      event.preventDefault();
+      setShowAuthGate(true);
+      return;
+    }
     trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,
@@ -237,17 +244,29 @@ export function BookDetails() {
               <span>পড়া শুরু করুন</span>
             </Link>
 
-            <a
-              href={downloadHref}
-              target={isExternalDownload ? '_blank' : undefined}
-              rel={isExternalDownload ? 'noopener noreferrer' : undefined}
-              download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
-              onClick={handleDownload}
-              className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
-            >
-              <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
-              <span>ডাউনলোড করুন</span>
-            </a>
+            {user ? (
+              <a
+                href={downloadHref}
+                target={isExternalDownload ? '_blank' : undefined}
+                rel={isExternalDownload ? 'noopener noreferrer' : undefined}
+                download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
+                onClick={handleDownload}
+                className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
+              >
+                <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                <span>ডাউনলোড করুন</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAuthGate(true)}
+                aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
+                className="inline-flex h-[46px] min-w-[144px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-[#E2E8F0] px-4 text-[14px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
+              >
+                <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                <span>ডাউনলোড করুন</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -348,6 +367,12 @@ export function BookDetails() {
 
       {/* Optional Ad Slot at bottom of Book Details (zero empty margin when disabled) */}
       <AdSlot ads={ads} placement="bookDetailsBottom" className="mt-6" />
+
+      <DownloadAuthModal
+        open={showAuthGate}
+        bookTitle={book.title}
+        onClose={() => setShowAuthGate(false)}
+      />
     </div>
   );
 }

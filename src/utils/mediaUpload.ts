@@ -1,5 +1,6 @@
 export const MAX_IMAGE_DATA_URL_LENGTH = 480_000;
-export const MAX_PDF_DIRECT_BYTES = 2 * 1024 * 1024; // 2 MB Spark-plan safe cap
+export const MAX_PDF_DIRECT_BYTES = 5 * 1024 * 1024; // 5 MB Spark-plan safe cap
+export const MAX_PDF_DATA_URL_LENGTH = 7_200_000; // ~5 MB binary after base64 + data URL prefix
 export const RTDB_PDF_POINTER_PREFIX = 'rtdb://bookFiles/';
 
 export function isValidImageSource(raw: string): boolean {
@@ -33,7 +34,7 @@ export function isValidPdfSource(raw: string): boolean {
   if (!trimmed) return false;
   if (trimmed.startsWith(RTDB_PDF_POINTER_PREFIX)) return true;
   if (trimmed.startsWith('data:application/pdf;base64,')) {
-    return trimmed.length <= 3_000_000;
+    return trimmed.length <= MAX_PDF_DATA_URL_LENGTH;
   }
   try {
     const parsed = new URL(trimmed);
@@ -154,7 +155,7 @@ export function readPdfToDataUrl(
     if (file.size > MAX_PDF_DIRECT_BYTES) {
       reject(
         new Error(
-          `সরাসরি আপলোডের সর্বোচ্চ সীমা ২ MB (আপনার ফাইল: ${formatFileSizeLabel(file.size)})। ফ্রি Spark Plan-এ বড় PDF রাখতে Google Drive / GitHub Release / Cloudinary-তে রেখে HTTPS লিংক ট্যাবটি ব্যবহার করুন।`
+          `সরাসরি আপলোডের সর্বোচ্চ সীমা ৫ MB (আপনার ফাইল: ${formatFileSizeLabel(file.size)})। ফ্রি Spark Plan-এ বড় PDF রাখতে Google Drive / GitHub Release / Cloudinary-তে রেখে HTTPS লিংক ট্যাবটি ব্যবহার করুন।`
         )
       );
       return;
@@ -174,7 +175,10 @@ export function readPdfToDataUrl(
       fullReader.onerror = () => reject(new Error('PDF ফাইলটি প্রক্রিয়া করা যায়নি।'));
       fullReader.onload = () => {
         const result = String(fullReader.result || '');
-        if (!result.startsWith('data:application/pdf;base64,') || result.length > 3_000_000) {
+        if (
+          !result.startsWith('data:application/pdf;base64,') ||
+          result.length > MAX_PDF_DATA_URL_LENGTH
+        ) {
           reject(new Error('PDF ফাইলটি সরাসরি সংরক্ষণের জন্য বড়। দয়া করে HTTPS লিংক ব্যবহার করুন।'));
           return;
         }

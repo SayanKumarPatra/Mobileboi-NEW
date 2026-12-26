@@ -159,7 +159,7 @@ export function EditBook() {
       return;
     }
     if (!isValidPdfSource(pdfUrl)) {
-      setError('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা HTTPS লিংক দিন।');
+      setError('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ৫ MB) অথবা HTTPS লিংক দিন।');
       return;
     }
 
@@ -383,7 +383,7 @@ export function EditBook() {
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-5 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
                   <Upload className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
                   <span className="mt-1.5 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                    {processingPdf ? 'PDF ফাইল পড়া হচ্ছে...' : 'নতুন PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB)'}
+                    {processingPdf ? 'PDF ফাইল পড়া হচ্ছে...' : 'নতুন PDF ফাইল আপলোড করুন (সর্বোচ্চ ৫ MB)'}
                   </span>
                   <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
                     আগের PDF অপরিবর্তিত রাখতে নতুন ফাইল নির্বাচন করবেন না

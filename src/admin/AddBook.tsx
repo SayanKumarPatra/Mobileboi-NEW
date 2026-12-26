@@ -128,7 +128,7 @@ export function AddBook() {
       return;
     }
     if (!isValidPdfSource(pdfUrl)) {
-      setError('PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
+      setError('PDF ফাইল আপলোড করুন (সর্বোচ্চ ৫ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
       return;
     }
 
@@ -321,7 +321,7 @@ export function AddBook() {
           )}
         </div>
 
-        {/* PDF File: Direct Upload (<= 2 MB) or HTTPS URL */}
+        {/* PDF File: Direct Upload (<= 5 MB) or HTTPS URL */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
@@ -353,7 +353,7 @@ export function AddBook() {
                   {processingPdf ? 'PDF ফাইল পড়া হচ্ছে...' : 'PDF ফাইল (.pdf) নির্বাচন করুন'}
                 </span>
                 <span className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  ফ্রি প্ল্যানে সরাসরি আপলোডের সীমা সর্বোচ্চ ২ MB
+                  ফ্রি প্ল্যানে সরাসরি আপলোডের সীমা সর্বোচ্চ ৫ MB
                 </span>
                 <input
                   type="file"
@@ -389,7 +389,7 @@ export function AddBook() {
               )}
 
               <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                ২ MB-এর বড় PDF ফাইল রাখতে পাশের “HTTPS লিংক” ট্যাবটি ব্যবহার করুন। সরাসরি আপলোডকৃত PDF আলাদা নোডে সংরক্ষিত হয়, তাই হোমপেজ দ্রুত লোড হবে।
+                ৫ MB-এর বড় PDF ফাইল রাখতে পাশের “HTTPS লিংক” ট্যাবটি ব্যবহার করুন। সরাসরি আপলোডকৃত PDF আলাদা নোডে সংরক্ষিত হয়, তাই হোমপেজ দ্রুত লোড হবে।
               </p>
             </>
           ) : (

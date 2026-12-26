@@ -1341,7 +1341,7 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     throw new Error('কভার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
   if (!isValidPdfSource(payload.pdfUrl)) {
-    throw new Error('PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
+    throw new Error('PDF ফাইল আপলোড করুন (সর্বোচ্চ ৫ MB) অথবা বৈধ HTTPS PDF লিংক দিন।');
   }
 
   const baseSlug = makeSlug(payload.title);
@@ -1459,7 +1459,7 @@ export async function updateBookInFirestore(
   if (payload.pdfUrl !== undefined && payload.pdfUrl.trim()) {
     const cleanPdf = payload.pdfUrl.trim();
     if (!isValidPdfSource(cleanPdf)) {
-      throw new Error('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ২ MB) অথবা HTTPS লিংক দিন।');
+      throw new Error('বৈধ PDF ফাইল আপলোড করুন (সর্বোচ্চ ৫ MB) অথবা HTTPS লিংক দিন।');
     }
     if (cleanPdf.startsWith('data:application/pdf;base64,')) {
       const approxBytes =

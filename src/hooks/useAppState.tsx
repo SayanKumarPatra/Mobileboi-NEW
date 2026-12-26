@@ -1,4 +1,5 @@
 import { onAuthStateChanged } from 'firebase/auth';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { auth } from '../lib/firebase.ts';
 import {
@@ -562,15 +563,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[calc(78px+env(safe-area-inset-bottom))] left-1/2 z-[60] -translate-x-1/2 rounded-full bg-[#0B192C] px-5 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-6"
-        >
-          {toastMessage}
-        </div>
-      )}
+      {toastMessage && (() => {
+        const isErrorToast =
+          /যায়নি|ব্যর্থ|ত্রুটি|সমস্যা|ভুল|নেই/.test(toastMessage);
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`animate-toast-in fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-[60] flex max-w-[calc(100vw-32px)] items-center gap-2 rounded-[12px] px-4 py-2.5 text-[13.5px] font-medium text-white shadow-[0_8px_24px_rgba(11,25,44,0.24)] md:bottom-6 ${
+              isErrorToast ? 'bg-[#DC2626]' : 'bg-[#112440]'
+            }`}
+          >
+            {isErrorToast ? (
+              <CircleAlert className="h-[18px] w-[18px] shrink-0 text-white" strokeWidth={2} />
+            ) : (
+              <CircleCheck className="h-[18px] w-[18px] shrink-0 text-[#F4C542]" strokeWidth={2} />
+            )}
+            <span className="truncate">{toastMessage}</span>
+          </div>
+        );
+      })()}
     </AppContext.Provider>
   );
 }

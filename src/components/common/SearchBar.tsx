@@ -113,8 +113,8 @@ export function SearchBar({
 
   const formSurfaceClass =
     surface === 'navy'
-      ? 'border border-white/15 bg-white shadow-[0_2px_10px_rgba(11,25,44,0.14)] focus-within:border-[#C4A46B]/85'
-      : 'border border-[#E2E8F0] bg-white focus-within:border-[#102447]/60 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#C4A46B]/70';
+      ? 'border border-white/20 bg-white shadow-[0_3px_12px_rgba(11,25,44,0.16)] focus-within:border-[#F4C542] focus-within:ring-2 focus-within:ring-[#F4C542]/25'
+      : 'border border-[#E2E8F0] bg-white shadow-[0_2px_8px_rgba(17,36,64,0.04)] focus-within:border-[#233C5E] focus-within:ring-2 focus-within:ring-[#112440]/10 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#F4C542]/75';
 
   return (
     <div ref={containerRef} className={`relative w-full min-w-0 ${className}`}>
@@ -122,11 +122,11 @@ export function SearchBar({
         onSubmit={handleFormSubmit}
         role="search"
         aria-label={ariaLabel}
-        className={`flex h-11 w-full items-center gap-1.5 rounded-xl px-2.5 transition-colors sm:h-12 sm:gap-2 sm:px-3 ${formSurfaceClass}`}
+        className={`flex h-[50px] w-full items-center gap-2 rounded-[14px] pl-3.5 pr-1.5 transition-all duration-200 ease-in-out sm:h-[52px] sm:gap-2.5 sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
       >
         <Search
-          className="h-[18px] w-[18px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
-          strokeWidth={2}
+          className="h-[20px] w-[20px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+          strokeWidth={1.9}
           aria-hidden="true"
         />
 
@@ -163,13 +163,13 @@ export function SearchBar({
             type="button"
             onClick={handleClear}
             aria-label="খোঁজার লেখা মুছুন"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
+            className={`inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[10px] transition-all duration-150 active:scale-[0.95] ${
               surface === 'navy'
-                ? 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B192C]'
-                : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B192C] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white'
+                ? 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#101828]'
+                : 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#101828] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white'
             }`}
           >
-            <X className="h-4 w-4" />
+            <X className="h-[18px] w-[18px]" strokeWidth={1.9} />
           </button>
         )}
 
@@ -181,19 +181,19 @@ export function SearchBar({
               onFilterClick();
             }}
             aria-label={filterAriaLabel}
-            className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
+            className={`relative inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[10px] transition-all duration-150 active:scale-[0.95] ${
               filterActive
-                ? 'bg-[#102447]/10 text-[#102447] dark:bg-[#C4A46B]/20 dark:text-[#C4A46B]'
+                ? 'bg-[#112440]/10 text-[#112440] dark:bg-[#F4C542]/20 dark:text-[#F4C542]'
                 : surface === 'navy'
-                  ? 'text-[#102447] hover:bg-[#F1F5F9]'
-                  : 'text-[#102447] hover:bg-[#F1F5F9] dark:text-[#E2E8F0] dark:hover:bg-white/10'
+                  ? 'text-[#112440] hover:bg-[#F5F7FA]'
+                  : 'text-[#112440] hover:bg-[#F5F7FA] dark:text-[#E2E8F0] dark:hover:bg-white/10'
             }`}
           >
-            <SlidersHorizontal className="h-[17px] w-[17px]" strokeWidth={2} />
+            <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={1.9} />
             {filterActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#C4A46B]"
+                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#F4C542]"
               />
             )}
           </button>
@@ -202,7 +202,7 @@ export function SearchBar({
         {showSubmitButton && (
           <button
             type="submit"
-            className="hidden h-8 shrink-0 items-center justify-center rounded-lg bg-[#102447] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#17365D] active:scale-[0.98] sm:inline-flex"
+            className="hidden h-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#112440] px-4 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:inline-flex"
           >
             খুঁজুন
           </button>
@@ -215,7 +215,7 @@ export function SearchBar({
           id={listboxId}
           role="region"
           aria-label="সাম্প্রতিক অনুসন্ধান ও পরামর্শ"
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[min(52vh,320px)] overflow-y-auto overscroll-contain rounded-xl border border-[#E2E8F0] bg-white py-1.5 shadow-[0_8px_24px_rgba(16,36,71,0.12)] dark:border-[#24395A] dark:bg-[#13223A]"
+          className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[min(52vh,320px)] overflow-y-auto overscroll-contain rounded-[14px] border border-[#E2E8F0] bg-white py-1.5 shadow-[0_10px_28px_rgba(17,36,64,0.12)] dark:border-[#24395A] dark:bg-[#13223A]"
         >
           {visibleRecent.length > 0 && (
             <div>

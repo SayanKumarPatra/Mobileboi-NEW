@@ -1,4 +1,4 @@
-import { Download, Home, Library, Search, User } from 'lucide-react';
+import { CircleUserRound, Download, Home, LibraryBig, Search } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
 import { MobileBottomNav, type FloatingNavItem } from './MobileBottomNav.tsx';
 import { PublicFooter } from './PublicFooter.tsx';
@@ -20,8 +20,7 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
   {
     to: '/library',
     label: 'লাইব্রেরি',
-    icon: Library,
-    isCenter: true,
+    icon: LibraryBig,
     isActive: (pathname) => pathname === '/library',
   },
   {
@@ -33,16 +32,16 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
   {
     to: '/profile',
     label: 'প্রোফাইল',
-    icon: User,
+    icon: CircleUserRound,
     isActive: (pathname) => pathname === '/profile' || pathname === '/about' || pathname === '/contact',
   },
 ];
 
 export function PublicLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA] text-[#0B192C] dark:bg-[#0B1526] dark:text-[#F1F5F9]">
+    <div className="flex min-h-screen flex-col bg-[#F5F7FA] text-[#101828] dark:bg-[#0B1526] dark:text-[#F1F5F9]">
       <PublicHeader />
-      <main className="min-w-0">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
       <PublicFooter />

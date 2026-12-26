@@ -102,16 +102,16 @@ export function BookDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8">
-        <div className="h-5 w-16 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
+      <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 sm:py-8" aria-busy="true">
+        <div className="mb-skeleton h-5 w-16 rounded" />
         <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-12">
-          <div className="mx-auto h-64 w-48 animate-pulse rounded-xl bg-[#E2E8F0] lg:mx-0 dark:bg-[#13223A]" />
+          <div className="mb-skeleton mx-auto aspect-[2/3] w-48 rounded-[14px] lg:mx-0" />
           <div className="flex-1 space-y-3">
-            <div className="h-8 w-3/4 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
-            <div className="h-5 w-1/3 animate-pulse rounded bg-[#E2E8F0] dark:bg-[#13223A]" />
+            <div className="mb-skeleton h-8 w-3/4 rounded-[10px]" />
+            <div className="mb-skeleton h-5 w-1/3 rounded" />
             <div className="mt-4 flex gap-3">
-              <div className="h-11 w-36 animate-pulse rounded-xl bg-[#E2E8F0] dark:bg-[#13223A]" />
-              <div className="h-11 w-36 animate-pulse rounded-xl bg-[#E2E8F0] dark:bg-[#13223A]" />
+              <div className="mb-skeleton h-11 w-36 rounded-[12px]" />
+              <div className="mb-skeleton h-11 w-36 rounded-[12px]" />
             </div>
           </div>
         </div>
@@ -227,13 +227,13 @@ export function BookDetails() {
             ))}
           </dl>
 
-          {/* Compact Action Buttons (No Heart/Favorite button) */}
+          {/* Compact Action Buttons (No Heart/Favorite/Bookmark button) */}
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
-              className="inline-flex h-11 min-w-[144px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#102447] px-5 text-[14px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#17365D] active:scale-[0.98] sm:h-12 sm:flex-none"
+              className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#112440] px-5 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:h-[48px] sm:flex-none"
             >
-              <BookOpen className="h-4 w-4 shrink-0" />
+              <BookOpen className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
               <span>পড়া শুরু করুন</span>
             </Link>
 
@@ -243,9 +243,9 @@ export function BookDetails() {
               rel={isExternalDownload ? 'noopener noreferrer' : undefined}
               download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
               onClick={handleDownload}
-              className="inline-flex h-11 min-w-[144px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-transparent px-4 text-[14px] font-medium whitespace-nowrap text-[#0B192C] transition-colors hover:bg-[#E8EEF7]/60 active:scale-[0.98] sm:h-12 sm:flex-none dark:border-[#334E73] dark:text-[#F1F5F9] dark:hover:bg-white/5"
+              className="inline-flex h-[46px] min-w-[144px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#CBD5E1] bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:flex-none dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
-              <Download className="h-4 w-4 shrink-0" />
+              <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
               <span>ডাউনলোড করুন</span>
             </a>
 
@@ -254,9 +254,9 @@ export function BookDetails() {
               onClick={() => void handleShare()}
               aria-label="বইটি শেয়ার করুন"
               title="শেয়ার করুন"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#CBD5E1] bg-transparent text-[#0B192C] transition-colors hover:bg-[#E8EEF7]/60 active:scale-[0.98] sm:h-12 sm:w-12 dark:border-[#334E73] dark:text-[#F1F5F9] dark:hover:bg-white/5"
+              className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[12px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:h-[48px] sm:w-[48px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
-              <Share2 className="h-[18px] w-[18px]" />
+              <Share2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </button>
           </div>
         </div>

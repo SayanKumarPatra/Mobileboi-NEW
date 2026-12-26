@@ -1,4 +1,4 @@
-import { Bell, User, X } from 'lucide-react';
+import { Bell, CircleUserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
@@ -17,24 +17,75 @@ const DESKTOP_NAV = [
   { to: '/profile', label: 'প্রোফাইল', end: false },
 ];
 
+const LAST_SEEN_NOTIF_KEY = 'mobileboi_last_seen_notif_id';
+
+function getLastSeenNotifId(): string {
+  try {
+    return localStorage.getItem(LAST_SEEN_NOTIF_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function setLastSeenNotifId(id: string): void {
+  try {
+    localStorage.setItem(LAST_SEEN_NOTIF_KEY, id);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function PublicHeader() {
   const { settings } = useSiteSettings();
   const { user } = useAppState();
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [hasUnread, setHasUnread] = useState(false);
 
+  // Check real active notifications once on mount to decide honest unread indicator
+  useEffect(() => {
+    let active = true;
+    void fetchNotifications().then((items) => {
+      if (!active) return;
+      setNotifications(items);
+      if (items.length === 0) {
+        setHasUnread(false);
+        return;
+      }
+      const newestKey = String(items[0].id || items[0].createdAt || '');
+      const seenKey = getLastSeenNotifId();
+      setHasUnread(Boolean(newestKey && newestKey !== seenKey));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Refresh notifications when opening modal & mark real newest notification as seen
   useEffect(() => {
     if (!notifOpen) return;
-    void fetchNotifications().then(setNotifications);
+    let active = true;
+    void fetchNotifications().then((items) => {
+      if (!active) return;
+      setNotifications(items);
+      if (items.length > 0) {
+        const newestKey = String(items[0].id || items[0].createdAt || '');
+        if (newestKey) setLastSeenNotifId(newestKey);
+      }
+      setHasUnread(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [notifOpen]);
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#102447] text-white shadow-[0_1px_8px_rgba(11,25,44,0.16)]">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 md:h-16">
+      <header className="sticky top-0 z-40 bg-[#112440] text-white shadow-[0_2px_10px_rgba(11,25,44,0.18)]">
+        <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 md:h-[68px]">
           <Link
             to="/"
-            className="inline-flex min-w-0 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex min-w-0 shrink-0 items-center rounded-[12px] py-1 focus-visible:outline-2 focus-visible:outline-white"
             aria-label={`${settings.siteName} হোম পেজ`}
           >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" />
@@ -47,7 +98,7 @@ export function PublicHeader() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative shrink-0 whitespace-nowrap py-1.5 text-[14.5px] font-medium transition-colors ${
+                  `relative shrink-0 whitespace-nowrap py-1.5 text-[14.5px] font-medium transition-colors duration-200 ease-in-out ${
                     isActive ? 'font-semibold text-white' : 'text-white/75 hover:text-white'
                   }`
                 }
@@ -58,7 +109,7 @@ export function PublicHeader() {
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-0 -bottom-[17px] left-0 h-[2.5px] rounded-full bg-[#C4A46B]"
+                        className="absolute right-0 -bottom-[19px] left-0 h-[3px] rounded-full bg-[#F4C542]"
                       />
                     )}
                   </>
@@ -67,24 +118,30 @@ export function PublicHeader() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <PWAInstallButton variant="pill" />
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
-              aria-label="নোটিফিকেশন দেখুন"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20 active:scale-95 sm:h-10 sm:w-10 sm:rounded-full"
+              aria-label={hasUnread ? 'নতুন নোটিফিকেশন দেখুন' : 'নোটিফিকেশন দেখুন'}
+              className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-[12px] border border-white/15 bg-[#233C5E]/80 text-white transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
+              <Bell className="h-[22px] w-[22px]" strokeWidth={1.85} />
+              {hasUnread && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#F4C542] ring-2 ring-[#112440]"
+                />
+              )}
             </button>
 
             <Link
               to={user ? '/profile' : '/auth'}
               aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-2.5 text-[#102447] transition-colors hover:bg-[#F1F5F9] active:scale-95 sm:h-10 sm:gap-2 sm:rounded-full sm:px-3"
+              className="inline-flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[12px] bg-white px-2.5 text-[#112440] shadow-[0_1px_4px_rgba(11,25,44,0.12)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.97] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <User className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={2.1} />
-              <span className="hidden max-w-[96px] truncate text-xs font-semibold sm:inline">
+              <CircleUserRound className="h-[22px] w-[22px] shrink-0" strokeWidth={1.9} />
+              <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">
                 {user ? user.name.split(' ')[0] : 'লগইন'}
               </span>
             </Link>
@@ -92,7 +149,7 @@ export function PublicHeader() {
         </div>
       </header>
 
-      {/* Notification Slide-Down / Modal Sheet */}
+      {/* Notification Slide-Up / Modal Sheet */}
       {notifOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-start sm:justify-end sm:p-5"
@@ -102,38 +159,49 @@ export function PublicHeader() {
           onClick={() => setNotifOpen(false)}
         >
           <div
-            className="animate-sheet-up max-h-[75vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[#E2E8F0] bg-white p-5 text-[#0B192C] shadow-2xl sm:mt-12 sm:rounded-2xl dark:border-[#24395A] dark:bg-[#13223A] dark:text-white"
+            className="animate-sheet-up max-h-[75vh] w-full max-w-md overflow-y-auto rounded-t-[20px] border border-[#E2E8F0] bg-white p-5 pb-7 text-[#101828] shadow-2xl sm:mt-14 sm:rounded-[18px] sm:pb-5 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#CBD5E1] sm:hidden dark:bg-[#334E73]" />
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3 dark:border-[#24395A]">
-              <h2 className="text-lg font-bold">নোটিফিকেশন</h2>
+              <h2 className="flex items-center gap-2 text-[17px] font-bold">
+                <Bell className="h-[19px] w-[19px] text-[#112440] dark:text-[#F4C542]" strokeWidth={1.9} />
+                <span>নোটিফিকেশন</span>
+              </h2>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
                 aria-label="বন্ধ করুন"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F1F5F9] dark:hover:bg-white/10"
+                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[12px] text-[#64748B] transition-colors hover:bg-[#F5F7FA] hover:text-[#101828] active:scale-[0.97] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" strokeWidth={1.9} />
               </button>
             </div>
             <div className="mt-4 space-y-3">
               {notifications.length === 0 ? (
-                <p className="py-6 text-center text-sm text-[#64748B]">
-                  এই মুহূর্তে কোনো নতুন নোটিফিকেশন নেই।
-                </p>
+                <div className="py-8 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#F5F7FA] text-[#64748B] dark:bg-[#0B1526] dark:text-[#94A3B8]">
+                    <Bell className="h-6 w-6" strokeWidth={1.75} />
+                  </div>
+                  <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">
+                    এই মুহূর্তে কোনো নতুন নোটিফিকেশন নেই।
+                  </p>
+                </div>
               ) : (
                 notifications.map((n) => (
                   <div
                     key={n.id}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3.5 dark:border-[#24395A] dark:bg-[#0B1526]"
+                    className="rounded-[14px] border border-[#E2E8F0] bg-[#F5F7FA] p-3.5 dark:border-[#24395A] dark:bg-[#0B1526]"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-bold text-[#0B192C] dark:text-white">{n.title}</h3>
-                      <span className="shrink-0 font-mono text-[11px] text-[#64748B]">
+                      <h3 className="text-[14px] font-bold leading-[1.45] text-[#101828] dark:text-white">
+                        {n.title}
+                      </h3>
+                      <span className="shrink-0 font-mono text-[11px] text-[#64748B] tabular-nums">
                         {formatBengaliDate(n.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                    <p className="mt-1 text-[13px] leading-[1.6] text-[#64748B] dark:text-[#94A3B8]">
                       {n.message}
                     </p>
                   </div>

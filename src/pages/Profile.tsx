@@ -1,8 +1,8 @@
 import {
   BookOpen,
   BookOpenCheck,
-  Bookmark,
   ChevronRight,
+  CircleUserRound,
   Clock,
   Download,
   FileText,
@@ -10,15 +10,15 @@ import {
   HelpCircle,
   History,
   Info,
+  LibraryBig,
   LogOut,
   Moon,
   Pencil,
   Shield,
   Sun,
   TrendingUp,
-  User,
   UserPlus,
-  Users,
+  UsersRound,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -129,7 +129,7 @@ export function Profile() {
     {
       label: 'মোট ভিজিট',
       value: totalVisits === null ? '—' : toBengaliNumber(totalVisits),
-      icon: Users,
+      icon: UsersRound,
       to: '',
     },
     {
@@ -141,7 +141,7 @@ export function Profile() {
   ];
 
   const accountLinks = [
-    { label: 'আমার লাইব্রেরি', icon: Bookmark, to: '/library?tab=saved', meta: `${toBengaliNumber(savedSlugs.length)}টি` },
+    { label: 'আমার লাইব্রেরি', icon: LibraryBig, to: '/library?tab=saved', meta: `${toBengaliNumber(savedSlugs.length)}টি` },
     { label: 'পড়া চলছে', icon: BookOpen, to: '/library?tab=reading', meta: `${toBengaliNumber(stats.currentlyReading)}টি` },
     { label: 'ডাউনলোড তালিকা', icon: Download, to: '/downloads', meta: `${toBengaliNumber(downloads.length)}টি` },
     { label: 'পড়ার ইতিহাস', icon: History, to: '/library?tab=history', meta: `${toBengaliNumber(stats.totalBooksRead)}টি` },
@@ -156,16 +156,16 @@ export function Profile() {
 
   return (
     <div className="mx-auto max-w-[780px] px-4 py-4 sm:px-6 sm:py-6">
-      <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
+      <h1 className="text-[22px] font-bold tracking-[-0.01em] text-[#101828] sm:text-[26px] dark:text-white">
         প্রোফাইল
       </h1>
 
       {/* A. Profile Header */}
-      <section className="mt-4 rounded-xl bg-[#102447] p-4 text-white sm:p-5">
+      <section className="mt-4 rounded-[18px] bg-[#112440] p-4 text-white shadow-[0_4px_16px_rgba(17,36,64,0.12)] sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white">
-              <User className="h-7 w-7" strokeWidth={1.8} />
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] bg-white/12 text-white">
+              <CircleUserRound className="h-8 w-8" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-[18px] font-semibold leading-[1.35] sm:text-[20px]">
@@ -395,9 +395,9 @@ export function Profile() {
         <button
           type="button"
           onClick={() => void logout()}
-          className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#BA1A1A]/30 bg-white px-5 py-2.5 text-sm font-semibold text-[#BA1A1A] transition-colors hover:bg-[#FFDAD6]/40 dark:bg-[#13223A] dark:hover:bg-[#BA1A1A]/15"
+          className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] border border-[#DC2626]/30 bg-white px-5 py-2.5 text-sm font-semibold text-[#DC2626] transition-all duration-150 hover:bg-[#DC2626]/10 active:scale-[0.98] dark:bg-[#13223A] dark:hover:bg-[#DC2626]/15"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4" strokeWidth={1.9} />
           <span>লগআউট করুন</span>
         </button>
       )}

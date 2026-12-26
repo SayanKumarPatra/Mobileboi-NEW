@@ -2,22 +2,23 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-navy: #102447;
-  --color-navy-secondary: #17365d;
+  --color-navy: #112440;
+  --color-navy-secondary: #233c5e;
   --color-navy-deep: #0b192c;
-  --color-paper: #f7f8fa;
+  --color-paper: #f5f7fa;
   --color-surface-card: #ffffff;
   --color-border-subtle: #e2e8f0;
-  --color-ink: #0b192c;
+  --color-ink: #101828;
   --color-ink-muted: #64748b;
-  --color-gold: #c4a46b;
+  --color-gold: #f4c542;
   --color-sepia: #f3ead7;
-  --color-danger: #ba1a1a;
+  --color-success: #15803d;
+  --color-danger: #dc2626;
 
-  /* Backward-friendly semantic tokens */
-  --color-primary: #102447;
+  /* Semantic tokens */
+  --color-primary: #112440;
   --color-on-primary: #ffffff;
-  --color-primary-container: #17365d;
+  --color-primary-container: #233c5e;
   --color-secondary-container: #e8eef7;
   --color-outline-variant: #e2e8f0;
 
@@ -28,14 +29,16 @@
 
 :root {
   color-scheme: light;
-  --mb-navy: #102447;
-  --mb-navy-2: #17365d;
-  --mb-dark: #0b192c;
+  --mb-navy: #112440;
+  --mb-navy-2: #233c5e;
+  --mb-dark: #101828;
   --mb-white: #ffffff;
-  --mb-bg: #f7f8fa;
+  --mb-bg: #f5f7fa;
   --mb-border: #e2e8f0;
   --mb-muted: #64748b;
-  --mb-gold: #c4a46b;
+  --mb-gold: #f4c542;
+  --mb-success: #15803d;
+  --mb-error: #dc2626;
   --mb-sepia: #f3ead7;
 }
 
@@ -93,17 +96,17 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Unified surface & heading utilities on 4px spacing scale */
+/* Unified surface & heading utilities */
 .mb-surface {
   background-color: var(--mb-white);
   border: 1px solid var(--mb-border);
-  box-shadow: 0 1px 4px rgba(16, 36, 71, 0.04);
+  box-shadow: 0 2px 8px rgba(17, 36, 64, 0.04);
 }
 
 .mb-section-title {
   font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.42;
   letter-spacing: -0.01em;
   color: var(--mb-dark);
 }
@@ -114,26 +117,63 @@ h4 {
   }
 }
 
-/* Editorial book card with restrained shadow and subtle border */
+/* Soft rounded editorial card with restrained elevation */
 .mb-card {
   background-color: var(--mb-white);
   border: 1px solid var(--mb-border);
-  box-shadow: 0 1px 4px rgba(16, 36, 71, 0.04);
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 160ms ease-out;
+  box-shadow: 0 2px 8px rgba(17, 36, 64, 0.04);
+  transition: transform 200ms ease-in-out,
+    box-shadow 220ms ease-in-out,
+    border-color 200ms ease-in-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mb-card:hover {
     border-color: #cbd5e1;
-    box-shadow: 0 6px 18px rgba(16, 36, 71, 0.07);
+    box-shadow: 0 8px 20px rgba(17, 36, 64, 0.08);
   }
 }
 
 .dark .mb-card:hover {
   border-color: #3a5580;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+
+/* Subtle shimmer skeleton respecting prefers-reduced-motion */
+@keyframes mb-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.mb-skeleton {
+  background: linear-gradient(90deg, #e8edf3 25%, #f3f6fa 50%, #e8edf3 75%);
+  background-size: 200% 100%;
+  animation: mb-shimmer 1.5s ease-in-out infinite;
+}
+
+.dark .mb-skeleton {
+  background: linear-gradient(90deg, #13223a 25%, #1c3152 50%, #13223a 75%);
+  background-size: 200% 100%;
+}
+
+/* Smooth toast entry */
+@keyframes mb-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: mb-toast-in 200ms ease-in-out both;
 }
 
 /* Desktop-only 3D tilt card */

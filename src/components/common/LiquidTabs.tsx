@@ -30,12 +30,12 @@ export function LiquidTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="relative inline-flex w-full items-center rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1 dark:border-[#24395A] dark:bg-[#0B1526]"
+      className="relative inline-flex w-full items-center rounded-[14px] border border-[#E2E8F0] bg-[#EEF2F6] p-1 dark:border-[#24395A] dark:bg-[#0B1526]"
       onMouseLeave={() => setHoveredIdx(null)}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-lg bg-[#102447] shadow-[0_1px_4px_rgba(16,36,71,0.18)] transition-transform duration-[200ms] ease-[cubic-bezier(0.2,0,0,1)]"
+        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[10px] bg-[#112440] shadow-[0_2px_6px_rgba(17,36,64,0.18)] transition-transform duration-[220ms] ease-in-out"
         style={{
           width: `calc(${widthPercent}% - ${8 / count}px)`,
           transform: `translateX(${activeIndex * 100}%)`,
@@ -53,11 +53,11 @@ export function LiquidTabs<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(option.value)}
             onMouseEnter={() => setHoveredIdx(idx)}
-            className={`relative z-10 flex min-h-[38px] flex-1 items-center justify-center rounded-lg px-2 py-1.5 text-[12.5px] font-medium leading-[1.35] whitespace-nowrap transition-colors duration-150 sm:min-h-[40px] sm:px-3 sm:text-[13.5px] ${
+            className={`relative z-10 flex min-h-[40px] flex-1 items-center justify-center rounded-[10px] px-2 py-1.5 text-[13px] font-medium leading-[1.35] whitespace-nowrap transition-colors duration-200 sm:px-3 sm:text-[13.5px] ${
               isActive
                 ? 'font-semibold text-white'
                 : isHovered
-                  ? 'text-[#0B192C] dark:text-white'
+                  ? 'text-[#101828] dark:text-white'
                   : 'text-[#64748B] dark:text-[#94A3B8]'
             }`}
           >

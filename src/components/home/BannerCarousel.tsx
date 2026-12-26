@@ -106,28 +106,28 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={current.title || 'ব্যানার খুলুন'}
-                className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
+                className="block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
               >
                 <BannerImageFrame
                   key={imageKey}
                   src={imageSrc}
                   alt={current.title || 'প্রধান ব্যানার'}
                   onError={handleMarkImageFailed}
-                  className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+                  className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
                 />
               </a>
             ) : (
               <Link
                 to={rawCtaUrl}
                 aria-label={current.title || 'ব্যানার খুলুন'}
-                className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
+                className="block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
               >
                 <BannerImageFrame
                   key={imageKey}
                   src={imageSrc}
                   alt={current.title || 'প্রধান ব্যানার'}
                   onError={handleMarkImageFailed}
-                  className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+                  className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
                 />
               </Link>
             )
@@ -137,7 +137,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
               src={imageSrc}
               alt={current.title || 'প্রধান ব্যানার'}
               onError={handleMarkImageFailed}
-              className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+              className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
             />
           )}
 
@@ -147,17 +147,17 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 type="button"
                 onClick={handlePrev}
                 aria-label="আগের ব্যানার"
-                className="absolute top-1/2 left-2.5 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55 sm:left-3 sm:h-10 sm:w-10"
+                className="absolute top-1/2 left-2 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] sm:left-3 sm:h-10 sm:w-10"
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={handleNext}
                 aria-label="পরের ব্যানার"
-                className="absolute top-1/2 right-2.5 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55 sm:right-3 sm:h-10 sm:w-10"
+                className="absolute top-1/2 right-2 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-all duration-150 hover:bg-black/55 active:scale-[0.95] sm:right-3 sm:h-10 sm:w-10"
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2} />
               </button>
             </>
           )}
@@ -242,7 +242,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
         </div>
       )}
 
-      {/* Pagination Indicators */}
+      {/* Minimal Pagination Indicators */}
       {count > 1 && (
         <div className="mt-3 flex items-center justify-center gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
           {activeBanners.map((b, i) => {
@@ -259,8 +259,10 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                   setPaused(true);
                   setIndex(i);
                 }}
-                className={`h-2 rounded-full transition-all duration-200 ${
-                  active ? 'w-6 bg-[#102447] dark:bg-[#C4A46B]' : 'w-2 bg-[#CBD5E1] dark:bg-[#334155]'
+                className={`h-[7px] rounded-full transition-all duration-200 ease-in-out ${
+                  active
+                    ? 'w-6 bg-[#112440] dark:bg-[#F4C542]'
+                    : 'w-[7px] bg-[#CBD5E1] hover:bg-[#94A3B8] dark:bg-[#334155]'
                 }`}
               />
             );

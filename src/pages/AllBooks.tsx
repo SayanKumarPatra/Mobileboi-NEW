@@ -1,4 +1,4 @@
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, CircleAlert, CircleCheck, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
@@ -176,30 +176,47 @@ export function AllBooks() {
 
       {/* Results Grid */}
       {loading ? (
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+        <div
+          className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
+          aria-busy="true"
+          aria-label="বই লোড হচ্ছে"
+        >
           {[1, 2, 3, 4, 5, 6].map((idx) => (
             <div
               key={idx}
-              className="h-56 animate-pulse rounded-xl border border-[#E2E8F0] bg-white p-3 sm:h-60 dark:border-[#24395A] dark:bg-[#13223A]"
-            />
+              className="rounded-[14px] border border-[#E2E8F0] bg-white p-2.5 dark:border-[#24395A] dark:bg-[#13223A]"
+            >
+              <div className="mb-skeleton aspect-[2/3] w-full rounded-[10px]" />
+              <div className="mb-skeleton mt-2.5 h-4 w-4/5 rounded" />
+              <div className="mb-skeleton mt-1.5 h-3 w-1/2 rounded" />
+            </div>
           ))}
         </div>
       ) : error ? (
-        <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-8 text-center sm:p-10 dark:border-[#24395A] dark:bg-[#13223A]">
-          <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
+        <div
+          role="alert"
+          className="mt-6 rounded-[18px] border border-[#DC2626]/25 bg-white p-8 text-center shadow-[0_2px_8px_rgba(17,36,64,0.04)] sm:p-10 dark:border-[#DC2626]/35 dark:bg-[#13223A]"
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#DC2626]/10 text-[#DC2626]">
+            <CircleAlert className="h-6 w-6" strokeWidth={1.9} />
+          </div>
+          <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
           <button
             type="button"
             onClick={() => void fetchBooksPage(activeQuery, sortOrder, 1, false)}
-            className="mt-4 min-h-[42px] rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
           >
-            আবার চেষ্টা করুন
+            <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
+            <span>আবার চেষ্টা করুন</span>
           </button>
         </div>
       ) : books.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-10 text-center dark:border-[#24395A] dark:bg-[#13223A]">
-          <BookOpen className="mx-auto h-9 w-9 text-[#64748B]" />
-          <h2 className="mt-3 text-base font-semibold text-[#0B192C] sm:text-lg dark:text-white">
-            কোনো বই পাওয়া যায়নি
+        <div className="mt-6 rounded-[18px] border border-[#E2E8F0] bg-white p-10 text-center shadow-[0_2px_8px_rgba(17,36,64,0.04)] dark:border-[#24395A] dark:bg-[#13223A]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[16px] bg-[#112440]/[0.06] text-[#112440] dark:bg-white/10 dark:text-[#F4C542]">
+            <BookOpen className="h-7 w-7" strokeWidth={1.8} />
+          </div>
+          <h2 className="mt-3.5 text-[17px] font-bold text-[#101828] sm:text-lg dark:text-white">
+            {activeQuery ? 'কোনো অনুসন্ধান ফলাফল পাওয়া যায়নি।' : 'কোনো বই পাওয়া যায়নি।'}
           </h2>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
             অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।
@@ -208,7 +225,7 @@ export function AllBooks() {
             <button
               type="button"
               onClick={handleClearSearch}
-              className="mt-4 min-h-[42px] rounded-xl bg-[#102447] px-5 py-2 text-sm font-semibold text-white hover:bg-[#17365D]"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
             >
               সব বই দেখুন
             </button>
@@ -230,7 +247,7 @@ export function AllBooks() {
                 type="button"
                 disabled={loadingMore}
                 onClick={() => void fetchBooksPage(activeQuery, sortOrder, page + 1, true)}
-                className="min-h-[44px] w-full max-w-xs rounded-xl border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#102447] transition-colors hover:bg-[#F1F5F9] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
+                className="min-h-[44px] w-full max-w-xs rounded-[12px] border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#112440] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
               >
                 {loadingMore ? 'লোড হচ্ছে...' : 'আরও বই দেখুন'}
               </button>
@@ -249,35 +266,39 @@ export function AllBooks() {
           onClick={() => setFilterSheetOpen(false)}
         >
           <div
-            className="animate-sheet-up w-full rounded-t-3xl bg-white p-5 pb-8 text-[#0B192C] shadow-2xl dark:bg-[#13223A] dark:text-white"
+            className="animate-sheet-up w-full rounded-t-[20px] bg-white p-5 pb-[calc(28px+env(safe-area-inset-bottom))] text-[#101828] shadow-2xl dark:bg-[#13223A] dark:text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[#CBD5E1]" />
-            <h2 className="text-lg font-bold">বই সাজানোর ক্রম</h2>
-            <div className="mt-4 space-y-2">
+            <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[#CBD5E1] dark:bg-[#334E73]" />
+            <h2 className="text-[17px] font-bold">বই সাজানোর ক্রম</h2>
+            <div className="mt-4 space-y-2.5">
               {(
                 [
                   { value: 'latest', label: 'সর্বশেষ প্রকাশিত' },
                   { value: 'popular', label: 'জনপ্রিয় বই' },
                   { value: 'oldest', label: 'পুরোনো থেকে নতুন' },
                 ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    applyParams(activeQuery, opt.value);
-                    setFilterSheetOpen(false);
-                  }}
-                  className={`flex min-h-[48px] w-full items-center justify-between rounded-xl px-4 text-sm font-semibold ${
-                    sortOrder === opt.value
-                      ? 'bg-[#102447] text-white'
-                      : 'border border-[#E2E8F0] bg-[#F7F8FA] text-[#0B192C] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                </button>
-              ))}
+              ).map((opt) => {
+                const selected = sortOrder === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      applyParams(activeQuery, opt.value);
+                      setFilterSheetOpen(false);
+                    }}
+                    className={`flex min-h-[48px] w-full items-center justify-between rounded-[12px] px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                      selected
+                        ? 'bg-[#112440] text-white'
+                        : 'border border-[#E2E8F0] bg-[#F5F7FA] text-[#101828] dark:border-[#24395A] dark:bg-[#0B1526] dark:text-white'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {selected && <CircleCheck className="h-5 w-5 text-[#F4C542]" strokeWidth={2} />}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

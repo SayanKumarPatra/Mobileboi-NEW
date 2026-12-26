@@ -22,82 +22,42 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   return (
     <nav
       aria-label={ariaLabel}
-      className={`fixed inset-x-0 bottom-0 z-40 w-full border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(16,36,71,0.06)] dark:border-[#24395A] dark:bg-[#13223A] ${hideClass}`}
+      className={`fixed inset-x-0 bottom-0 z-40 w-full border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(17,36,64,0.06)] backdrop-blur-md dark:border-[#24395A] dark:bg-[#13223A]/95 ${hideClass}`}
     >
-      <div className="relative mx-auto h-[60px] w-full max-w-[640px]">
-        {/* Smooth upward curved arch fused seamlessly into top center */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 116 18"
-          fill="none"
-          className="pointer-events-none absolute -top-[14px] left-1/2 h-[18px] w-[116px] -translate-x-1/2"
-        >
-          <path
-            d="M0 15C20 15 30 2 58 2C86 2 96 15 116 15V18H0V15Z"
-            className="fill-white dark:fill-[#13223A]"
-          />
-          <path
-            d="M0 15C20 15 30 2 58 2C86 2 96 15 116 15"
-            className="stroke-[#E2E8F0] dark:stroke-[#24395A]"
-            strokeWidth="1"
-          />
-        </svg>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 h-[8px] w-[114px] -translate-x-1/2 bg-white dark:bg-[#13223A]"
-        />
-
-        <ul className="relative z-10 grid h-full grid-cols-5 items-center px-1">
+      <div className="mx-auto h-[68px] w-full max-w-[640px] px-1.5">
+        <ul className="grid h-full grid-cols-5 items-center gap-0.5">
           {items.map((item) => {
             const Icon = item.icon;
             const active = item.isActive
               ? item.isActive(pathname, search)
               : pathname === item.to;
 
-            if (item.isCenter) {
-              return (
-                <li key={item.to + item.label} className="flex justify-center">
-                  <Link
-                    to={item.to}
-                    className="group flex flex-col items-center justify-end pb-1 focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-[#102447]"
-                  >
-                    <span
-                      className={`-mt-6 flex h-[46px] w-[46px] items-center justify-center rounded-full bg-[#102447] text-white shadow-[0_4px_12px_rgba(16,36,71,0.24)] transition-transform duration-150 group-active:scale-95 ${
-                        active
-                          ? 'ring-2 ring-[#C4A46B] ring-offset-2 ring-offset-white dark:ring-offset-[#13223A]'
-                          : ''
-                      }`}
-                    >
-                      <Icon className="h-[20px] w-[20px]" strokeWidth={2.1} />
-                    </span>
-                    <span
-                      className={`mt-1 text-[10.5px] leading-[1.3] whitespace-nowrap transition-colors ${
-                        active
-                          ? 'font-semibold text-[#102447] dark:text-white'
-                          : 'font-medium text-[#0B192C] dark:text-[#E2E8F0]'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </Link>
-                </li>
-              );
-            }
-
             return (
               <li key={item.to + item.label} className="flex min-w-0 justify-center">
                 <Link
                   to={item.to}
-                  className={`flex min-h-[48px] w-full flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 transition-colors duration-150 active:scale-95 ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[14px] px-0.5 transition-all duration-200 ease-in-out active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${
                     active
-                      ? 'text-[#102447] dark:text-white'
-                      : 'text-[#64748B] hover:text-[#102447] dark:text-[#94A3B8] dark:hover:text-white'
+                      ? 'text-[#112440] dark:text-white'
+                      : 'text-[#64748B] hover:text-[#112440] dark:text-[#94A3B8] dark:hover:text-white'
                   }`}
                 >
-                  <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.3 : 1.85} />
                   <span
-                    className={`text-[10.5px] leading-[1.3] whitespace-nowrap ${
-                      active ? 'font-semibold' : 'font-medium'
+                    className={`flex h-[30px] w-[46px] items-center justify-center rounded-full transition-colors duration-[220ms] ease-in-out ${
+                      active
+                        ? 'bg-[#112440]/10 dark:bg-white/14'
+                        : 'bg-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className="h-[22px] w-[22px]"
+                      strokeWidth={active ? 2.15 : 1.75}
+                    />
+                  </span>
+                  <span
+                    className={`text-[11px] leading-[1.2] whitespace-nowrap transition-colors duration-200 ${
+                      active ? 'font-bold' : 'font-medium'
                     }`}
                   >
                     {item.label}

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { BannerItem } from '../../types/index.ts';
 import { isSafeHttpUrl } from '../../utils/format.ts';
+import { BannerImageFrame } from './BannerImageFrame.tsx';
 
 interface BannerCarouselProps {
   banners: BannerItem[];
@@ -66,21 +67,11 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
     setIndex((prev) => (prev + 1) % count);
   };
 
-  const pureImageElement = (
-    <img
-      key={imageKey}
-      src={imageSrc}
-      alt={current.title || 'প্রধান ব্যানার'}
-      referrerPolicy="no-referrer"
-      onError={() =>
-        setFailedImages((prev) => ({
-          ...prev,
-          [imageKey]: true,
-        }))
-      }
-      className="block h-auto w-full object-contain transition-opacity duration-300"
-    />
-  );
+  const handleMarkImageFailed = () =>
+    setFailedImages((prev) => ({
+      ...prev,
+      [imageKey]: true,
+    }));
 
   return (
     <section
@@ -107,7 +98,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
       }}
     >
       {isImageOnly ? (
-        <div className="relative overflow-hidden rounded-2xl bg-[#E2E8F0]/40 shadow-[0_8px_24px_rgba(16,36,71,0.12)] dark:bg-[#13223A]">
+        <div className="relative">
           {hasValidLink ? (
             isExternal ? (
               <a
@@ -115,17 +106,39 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={current.title || 'ব্যানার খুলুন'}
-                className="block"
+                className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
               >
-                {pureImageElement}
+                <BannerImageFrame
+                  key={imageKey}
+                  src={imageSrc}
+                  alt={current.title || 'প্রধান ব্যানার'}
+                  onError={handleMarkImageFailed}
+                  className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+                />
               </a>
             ) : (
-              <Link to={rawCtaUrl} aria-label={current.title || 'ব্যানার খুলুন'} className="block">
-                {pureImageElement}
+              <Link
+                to={rawCtaUrl}
+                aria-label={current.title || 'ব্যানার খুলুন'}
+                className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
+              >
+                <BannerImageFrame
+                  key={imageKey}
+                  src={imageSrc}
+                  alt={current.title || 'প্রধান ব্যানার'}
+                  onError={handleMarkImageFailed}
+                  className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+                />
               </Link>
             )
           ) : (
-            pureImageElement
+            <BannerImageFrame
+              key={imageKey}
+              src={imageSrc}
+              alt={current.title || 'প্রধান ব্যানার'}
+              onError={handleMarkImageFailed}
+              className="shadow-[0_8px_24px_rgba(16,36,71,0.12)]"
+            />
           )}
 
           {count > 1 && (
@@ -150,19 +163,14 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
           )}
         </div>
       ) : (
-        <div className="relative min-h-[190px] overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:min-h-[240px] lg:min-h-[280px]">
+        <div className="relative aspect-[2/1] max-h-[200px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
           {showImage && (
             <img
               key={imageKey}
               src={imageSrc}
               alt={current.title}
               referrerPolicy="no-referrer"
-              onError={() =>
-                setFailedImages((prev) => ({
-                  ...prev,
-                  [imageKey]: true,
-                }))
-              }
+              onError={handleMarkImageFailed}
               className="absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-opacity duration-500"
             />
           )}
@@ -175,9 +183,9 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
             }
           />
 
-          <div className="relative z-10 flex h-full min-h-[190px] flex-col justify-center p-5 sm:min-h-[240px] sm:p-8 lg:min-h-[280px] lg:p-11">
+          <div className="relative z-10 flex h-full flex-col justify-center p-4 sm:p-8 lg:p-11">
             <div className="max-w-lg">
-              <h2 className="text-balance text-[22px] font-bold leading-[1.38] text-white sm:text-[30px] lg:text-[36px]">
+              <h2 className="line-clamp-2 text-balance text-[19px] font-bold leading-[1.38] text-white sm:text-[28px] lg:text-[34px]">
                 {current.title}
               </h2>
               {current.subtitle && (

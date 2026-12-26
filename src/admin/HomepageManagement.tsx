@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
+import { BannerImageFrame } from '../components/home/BannerImageFrame.tsx';
 import {
   createBannerFromData,
   deleteBanner,
@@ -62,29 +63,26 @@ function LiveBannerPreview({
   if (imageOnly) {
     if (!hasImage) {
       return (
-        <div className="flex min-h-[150px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F7F8FA] p-6 text-center dark:border-[#253B5E] dark:bg-[#0B1526]">
+        <div className="flex aspect-[2/1] max-h-[200px] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F7F8FA] p-6 text-center sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px] dark:border-[#253B5E] dark:bg-[#0B1526]">
           <ImagePlus className="h-7 w-7 text-[#64748B] dark:text-[#94A3B8]" />
           <p className="mt-2 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
-            ব্যানার ছবি আপলোড করলে এখানে হুবহু প্রিভিউ দেখাবে
+            ব্যানার ছবি আপলোড করলে নির্ধারিত ফিক্সড ফ্রেমে এখানে হুবহু প্রিভিউ দেখাবে
           </p>
         </div>
       );
     }
     return (
-      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] dark:border-[#253B5E] dark:bg-[#0B1526]">
-        <img
-          src={safeImg}
-          alt={title || 'ব্যানার প্রিভিউ'}
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          className="block h-auto w-full object-contain"
-        />
-      </div>
+      <BannerImageFrame
+        src={safeImg}
+        alt={title || 'ব্যানার প্রিভিউ'}
+        onError={() => setImgFailed(true)}
+        className="border border-[#E2E8F0] dark:border-[#253B5E]"
+      />
     );
   }
 
   return (
-    <div className="relative min-h-[156px] overflow-hidden rounded-2xl bg-[#102447] text-white sm:min-h-[180px]">
+    <div className="relative aspect-[2/1] max-h-[200px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
       {hasImage && (
         <img
           src={safeImg}
@@ -102,9 +100,9 @@ function LiveBannerPreview({
             : 'absolute inset-0 bg-gradient-to-br from-[#0B192C] via-[#102447] to-[#1D3E72]'
         }
       />
-      <div className="relative z-10 flex min-h-[156px] flex-col justify-center p-5 sm:min-h-[180px] sm:p-7">
+      <div className="relative z-10 flex h-full flex-col justify-center p-4 sm:p-7 lg:p-10">
         <div className="max-w-md">
-          <p className="text-balance text-[19px] font-bold leading-[1.4] text-white sm:text-[24px]">
+          <p className="line-clamp-2 text-balance text-[19px] font-bold leading-[1.4] text-white sm:text-[24px] lg:text-[28px]">
             {title.trim() || 'ব্যানারের শিরোনাম এখানে দেখাবে'}
           </p>
           {subtitle.trim() && (
@@ -634,7 +632,7 @@ export function HomepageManagement() {
                 : 'ব্যানার ইমেজ বাছাই করুন'}
             </span>
             <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-              JPG, PNG বা WebP (কোনো লেখা বা অংশ কাটা যাবে না)
+              যেকোনো সাইজের ছবিই নির্ধারিত ব্যানার ফ্রেমে অটো-ফিট হবে (আদর্শ অনুপাত ২:১ বা ১৬০০×৮০০ px)
             </span>
             <input
               type="file"

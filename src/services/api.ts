@@ -874,13 +874,23 @@ export async function logoutReader(): Promise<void> {
 
 export async function requestPasswordHelp(email: string): Promise<string> {
   const cleanEmail = email.trim();
-  if (!cleanEmail) {
-    return 'পাসওয়ার্ড রিসেট লিংক পেতে আগে উপরের ঘরে আপনার ইমেইল ঠিকানা লিখুন।';
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('সঠিক নিবন্ধিত ইমেইল ঠিকানা লিখুন।');
   }
+  const neutralSuccess =
+    'যদি এই ইমেইল ঠিকানায় আপনার অ্যাকাউন্ট নিবন্ধিত থাকে, তাহলে পাসওয়ার্ড পুনরায় সেট করার লিংক পাঠানো হবে।';
   try {
     await sendPasswordResetEmail(auth, cleanEmail);
-    return `“${cleanEmail}” ঠিকানায় পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম ফোল্ডার চেক করুন।`;
+    return neutralSuccess;
   } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: string }).code || '')
+        : '';
+    // Anti-account-enumeration: never reveal whether an email exists in Firebase Auth
+    if (code === 'auth/user-not-found') {
+      return neutralSuccess;
+    }
     throw new Error(formatFirebaseAuthError(err));
   }
 }

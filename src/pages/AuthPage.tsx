@@ -1,8 +1,24 @@
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Mail, Send, User, UserPlus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  RefreshCw,
+  Send,
+  User,
+  UserPlus,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { requestPasswordHelp } from '../services/api.ts';
+import { toBengaliNumber } from '../utils/format.ts';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
@@ -32,12 +48,25 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [heroFailed, setHeroFailed] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError('');
     setInfoMessage('');
+    if (next !== 'forgot') {
+      setForgotSuccess(false);
+    }
   };
 
   const handleGuestContinue = () => {
@@ -45,8 +74,8 @@ export function AuthPage() {
     navigate('/', { replace: true });
   };
 
-  const handleForgotSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  const sendResetLink = async () => {
+    if (submitting || resendCooldown > 0) return;
     setError('');
     setInfoMessage('');
     const cleanEmail = email.trim();
@@ -58,11 +87,19 @@ export function AuthPage() {
     try {
       const msg = await requestPasswordHelp(cleanEmail);
       setInfoMessage(msg);
+      setForgotSuccess(true);
+      setResendCooldown(60);
     } catch (err) {
+      setForgotSuccess(false);
       setError(err instanceof Error ? err.message : 'রিসেট লিংক পাঠানো যায়নি।');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleForgotSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    await sendResetLink();
   };
 
   const handleGoogleSignIn = async () => {
@@ -217,84 +254,188 @@ export function AuthPage() {
         <div className="mb-auth-card rounded-[26px] bg-[#FFFFFF] p-[18px] text-[#10243E] shadow-[0_14px_38px_rgba(4,14,28,0.28)] min-[360px]:p-5">
           {mode === 'forgot' ? (
             <div>
-              <h1 className="text-center text-[22px] font-bold leading-[1.35] min-[390px]:text-[24px]">
-                <span className="text-[#10243E]">পাসওয়ার্ড</span>{' '}
-                <span className="text-[#2563EB]">ভুলে গেছেন?</span>
-              </h1>
-              <p className="mx-auto mt-2 max-w-[330px] text-center text-[13px] leading-[1.58] text-[#64748B] min-[390px]:text-[13.5px] sm:mt-2.5 sm:max-w-[360px]">
-                আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন। পাসওয়ার্ড পুনরায় সেট করার জন্য আপনার ইমেইলে একটি লিংক পাঠানো হবে।
-              </p>
-
-              <form onSubmit={handleForgotSubmit} className="mt-4">
-                {error && (
-                  <div
-                    role="alert"
-                    className="mb-3 rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-3.5 py-2.5 text-[13px] font-medium text-[#93000A]"
-                  >
-                    {error}
+              {forgotSuccess ? (
+                <div className="text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
+                    <CheckCircle2 className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
                   </div>
-                )}
+                  <h1 className="mt-3 text-[21px] font-bold leading-[1.35] text-[#10243E] min-[390px]:text-[23px]">
+                    অনুরোধ সম্পন্ন হয়েছে!
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-[340px] text-[13.5px] leading-[1.6] text-[#475569]">
+                    {infoMessage ||
+                      'যদি এই ইমেইল ঠিকানায় আপনার অ্যাকাউন্ট নিবন্ধিত থাকে, তাহলে পাসওয়ার্ড পুনরায় সেট করার লিংক পাঠানো হবে।'}
+                  </p>
 
-                {infoMessage && (
-                  <div
-                    role="status"
-                    className="mb-3 rounded-xl border border-[#10243E]/20 bg-[#E8EEF7] px-3.5 py-2.5 text-[13px] font-medium text-[#10243E]"
-                  >
-                    {infoMessage}
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="forgot-email"
-                    className="mb-1.5 block text-[13.5px] font-semibold text-[#10243E]"
-                  >
-                    ইমেইল ঠিকানা
-                  </label>
-                  <div className="relative flex h-[46px] items-center rounded-[11px] border border-[#D8E0EB] bg-[#F5F7FA] transition-all duration-[190ms] focus-within:border-[#2563EB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#2563EB]/15 sm:h-[48px]">
-                    <span className="pointer-events-none flex shrink-0 items-center pl-3.5">
-                      <Mail className="h-[18px] w-[18px] text-[#10243E]" aria-hidden="true" />
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="mx-2.5 h-5 w-px shrink-0 bg-[#CBD5E1]"
-                    />
-                    <input
-                      id="forgot-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      autoFocus
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="আপনার নিবন্ধিত ইমেইল লিখুন"
-                      className="h-full w-full min-w-0 bg-transparent pr-3.5 text-[14px] text-[#10243E] placeholder:text-[#64748B] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="mt-[13px] inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#10243E] px-4 text-[14.5px] font-semibold whitespace-nowrap text-white transition-all duration-150 hover:bg-[#16335A] active:scale-[0.98] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[48px] sm:text-[15px]"
-                >
-                  {submitting ? (
-                    <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Send className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                  {error && (
+                    <div
+                      role="alert"
+                      className="mt-3 rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-3.5 py-2.5 text-left text-[13px] font-medium text-[#93000A]"
+                    >
+                      {error}
+                    </div>
                   )}
-                  <span>{submitting ? 'লিংক পাঠানো হচ্ছে...' : 'পাসওয়ার্ড রিসেট লিংক পাঠান'}</span>
-                </button>
-              </form>
 
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className="mt-[9px] inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[46px]"
-              >
-                <ArrowLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-                <span>লগইনে ফিরে যান</span>
-              </button>
+                  {/* Highlighted Spam Folder Check Notice */}
+                  <div
+                    role="note"
+                    className="my-4 rounded-[12px] border border-[#FECDD3] bg-[#FFF1F2] p-[14px] text-left"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle
+                        className="mt-0.5 h-[19px] w-[19px] shrink-0 text-[#B91C1C]"
+                        strokeWidth={2.1}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-[15px] font-bold leading-[1.35] text-[#B91C1C]">
+                          ইমেইল খুঁজে পাচ্ছেন না?
+                        </h2>
+                        <p className="mt-1 text-[14px] leading-[1.6] text-[#7F1D1D]">
+                          আপনার Inbox,{' '}
+                          <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                            Spam (স্প্যাম)
+                          </span>{' '}
+                          এবং Junk ফোল্ডার চেক করুন।
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={submitting || resendCooldown > 0}
+                    onClick={() => void sendResetLink()}
+                    className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#10243E] px-4 text-[14px] font-semibold whitespace-nowrap text-white transition-all duration-150 hover:bg-[#16335A] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E]"
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="h-[16px] w-[16px] shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {submitting
+                        ? 'লিংক পাঠানো হচ্ছে...'
+                        : resendCooldown > 0
+                          ? `পুনরায় লিংক পাঠান (${toBengaliNumber(resendCooldown)} সেকেন্ড)`
+                          : 'পুনরায় লিংক পাঠান'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="mt-2.5 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[46px]"
+                  >
+                    <ArrowLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                    <span>লগইনে ফিরে যান</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <h1 className="text-center text-[22px] font-bold leading-[1.35] min-[390px]:text-[24px]">
+                    <span className="text-[#10243E]">পাসওয়ার্ড</span>{' '}
+                    <span className="text-[#2563EB]">ভুলে গেছেন?</span>
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-[330px] text-center text-[13px] leading-[1.58] text-[#64748B] min-[390px]:text-[13.5px] sm:mt-2.5 sm:max-w-[360px]">
+                    আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন। পাসওয়ার্ড পুনরায় সেট করার জন্য আপনার ইমেইলে একটি নিরাপদ লিংক পাঠানো হবে।
+                  </p>
+
+                  <form onSubmit={handleForgotSubmit} className="mt-4">
+                    {error && (
+                      <div
+                        role="alert"
+                        className="mb-3 rounded-xl border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-3.5 py-2.5 text-[13px] font-medium text-[#93000A]"
+                      >
+                        {error}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="forgot-email"
+                        className="mb-1.5 block text-[13.5px] font-semibold text-[#10243E]"
+                      >
+                        ইমেইল ঠিকানা
+                      </label>
+                      <div className="relative flex h-[46px] items-center rounded-[11px] border border-[#D8E0EB] bg-[#F5F7FA] transition-all duration-[190ms] focus-within:border-[#2563EB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#2563EB]/15 sm:h-[48px]">
+                        <span className="pointer-events-none flex shrink-0 items-center pl-3.5">
+                          <Mail className="h-[18px] w-[18px] text-[#10243E]" aria-hidden="true" />
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="mx-2.5 h-5 w-px shrink-0 bg-[#CBD5E1]"
+                        />
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          autoFocus
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="আপনার নিবন্ধিত ইমেইল লিখুন"
+                          className="h-full w-full min-w-0 bg-transparent pr-3.5 text-[14px] text-[#10243E] placeholder:text-[#64748B] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitting || resendCooldown > 0}
+                      className="mt-[13px] inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#10243E] px-4 text-[14.5px] font-semibold whitespace-nowrap text-white transition-all duration-150 hover:bg-[#16335A] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[48px] sm:text-[15px]"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Send className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {submitting
+                          ? 'লিংক পাঠানো হচ্ছে...'
+                          : resendCooldown > 0
+                            ? `আবার চেষ্টা করুন (${toBengaliNumber(resendCooldown)} সেকেন্ড)`
+                            : 'পাসওয়ার্ড রিসেট লিংক পাঠান'}
+                      </span>
+                    </button>
+                  </form>
+
+                  {/* Important Spam Notice Alert Box */}
+                  <div
+                    role="note"
+                    className="my-4 rounded-[12px] border border-[#FECDD3] bg-[#FFF1F2] p-[14px]"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle
+                        className="mt-0.5 h-[19px] w-[19px] shrink-0 text-[#B91C1C]"
+                        strokeWidth={2.1}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-[15px] font-bold leading-[1.35] text-[#B91C1C]">
+                          গুরুত্বপূর্ণ নির্দেশনা
+                        </h2>
+                        <p className="mt-1 text-[14px] leading-[1.6] text-[#7F1D1D]">
+                          রিসেট লিংকসহ ইমেইলটি কখনও কখনও আপনার ইমেইলের{' '}
+                          <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                            Spam (স্প্যাম)
+                          </span>{' '}
+                          বা Junk ফোল্ডারে চলে যেতে পারে। ইনবক্সে ইমেইল না পেলে অনুগ্রহ করে Spam ফোল্ডারটি অবশ্যই চেক করুন।
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[46px]"
+                  >
+                    <ArrowLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                    <span>লগইনে ফিরে যান</span>
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <>

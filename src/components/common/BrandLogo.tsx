@@ -8,8 +8,9 @@ interface BrandLogoProps {
   hideText?: boolean;
 }
 
-const DEFAULT_LOGO_SRC = '/assets/aistudio/MB_LOGO__526c0376.png';
-const WORDMARK_SRC = '/assets/mobile-boi-wordmark.png';
+const WHITE_FULL_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
+const NAVY_FULL_LOGO_SRC = '/assets/aistudio/20261226_184524_1d2e662b.png';
+const ICON_ONLY_FALLBACK_SRC = '/assets/aistudio/MB_LOGO__526c0376.png';
 
 export function BrandLogo({
   siteName = 'MOBILE BOI',
@@ -18,51 +19,55 @@ export function BrandLogo({
   compact = false,
   hideText = false,
 }: BrandLogoProps) {
-  const [logoFailed, setLogoFailed] = useState(false);
-  const [wordmarkFailed, setWordmarkFailed] = useState(false);
+  const [iconFailed, setIconFailed] = useState(false);
 
-  const logoSrc = !logoFailed && logoUrl ? logoUrl : DEFAULT_LOGO_SRC;
+  if (hideText) {
+    const iconSrc = !iconFailed && logoUrl ? logoUrl : ICON_ONLY_FALLBACK_SRC;
+    return (
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap">
+        <img
+          src={iconSrc}
+          alt={siteName}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          className="h-7 w-auto shrink-0 object-contain"
+          onError={() => setIconFailed(true)}
+        />
+      </span>
+    );
+  }
 
-  const isLightContainer = variant === 'light-bg' && !hideText;
+  const sizeClass = compact
+    ? 'h-[34px] sm:h-[40px] md:h-[44px]'
+    : 'h-[40px] sm:h-[46px] md:h-[52px]';
+
+  if (variant === 'light-bg') {
+    return (
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap">
+        <img
+          src={NAVY_FULL_LOGO_SRC}
+          alt={`${siteName} — মোবাইল বই`}
+          draggable={false}
+          className={`${sizeClass} block w-auto shrink-0 object-contain dark:hidden`}
+        />
+        <img
+          src={WHITE_FULL_LOGO_SRC}
+          alt={`${siteName} — মোবাইল বই`}
+          draggable={false}
+          className={`${sizeClass} hidden w-auto shrink-0 object-contain dark:block`}
+        />
+      </span>
+    );
+  }
 
   return (
-    <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap ${
-        compact ? 'gap-2 sm:gap-2.5' : 'gap-2 sm:gap-2.5 md:gap-3'
-      } ${isLightContainer ? 'rounded-xl bg-[#102447] px-2.5 py-1.5 sm:px-3 sm:py-2' : ''}`}
-    >
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap">
       <img
-        src={logoSrc}
-        alt={siteName}
-        referrerPolicy="no-referrer"
-        className={`w-auto shrink-0 object-contain ${
-          hideText
-            ? 'h-7'
-            : compact
-              ? 'h-7 sm:h-8'
-              : 'h-8 sm:h-9 md:h-10'
-        }`}
-        onError={() => setLogoFailed(true)}
+        src={WHITE_FULL_LOGO_SRC}
+        alt={`${siteName} — মোবাইল বই`}
+        draggable={false}
+        className={`${sizeClass} block w-auto shrink-0 object-contain`}
       />
-
-      {!hideText &&
-        (!wordmarkFailed ? (
-          <img
-            src={WORDMARK_SRC}
-            alt="মোবাইল বই"
-            draggable={false}
-            className={`w-auto shrink-0 object-contain ${
-              compact
-                ? 'h-[22px] sm:h-[26px]'
-                : 'h-[24px] sm:h-[27px] md:h-[32px] lg:h-[34px]'
-            }`}
-            onError={() => setWordmarkFailed(true)}
-          />
-        ) : (
-          <span className="text-[17px] font-bold tracking-wide text-white">
-            মোবাইল বই
-          </span>
-        ))}
     </span>
   );
 }

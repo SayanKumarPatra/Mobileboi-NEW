@@ -119,7 +119,7 @@ export function Welcome() {
         {/* Bottom / Right Content & Features */}
         <div className="flex flex-1 flex-col justify-between px-6 pt-4 pb-8 sm:px-10 lg:col-span-6 lg:p-4">
           <div>
-            <h1 className="text-balance text-[30px] font-bold leading-[1.2] tracking-[-0.015em] text-[#0B192C] sm:text-[38px] lg:text-[42px]">
+            <h1 className="text-balance text-[30px] font-bold leading-[1.4] tracking-[-0.015em] text-[#0B192C] sm:text-[38px] lg:text-[42px]">
               আপনার হাতে বইয়ের বিশাল জগৎ
             </h1>
             <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-[#64748B] sm:text-[17px]">

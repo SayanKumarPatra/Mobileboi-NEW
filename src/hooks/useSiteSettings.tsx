@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { fetchSiteSettings } from '../services/api.ts';
+import { fetchSiteSettings, subscribeSiteSettings } from '../services/api.ts';
 import type { SiteSettings } from '../types/index.ts';
 
 const FALLBACK_SETTINGS: SiteSettings = {
@@ -37,7 +37,10 @@ export function SiteSettingsProvider({ children }: { children: React.ReactNode }
   };
 
   useEffect(() => {
-    void refreshSettings();
+    const unsubscribe = subscribeSiteSettings((next) => {
+      setSettings(next);
+    });
+    return unsubscribe;
   }, []);
 
   return (

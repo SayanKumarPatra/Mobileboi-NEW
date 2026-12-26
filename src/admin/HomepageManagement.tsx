@@ -8,7 +8,6 @@ import {
   ImagePlus,
   Link2,
   Pencil,
-  Plus,
   RefreshCw,
   Save,
   Trash2,
@@ -41,9 +40,17 @@ interface BannerPreviewProps {
   ctaLabel: string;
   ctaUrl: string;
   imageUrl: string;
+  imageOnly: boolean;
 }
 
-function LiveBannerPreview({ title, subtitle, ctaLabel, ctaUrl, imageUrl }: BannerPreviewProps) {
+function LiveBannerPreview({
+  title,
+  subtitle,
+  ctaLabel,
+  ctaUrl,
+  imageUrl,
+  imageOnly,
+}: BannerPreviewProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const safeImg = imageUrl.trim();
   const hasImage = Boolean(safeImg) && isValidImageSource(safeImg) && !imgFailed;
@@ -51,6 +58,30 @@ function LiveBannerPreview({ title, subtitle, ctaLabel, ctaUrl, imageUrl }: Bann
   useEffect(() => {
     setImgFailed(false);
   }, [safeImg]);
+
+  if (imageOnly) {
+    if (!hasImage) {
+      return (
+        <div className="flex min-h-[150px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F7F8FA] p-6 text-center dark:border-[#253B5E] dark:bg-[#0B1526]">
+          <ImagePlus className="h-7 w-7 text-[#64748B] dark:text-[#94A3B8]" />
+          <p className="mt-2 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+            ব্যানার ছবি আপলোড করলে এখানে হুবহু প্রিভিউ দেখাবে
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] dark:border-[#253B5E] dark:bg-[#0B1526]">
+        <img
+          src={safeImg}
+          alt={title || 'ব্যানার প্রিভিউ'}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="block h-auto w-full object-contain"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-[156px] overflow-hidden rounded-2xl bg-[#102447] text-white sm:min-h-[180px]">
@@ -73,7 +104,7 @@ function LiveBannerPreview({ title, subtitle, ctaLabel, ctaUrl, imageUrl }: Bann
       />
       <div className="relative z-10 flex min-h-[156px] flex-col justify-center p-5 sm:min-h-[180px] sm:p-7">
         <div className="max-w-md">
-          <p className="text-balance text-[19px] font-bold leading-snug text-white sm:text-[24px]">
+          <p className="text-balance text-[19px] font-bold leading-[1.4] text-white sm:text-[24px]">
             {title.trim() || 'ব্যানারের শিরোনাম এখানে দেখাবে'}
           </p>
           {subtitle.trim() && (
@@ -103,11 +134,12 @@ export function HomepageManagement() {
   const [success, setSuccess] = useState('');
   const [brokenThumbs, setBrokenThumbs] = useState<Record<number, true>>({});
 
-  // Create Form State
+  // Create Form State (image-only by default — zero mandatory text!)
+  const [showOverlayText, setShowOverlayText] = useState(false);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
-  const [ctaLabel, setCtaLabel] = useState('বই দেখুন');
-  const [ctaUrl, setCtaUrl] = useState('/explore');
+  const [ctaLabel, setCtaLabel] = useState('');
+  const [ctaUrl, setCtaUrl] = useState('');
   const [activeOnCreate, setActiveOnCreate] = useState(true);
   const [bannerImageMode, setBannerImageMode] = useState<MediaMode>('upload');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
@@ -126,6 +158,7 @@ export function HomepageManagement() {
 
   // Edit Existing Banner State
   const [editingBannerId, setEditingBannerId] = useState<number | null>(null);
+  const [editImageOnly, setEditImageOnly] = useState(true);
   const [editTitle, setEditTitle] = useState('');
   const [editSubtitle, setEditSubtitle] = useState('');
   const [editCtaLabel, setEditCtaLabel] = useState('');
@@ -207,9 +240,9 @@ export function HomepageManagement() {
     setUploadStage('ছবি যাচাই করা হচ্ছে...');
     try {
       const result = await compressImageToDataUrl(file, {
-        maxWidth: 1280,
-        maxHeight: 560,
-        quality: 0.82,
+        maxWidth: 1600,
+        maxHeight: 720,
+        quality: 0.86,
         onProgress: (percent, stage) => {
           setUploadProgress(percent);
           setUploadStage(stage);
@@ -241,11 +274,16 @@ export function HomepageManagement() {
     setSuccess('');
     setCreateRetryVisible(false);
 
-    if (!title.trim()) {
-      setError('ব্যানারের শিরোনাম আবশ্যক।');
+    const imageOnly = !showOverlayText;
+    const cleanImg = bannerImageUrl.trim();
+    if (imageOnly && !cleanImg) {
+      setError('অনুগ্রহ করে প্রথমে একটি ব্যানার ছবি আপলোড করুন।');
       return;
     }
-    const cleanImg = bannerImageUrl.trim();
+    if (!imageOnly && !title.trim()) {
+      setError('ব্যানারের শিরোনাম লিখুন অথবা শুধু ইমেজ ব্যানার মোড ব্যবহার করুন।');
+      return;
+    }
     if (cleanImg && !isValidImageSource(cleanImg)) {
       setError('বৈধ ব্যানার ছবি আপলোড করুন অথবা https:// দিয়ে শুরু হওয়া ছবির লিংক দিন।');
       return;
@@ -260,12 +298,16 @@ export function HomepageManagement() {
     setCreatingBanner(true);
     try {
       const maxOrder = banners.reduce((max, b) => Math.max(max, b.orderIndex), -1);
+      const fallbackLabel = bannerImageFileName
+        ? bannerImageFileName.replace(/\.[^/.]+$/, '').trim().slice(0, 60) || 'ব্যানার'
+        : 'ব্যানার';
       const created = await createBannerFromData({
-        title: title.trim(),
-        subtitle: subtitle.trim(),
-        ctaLabel: ctaLabel.trim(),
+        title: imageOnly ? title.trim() || fallbackLabel : title.trim(),
+        subtitle: imageOnly ? '' : subtitle.trim(),
+        ctaLabel: imageOnly ? '' : ctaLabel.trim(),
         ctaUrl: cleanCtaUrl,
         imageUrl: cleanImg,
+        imageOnly,
         active: activeOnCreate,
         orderIndex: maxOrder + 1,
         clientId: draftClientIdRef.current,
@@ -276,18 +318,18 @@ export function HomepageManagement() {
         return [...withoutDup, created].sort((a, b) => a.orderIndex - b.orderIndex);
       });
 
-      // Reset form & generate fresh idempotency ID for the next banner
       draftClientIdRef.current = Date.now() + Math.floor(Math.random() * 1000);
+      setShowOverlayText(false);
       setTitle('');
       setSubtitle('');
-      setCtaLabel('বই দেখুন');
-      setCtaUrl('/explore');
+      setCtaLabel('');
+      setCtaUrl('');
       setActiveOnCreate(true);
       handleClearBannerImage();
       setSuccess(
         created.active
-          ? 'নতুন ব্যানার Firebase-এ সফলভাবে সংরক্ষিত ও সক্রিয় করা হয়েছে।'
-          : 'নতুন ব্যানার Firebase-এ নিষ্ক্রিয় হিসেবে সংরক্ষিত হয়েছে।'
+          ? 'ব্যানার সফলভাবে সংরক্ষিত হয়েছে — এখনই লাইভ ওয়েবসাইটে দেখাচ্ছে।'
+          : 'ব্যানার নিষ্ক্রিয় হিসেবে সংরক্ষিত হয়েছে।'
       );
     } catch (err) {
       setCreateRetryVisible(true);
@@ -304,7 +346,9 @@ export function HomepageManagement() {
   };
 
   const startEditingBanner = (banner: BannerItem) => {
+    const isPureImage = banner.imageOnly === true || (!banner.title.trim() && Boolean(banner.imageUrl));
     setEditingBannerId(banner.id);
+    setEditImageOnly(isPureImage);
     setEditTitle(banner.title);
     setEditSubtitle(banner.subtitle);
     setEditCtaLabel(banner.ctaLabel);
@@ -337,9 +381,9 @@ export function HomepageManagement() {
     setEditUploadStage('ছবি যাচাই করা হচ্ছে...');
     try {
       const result = await compressImageToDataUrl(file, {
-        maxWidth: 1280,
-        maxHeight: 560,
-        quality: 0.82,
+        maxWidth: 1600,
+        maxHeight: 720,
+        quality: 0.86,
         onProgress: (percent, stage) => {
           setEditUploadProgress(percent);
           setEditUploadStage(stage);
@@ -364,11 +408,15 @@ export function HomepageManagement() {
     setError('');
     setSuccess('');
 
-    if (!editTitle.trim()) {
-      setEditError('ব্যানারের শিরোনাম আবশ্যক।');
+    const cleanImg = editImageUrl.trim();
+    if (editImageOnly && !cleanImg) {
+      setEditError('ইমেজ ব্যানারের জন্য একটি ছবি আপলোড করুন।');
       return;
     }
-    const cleanImg = editImageUrl.trim();
+    if (!editImageOnly && !editTitle.trim()) {
+      setEditError('ব্যানারের শিরোনাম লিখুন অথবা “শুধু ছবি” মোড চালু করুন।');
+      return;
+    }
     if (cleanImg && !isValidImageSource(cleanImg)) {
       setEditError('বৈধ ব্যানার ছবি আপলোড করুন অথবা https:// দিয়ে শুরু হওয়া লিংক দিন।');
       return;
@@ -383,11 +431,12 @@ export function HomepageManagement() {
     setSavingEdit(true);
     try {
       const updated = await updateBanner(editingBannerId, {
-        title: editTitle.trim(),
-        subtitle: editSubtitle.trim(),
-        ctaLabel: editCtaLabel.trim(),
+        title: editImageOnly ? editTitle.trim() || 'ব্যানার' : editTitle.trim(),
+        subtitle: editImageOnly ? '' : editSubtitle.trim(),
+        ctaLabel: editImageOnly ? '' : editCtaLabel.trim(),
         ctaUrl: cleanUrl,
         imageUrl: cleanImg,
+        imageOnly: editImageOnly,
         active: editActive,
       });
       setBanners((prev) =>
@@ -399,7 +448,7 @@ export function HomepageManagement() {
         return next;
       });
       setEditingBannerId(null);
-      setSuccess('ব্যানারের পরিবর্তনগুলো Firebase-এ সফলভাবে সংরক্ষিত হয়েছে।');
+      setSuccess('ব্যানার আপডেট সংরক্ষিত হয়েছে — লাইভ ওয়েবসাইটে সাথে সাথেই দেখাবে।');
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'ব্যানার আপডেট করা যায়নি।');
     } finally {
@@ -544,78 +593,209 @@ export function HomepageManagement() {
         </div>
       )}
 
-      {/* Section Ordering */}
-      <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Add New Image-Only Banner Form (Top & Instant) */}
+      <form
+        onSubmit={handleCreateBanner}
+        className="mt-6 space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-[#0B192C] dark:text-[#F1F5F9]">
-              হোমপেজ সেকশন ক্রম
+              নতুন ব্যানার আপলোড করুন
             </h2>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-              কোন সেকশন উপরে থাকবে এবং কোনটি লুকানো থাকবে তা নির্ধারণ করুন
+              আপনার তৈরি করা ব্যানার ছবি সরাসরি আপলোড করে সংরক্ষণ করুন — সাথে সাথেই হোমপেজে দেখাবে
             </p>
           </div>
-          <button
-            type="button"
-            disabled={savingSections}
-            onClick={() => void handleSaveSections()}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#102447] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" />
-            <span>{savingSections ? 'সংরক্ষণ হচ্ছে...' : 'ক্রম সংরক্ষণ'}</span>
-          </button>
+          <LiquidTabs<MediaMode>
+            ariaLabel="ব্যানার ছবির মাধ্যম"
+            value={bannerImageMode}
+            onChange={(mode) => {
+              setBannerImageMode(mode);
+              if (mode === 'url' && bannerImageUrl.startsWith('data:')) {
+                handleClearBannerImage();
+              } else if (mode === 'upload' && bannerImageUrl.startsWith('http')) {
+                handleClearBannerImage();
+              }
+            }}
+            options={[
+              { value: 'upload', label: 'ছবি আপলোড' },
+              { value: 'url', label: 'HTTPS লিংক' },
+            ]}
+          />
         </div>
 
-        <div className="mt-4 space-y-2.5">
-          {sections.map((section, idx) => (
-            <div
-              key={section.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-4 py-3 dark:border-[#253B5E] dark:bg-[#0B1526]"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                  {section.label}
-                </p>
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  {section.visible ? 'দৃশ্যমান' : 'লুকানো'}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => handleMoveSection(idx, -1)}
-                  aria-label="উপরে নিন"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B192C] disabled:opacity-35 dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === sections.length - 1}
-                  onClick={() => handleMoveSection(idx, 1)}
-                  aria-label="নিচে নিন"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B192C] disabled:opacity-35 dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleSection(section.id)}
-                  className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-semibold ${
-                    section.visible
-                      ? 'border-emerald-600/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-300'
-                      : 'border-[#E2E8F0] bg-white text-[#64748B] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#94A3B8]'
-                  }`}
-                >
-                  {section.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                  <span>{section.visible ? 'চালু' : 'বন্ধ'}</span>
-                </button>
-              </div>
+        {bannerImageMode === 'upload' ? (
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-6 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
+            <ImagePlus className="h-7 w-7 text-[#102447] dark:text-[#C4A46B]" />
+            <span className="mt-2 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+              {processingBannerImage
+                ? uploadStage || 'ছবি প্রস্তুত হচ্ছে...'
+                : 'ব্যানার ইমেজ বাছাই করুন'}
+            </span>
+            <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+              JPG, PNG বা WebP (কোনো লেখা বা অংশ কাটা যাবে না)
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleBannerImageUpload(e)}
+              disabled={processingBannerImage}
+              className="sr-only"
+            />
+          </label>
+        ) : (
+          <div className="relative">
+            <Link2 className="pointer-events-none absolute top-[18px] left-3.5 h-4 w-4 text-[#64748B]" />
+            <input
+              type="url"
+              value={bannerImageUrl}
+              onChange={(e) => {
+                setBannerImageUrl(e.target.value);
+                setBannerImageFileName('');
+                setBannerImageMeta('');
+              }}
+              placeholder="https://example.com/banner.webp"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 pl-10 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
+            />
+          </div>
+        )}
+
+        {processingBannerImage && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#94A3B8]">
+              <span>{uploadStage || 'প্রসেস হচ্ছে...'}</span>
+              <span className="tabular-nums">{toBengaliNumber(uploadProgress)}%</span>
             </div>
-          ))}
+            <div className="h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#253B5E]">
+              <div
+                className="h-full rounded-full bg-[#102447] transition-all duration-200 dark:bg-[#C4A46B]"
+                style={{ width: `${Math.max(8, uploadProgress)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
+              প্রিভিউ (হুবহু যেমন হোমপেজে দেখাবে)
+            </p>
+            {isValidImageSource(bannerImageUrl) && (
+              <button
+                type="button"
+                onClick={handleClearBannerImage}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#BA1A1A] hover:underline"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>ছবি সরান</span>
+              </button>
+            )}
+          </div>
+          <LiveBannerPreview
+            title={title}
+            subtitle={subtitle}
+            ctaLabel={ctaLabel}
+            ctaUrl={ctaUrl}
+            imageUrl={bannerImageUrl}
+            imageOnly={!showOverlayText}
+          />
+          {bannerImageMeta && (
+            <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+              {bannerImageFileName ? `${bannerImageFileName} · ` : ''}
+              {bannerImageMeta}
+            </p>
+          )}
         </div>
-      </section>
+
+        <div>
+          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+            ব্যানারে ক্লিক করলে যে লিংক খুলবে (ঐচ্ছিক)
+          </label>
+          <input
+            type="text"
+            value={ctaUrl}
+            onChange={(e) => setCtaUrl(e.target.value)}
+            placeholder="প্রয়োজন না হলে ফাঁকা রাখুন (যেমন: /explore)"
+            className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
+          />
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+          <input
+            type="checkbox"
+            checked={showOverlayText}
+            onChange={(e) => setShowOverlayText(e.target.checked)}
+            className="h-4 w-4 accent-[#102447]"
+          />
+          <span>ঐচ্ছিক: ছবির উপর আলাদা লেখা ও বাটন দেখাতে চাই</span>
+        </label>
+
+        {showOverlayText && (
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-4 sm:grid-cols-2 dark:border-[#253B5E] dark:bg-[#0B1526]">
+            <div>
+              <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                শিরোনাম *
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="বাংলা সাহিত্যের অমূল্য সংগ্রহ"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                উপশিরোনাম
+              </label>
+              <input
+                type="text"
+                maxLength={260}
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="বিনামূল্যে পড়ুন ও ডাউনলোড করুন"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                বাটনের লেখা
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={ctaLabel}
+                onChange={(e) => setCtaLabel(e.target.value)}
+                placeholder="বই দেখুন"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#0B192C] dark:text-[#F1F5F9]">
+            <input
+              type="checkbox"
+              checked={activeOnCreate}
+              onChange={(e) => setActiveOnCreate(e.target.checked)}
+              className="h-4 w-4 accent-[#102447]"
+            />
+            <span>সংরক্ষণের সাথে সাথেই হোমপেজে দেখান</span>
+          </label>
+
+          <button
+            type="submit"
+            disabled={creatingBanner || processingBannerImage}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#102447] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            <span>{creatingBanner ? 'সংরক্ষণ হচ্ছে...' : 'ব্যানার সংরক্ষণ করুন'}</span>
+          </button>
+        </div>
+      </form>
 
       {/* Banners List (Edit, Replace Image, Active/Inactive, Reorder, Delete) */}
       <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-6">
@@ -629,12 +809,13 @@ export function HomepageManagement() {
         <div className="mt-4 space-y-3">
           {banners.length === 0 ? (
             <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">
-              এখনো কোনো ব্যানার নেই। নিচের ফর্ম থেকে নতুন ব্যানার যোগ করুন।
+              এখনো কোনো ব্যানার নেই। উপরের ফর্ম থেকে আপনার তৈরি করা ব্যানার ছবি আপলোড করুন।
             </p>
           ) : (
             banners.map((banner, idx) => {
               const isEditing = editingBannerId === banner.id;
               const isBusy = busyBannerId === banner.id;
+              const isPure = banner.imageOnly === true || !banner.title.trim();
 
               return (
                 <div
@@ -647,7 +828,7 @@ export function HomepageManagement() {
                         {banner.imageUrl && !brokenThumbs[banner.id] ? (
                           <img
                             src={banner.imageUrl}
-                            alt={banner.title}
+                            alt={banner.title || 'ব্যানার'}
                             referrerPolicy="no-referrer"
                             onError={() =>
                               setBrokenThumbs((prev) => ({
@@ -663,10 +844,14 @@ export function HomepageManagement() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-[#0B192C] dark:text-[#F1F5F9]">
-                          {banner.title}
+                          {isPure ? banner.title || 'ইমেজ ব্যানার' : banner.title}
                         </p>
                         <p className="truncate text-xs text-[#64748B] dark:text-[#94A3B8]">
-                          {banner.subtitle || banner.ctaUrl || 'কোনো Redirect Link নেই'}
+                          {isPure
+                            ? banner.ctaUrl
+                              ? `শুধু ছবি · লিংক: ${banner.ctaUrl}`
+                              : 'শুধু ছবি ব্যানার'
+                            : banner.subtitle || banner.ctaUrl || 'লেখাসহ ব্যানার'}
                         </p>
                       </div>
                     </div>
@@ -751,57 +936,8 @@ export function HomepageManagement() {
                           ctaLabel={editCtaLabel}
                           ctaUrl={editCtaUrl}
                           imageUrl={editImageUrl}
+                          imageOnly={editImageOnly}
                         />
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                            শিরোনাম *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                            className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                            উপশিরোনাম
-                          </label>
-                          <input
-                            type="text"
-                            value={editSubtitle}
-                            onChange={(e) => setEditSubtitle(e.target.value)}
-                            className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                            বাটনের লেখা (ঐচ্ছিক)
-                          </label>
-                          <input
-                            type="text"
-                            value={editCtaLabel}
-                            onChange={(e) => setEditCtaLabel(e.target.value)}
-                            placeholder="বই দেখুন"
-                            className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                            Redirect Link (ঐচ্ছিক)
-                          </label>
-                          <input
-                            type="text"
-                            value={editCtaUrl}
-                            onChange={(e) => setEditCtaUrl(e.target.value)}
-                            placeholder="/explore বা https://..."
-                            className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
-                          />
-                        </div>
                       </div>
 
                       <div>
@@ -824,7 +960,9 @@ export function HomepageManagement() {
                           <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-white px-4 py-4 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0F213D] dark:hover:border-[#C4A46B]">
                             <ImagePlus className="h-5 w-5 text-[#102447] dark:text-[#C4A46B]" />
                             <span className="mt-1 text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                              {processingEditImage ? editUploadStage || 'ছবি সংকুচিত হচ্ছে...' : 'নতুন ছবি নির্বাচন করে প্রতিস্থাপন করুন'}
+                              {processingEditImage
+                                ? editUploadStage || 'ছবি প্রস্তুত হচ্ছে...'
+                                : 'নতুন ছবি নির্বাচন করে প্রতিস্থাপন করুন'}
                             </span>
                             {editImageFileName && !processingEditImage && (
                               <span className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -863,22 +1001,69 @@ export function HomepageManagement() {
                             </div>
                           </div>
                         )}
-
-                        {editImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditImageUrl('');
-                              setEditImageFileName('');
-                              setEditImageMeta('');
-                            }}
-                            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#BA1A1A] hover:underline"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            <span>ব্যানারের ছবি সরান</span>
-                          </button>
-                        )}
                       </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                          Redirect Link (ঐচ্ছিক)
+                        </label>
+                        <input
+                          type="text"
+                          value={editCtaUrl}
+                          onChange={(e) => setEditCtaUrl(e.target.value)}
+                          placeholder="/explore বা https://..."
+                          className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+                        />
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                        <input
+                          type="checkbox"
+                          checked={!editImageOnly}
+                          onChange={(e) => setEditImageOnly(!e.target.checked)}
+                          className="h-4 w-4 accent-[#102447]"
+                        />
+                        <span>ছবির উপর আলাদা লেখা ও বাটন দেখান</span>
+                      </label>
+
+                      {!editImageOnly && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                              শিরোনাম *
+                            </label>
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                              উপশিরোনাম
+                            </label>
+                            <input
+                              type="text"
+                              value={editSubtitle}
+                              onChange={(e) => setEditSubtitle(e.target.value)}
+                              className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                              বাটনের লেখা (ঐচ্ছিক)
+                            </label>
+                            <input
+                              type="text"
+                              value={editCtaLabel}
+                              onChange={(e) => setEditCtaLabel(e.target.value)}
+                              placeholder="বই দেখুন"
+                              className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9]"
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#0B192C] dark:text-[#F1F5F9]">
                         <input
@@ -916,206 +1101,78 @@ export function HomepageManagement() {
         </div>
       </section>
 
-      {/* Add Banner Form */}
-      <form
-        onSubmit={handleCreateBanner}
-        className="mt-6 space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-6"
-      >
-        <h2 className="text-lg font-bold text-[#0B192C] dark:text-[#F1F5F9]">নতুন ব্যানার যোগ করুন</h2>
-
-        <div>
-          <p className="mb-1.5 text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-            প্রকাশের আগে ব্যানার প্রিভিউ
-          </p>
-          <LiveBannerPreview
-            title={title}
-            subtitle={subtitle}
-            ctaLabel={ctaLabel}
-            ctaUrl={ctaUrl}
-            imageUrl={bannerImageUrl}
-          />
+      {/* Section Ordering */}
+      <section className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm dark:border-[#253B5E] dark:bg-[#0F213D] sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#0B192C] dark:text-[#F1F5F9]">
+              হোমপেজ সেকশন ক্রম
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+              কোন সেকশন উপরে থাকবে এবং কোনটি লুকানো থাকবে তা নির্ধারণ করুন
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={savingSections}
+            onClick={() => void handleSaveSections()}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#102447] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            <span>{savingSections ? 'সংরক্ষণ হচ্ছে...' : 'ক্রম সংরক্ষণ'}</span>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              শিরোনাম *
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={140}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="বাংলা সাহিত্যের অমূল্য সংগ্রহ"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              উপশিরোনাম (ঐচ্ছিক)
-            </label>
-            <input
-              type="text"
-              maxLength={260}
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="বিনামূল্যে পড়ুন ও ডাউনলোড করুন"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              বাটনের লেখা (ঐচ্ছিক)
-            </label>
-            <input
-              type="text"
-              maxLength={60}
-              value={ctaLabel}
-              onChange={(e) => setCtaLabel(e.target.value)}
-              placeholder="বই দেখুন"
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              Redirect Link (ঐচ্ছিক)
-            </label>
-            <input
-              type="text"
-              value={ctaUrl}
-              onChange={(e) => setCtaUrl(e.target.value)}
-              placeholder="/explore বা https://..."
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-            />
-          </div>
+        <div className="mt-4 space-y-2.5">
+          {sections.map((section, idx) => (
+            <div
+              key={section.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-4 py-3 dark:border-[#253B5E] dark:bg-[#0B1526]"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
+                  {section.label}
+                </p>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  {section.visible ? 'দৃশ্যমান' : 'লুকানো'}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => handleMoveSection(idx, -1)}
+                  aria-label="উপরে নিন"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B192C] disabled:opacity-35 dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === sections.length - 1}
+                  onClick={() => handleMoveSection(idx, 1)}
+                  aria-label="নিচে নিন"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0B192C] disabled:opacity-35 dark:border-[#253B5E] dark:bg-[#162C4E] dark:text-[#F1F5F9]"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSection(section.id)}
+                  className={`inline-flex h-9 items-center gap-1 rounded-lg border px-3 text-xs font-semibold ${
+                    section.visible
+                      ? 'border-emerald-600/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-300'
+                      : 'border-[#E2E8F0] bg-white text-[#64748B] dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {section.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  <span>{section.visible ? 'চালু' : 'বন্ধ'}</span>
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
-
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-              ব্যানার ছবি (ঐচ্ছিক)
-            </span>
-            <LiquidTabs<MediaMode>
-              ariaLabel="ব্যানার ছবির মাধ্যম"
-              value={bannerImageMode}
-              onChange={(mode) => {
-                setBannerImageMode(mode);
-                if (mode === 'url' && bannerImageUrl.startsWith('data:')) {
-                  handleClearBannerImage();
-                } else if (mode === 'upload' && bannerImageUrl.startsWith('http')) {
-                  handleClearBannerImage();
-                }
-              }}
-              options={[
-                { value: 'upload', label: 'ছবি আপলোড' },
-                { value: 'url', label: 'HTTPS লিংক' },
-              ]}
-            />
-          </div>
-
-          {bannerImageMode === 'upload' ? (
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F7F8FA] px-4 py-5 text-center transition-colors hover:border-[#102447] dark:border-[#253B5E] dark:bg-[#0B1526] dark:hover:border-[#C4A46B]">
-              <ImagePlus className="h-6 w-6 text-[#102447] dark:text-[#C4A46B]" />
-              <span className="mt-1.5 text-sm font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                {processingBannerImage
-                  ? uploadStage || 'ব্যানার ছবি সংকুচিত হচ্ছে...'
-                  : 'ব্যানার ছবি আপলোড করুন'}
-              </span>
-              <span className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                JPG, PNG বা WebP (স্বয়ংক্রিয়ভাবে ১২৮০×৫৬০px WebP-এ রিসাইজ ও কমপ্রেস হবে)
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => void handleBannerImageUpload(e)}
-                disabled={processingBannerImage}
-                className="sr-only"
-              />
-            </label>
-          ) : (
-            <div className="relative">
-              <Link2 className="pointer-events-none absolute top-[18px] left-3.5 h-4 w-4 text-[#64748B]" />
-              <input
-                type="url"
-                value={bannerImageUrl}
-                onChange={(e) => {
-                  setBannerImageUrl(e.target.value);
-                  setBannerImageFileName('');
-                  setBannerImageMeta('');
-                }}
-                placeholder="https://example.com/banner.webp"
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-3.5 pl-10 font-mono text-sm text-[#0B192C] dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#F1F5F9]"
-              />
-            </div>
-          )}
-
-          {processingBannerImage && (
-            <div className="mt-2.5 space-y-1">
-              <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#94A3B8]">
-                <span>{uploadStage || 'প্রসেস হচ্ছে...'}</span>
-                <span className="tabular-nums">{toBengaliNumber(uploadProgress)}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#253B5E]">
-                <div
-                  className="h-full rounded-full bg-[#102447] transition-all duration-200 dark:bg-[#C4A46B]"
-                  style={{ width: `${Math.max(8, uploadProgress)}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {isValidImageSource(bannerImageUrl) && (
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] p-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
-              <div className="flex min-w-0 items-center gap-3">
-                <img
-                  src={bannerImageUrl.trim()}
-                  alt="ব্যানার প্রিভিউ"
-                  referrerPolicy="no-referrer"
-                  className="h-14 w-28 shrink-0 rounded-lg border border-[#E2E8F0] object-cover dark:border-[#253B5E]"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#0B192C] dark:text-[#F1F5F9]">
-                    {bannerImageFileName || 'ব্যানার ছবি প্রস্তুত'}
-                  </p>
-                  {bannerImageMeta && (
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">{bannerImageMeta}</p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleClearBannerImage}
-                aria-label="ব্যানার ছবি সরান"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BA1A1A]/30 text-[#BA1A1A]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F7F8FA] px-4 py-3 dark:border-[#253B5E] dark:bg-[#0B1526]">
-          <input
-            type="checkbox"
-            checked={activeOnCreate}
-            onChange={(e) => setActiveOnCreate(e.target.checked)}
-            className="h-4 w-4 accent-[#102447]"
-          />
-          <span className="text-sm font-medium text-[#0B192C] dark:text-[#F1F5F9]">
-            সংরক্ষণের সাথে সাথেই হোমপেজে সক্রিয় রাখুন
-          </span>
-        </label>
-
-        <button
-          type="submit"
-          disabled={creatingBanner || processingBannerImage}
-          className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#102447] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#17365D] disabled:opacity-60"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{creatingBanner ? 'Firebase-এ সংরক্ষণ হচ্ছে...' : 'ব্যানার যোগ করুন'}</span>
-        </button>
-      </form>
+      </section>
 
       <ConfirmDialog
         open={Boolean(bannerToDelete)}

@@ -11,6 +11,7 @@ import {
 import {
   equalTo,
   get,
+  onValue,
   orderByChild,
   query,
   ref,
@@ -194,6 +195,7 @@ function normalizeBanner(key: string, data: Record<string, unknown>, fallbackIdx
     ctaLabel: typeof data.ctaLabel === 'string' ? data.ctaLabel : '',
     ctaUrl: rawCtaUrl ? sanitizeLinkUrl(rawCtaUrl) : '',
     imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
+    imageOnly: data.imageOnly === true,
     active: data.active !== false,
     orderIndex: typeof data.orderIndex === 'number' && Number.isFinite(data.orderIndex) ? data.orderIndex : fallbackIdx,
   };
@@ -307,6 +309,28 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
   }
 }
 
+export function subscribeSiteSettings(
+  onUpdate: (settings: SiteSettings) => void
+): () => void {
+  const settingsRef = ref(rtdb, 'settings/site');
+  return onValue(
+    settingsRef,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate(DEFAULT_SITE_SETTINGS);
+        return;
+      }
+      onUpdate({
+        ...DEFAULT_SITE_SETTINGS,
+        ...(snap.val() as Partial<SiteSettings>),
+      });
+    },
+    () => {
+      onUpdate(DEFAULT_SITE_SETTINGS);
+    }
+  );
+}
+
 export async function fetchNotifications(): Promise<AppNotification[]> {
   try {
     const q = query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true));
@@ -392,6 +416,151 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
     notifications: notifList.slice(0, 10),
     ...(booksError ? { booksError } : {}),
     ...(bannersError ? { bannersError } : {}),
+  };
+}
+
+function mergeHomepageSections(raw: unknown): HomepageSectionConfig[] {
+  const rawSections = toArray<HomepageSectionConfig>(
+    (raw as Record<string, unknown> | null | undefined)?.sections
+  );
+  if (rawSections.length === 0) return DEFAULT_HOMEPAGE_SECTIONS;
+  const valid = rawSections.filter((s) => s && typeof s.id === 'string');
+  const seen = new Set(valid.map((s) => s.id));
+  const merged = [...valid];
+  for (const def of DEFAULT_HOMEPAGE_SECTIONS) {
+    if (!seen.has(def.id)) merged.push(def);
+  }
+  return merged.sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+/**
+ * Live RTDB subscription for the homepage so banners, sections, books,
+ * ads, and notifications update immediately whenever changed in Admin Panel.
+ */
+export function subscribeHomeData(onUpdate: (data: HomeDataResponse) => void): () => void {
+  let publishedBooks: Book[] = [];
+  let banners: BannerItem[] = [];
+  let sections: HomepageSectionConfig[] = DEFAULT_HOMEPAGE_SECTIONS;
+  let ads: AdSlotConfig = DEFAULT_ADS_CONFIG;
+  let notifications: AppNotification[] = [];
+  let booksError = '';
+  let bannersError = '';
+  const settled = new Set<string>();
+
+  const emit = () => {
+    if (!settled.has('books') && !settled.has('banners')) return;
+    const newBooks = [...publishedBooks]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 8);
+    const popularBooks = [...publishedBooks]
+      .sort((a, b) => {
+        const scoreA = (a.isPopular ? 1000 : 0) + (a.downloadsCount ?? 0) * 5 + (a.viewsCount ?? 0);
+        const scoreB = (b.isPopular ? 1000 : 0) + (b.downloadsCount ?? 0) * 5 + (b.viewsCount ?? 0);
+        return scoreB - scoreA;
+      })
+      .slice(0, 8);
+    const featuredBooks = publishedBooks.filter((b) => b.isFeatured).slice(0, 6);
+
+    onUpdate({
+      banners,
+      popularBooks,
+      newBooks,
+      featuredBooks,
+      sections,
+      ads,
+      notifications: notifications.slice(0, 10),
+      ...(booksError ? { booksError } : {}),
+      ...(bannersError ? { bannersError } : {}),
+    });
+  };
+
+  const unsubBooks = onValue(
+    query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)),
+    (snap) => {
+      booksError = '';
+      publishedBooks = snap.exists()
+        ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v))
+        : [];
+      settled.add('books');
+      emit();
+    },
+    (err) => {
+      booksError = getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।');
+      settled.add('books');
+      emit();
+    }
+  );
+
+  const unsubBanners = onValue(
+    query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true)),
+    (snap) => {
+      bannersError = '';
+      banners = snap.exists()
+        ? toEntries(snap.val())
+            .map(([k, v], i) => normalizeBanner(k, v, i))
+            .sort((a, b) => a.orderIndex - b.orderIndex)
+        : [];
+      settled.add('banners');
+      emit();
+    },
+    (err) => {
+      bannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
+      settled.add('banners');
+      emit();
+    }
+  );
+
+  const unsubSections = onValue(
+    ref(rtdb, 'settings/homepage'),
+    (snap) => {
+      sections = snap.exists() ? mergeHomepageSections(snap.val()) : DEFAULT_HOMEPAGE_SECTIONS;
+      settled.add('sections');
+      emit();
+    },
+    () => {
+      settled.add('sections');
+      emit();
+    }
+  );
+
+  const unsubAds = onValue(
+    ref(rtdb, 'settings/ads'),
+    (snap) => {
+      ads = snap.exists()
+        ? { ...DEFAULT_ADS_CONFIG, ...(snap.val() as Partial<AdSlotConfig>) }
+        : DEFAULT_ADS_CONFIG;
+      settled.add('ads');
+      emit();
+    },
+    () => {
+      settled.add('ads');
+      emit();
+    }
+  );
+
+  const unsubNotifs = onValue(
+    query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true)),
+    (snap) => {
+      notifications = snap.exists()
+        ? toEntries(snap.val())
+            .map(([k, v]) => normalizeNotification(k, v))
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        : [];
+      settled.add('notifications');
+      emit();
+    },
+    () => {
+      settled.add('notifications');
+      emit();
+    }
+  );
+
+  return () => {
+    unsubBooks();
+    unsubBanners();
+    unsubSections();
+    unsubAds();
+    unsubNotifs();
   };
 }
 
@@ -1081,22 +1250,29 @@ async function findBannerEntryById(id: number): Promise<{ key: string; data: Rec
 }
 
 export async function createBannerFromData(payload: {
-  title: string;
+  title?: string;
   subtitle?: string;
   ctaLabel?: string;
   ctaUrl?: string;
   imageUrl?: string;
+  imageOnly?: boolean;
   active?: boolean;
   orderIndex: number;
   clientId?: number;
 }): Promise<BannerItem> {
-  const cleanTitle = payload.title.trim().slice(0, 140);
-  if (!cleanTitle) throw new Error('ব্যানারের শিরোনাম আবশ্যক।');
-
+  const imageOnly = payload.imageOnly === true;
   const safeImg = (payload.imageUrl ?? '').trim();
+  if (imageOnly && !safeImg) {
+    throw new Error('অনুগ্রহ করে একটি ব্যানার ছবি আপলোড করুন অথবা ছবির লিংক দিন।');
+  }
   if (safeImg && !isValidImageSource(safeImg)) {
     throw new Error('ব্যানার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
   }
+
+  // Always persist a non-empty title string so existing Firebase RTDB validation rules pass cleanly
+  const rawTitle = (payload.title ?? '').trim().slice(0, 140);
+  const cleanTitle = imageOnly ? rawTitle || 'ব্যানার' : rawTitle;
+  if (!cleanTitle) throw new Error('ব্যানারের শিরোনাম আবশ্যক।');
 
   const rawCtaUrl = (payload.ctaUrl ?? '').trim();
   if (rawCtaUrl && !isValidOptionalLinkUrl(rawCtaUrl)) {
@@ -1112,10 +1288,15 @@ export async function createBannerFromData(payload: {
   const banner: BannerItem = {
     id,
     title: cleanTitle,
-    subtitle: (payload.subtitle ?? '').trim().slice(0, 260),
-    ctaLabel: cleanCtaUrl ? (payload.ctaLabel ?? '').trim().slice(0, 60) || 'বই দেখুন' : (payload.ctaLabel ?? '').trim().slice(0, 60),
+    subtitle: imageOnly ? '' : (payload.subtitle ?? '').trim().slice(0, 260),
+    ctaLabel: imageOnly
+      ? ''
+      : cleanCtaUrl
+        ? (payload.ctaLabel ?? '').trim().slice(0, 60) || 'বই দেখুন'
+        : (payload.ctaLabel ?? '').trim().slice(0, 60),
     ctaUrl: cleanCtaUrl,
     imageUrl: safeImg,
+    imageOnly,
     active: payload.active !== false,
     orderIndex: Number.isFinite(payload.orderIndex) ? Math.max(0, Math.floor(payload.orderIndex)) : 0,
   };
@@ -1147,16 +1328,25 @@ export async function updateBanner(
     updatedAt: serverTimestamp(),
   };
 
+  const nextImageOnly =
+    payload.imageOnly !== undefined ? Boolean(payload.imageOnly) : found.data.imageOnly === true;
+
+  if (payload.imageOnly !== undefined) {
+    updates.imageOnly = nextImageOnly;
+  }
   if (payload.title !== undefined) {
-    const cleanTitle = payload.title.trim().slice(0, 140);
+    const rawTitle = payload.title.trim().slice(0, 140);
+    const cleanTitle = nextImageOnly ? rawTitle || 'ব্যানার' : rawTitle;
     if (!cleanTitle) throw new Error('ব্যানারের শিরোনাম খালি রাখা যাবে না।');
     updates.title = cleanTitle;
+  } else if (nextImageOnly && (!found.data.title || !String(found.data.title).trim())) {
+    updates.title = 'ব্যানার';
   }
   if (payload.subtitle !== undefined) {
-    updates.subtitle = payload.subtitle.trim().slice(0, 260);
+    updates.subtitle = nextImageOnly ? '' : payload.subtitle.trim().slice(0, 260);
   }
   if (payload.ctaLabel !== undefined) {
-    updates.ctaLabel = payload.ctaLabel.trim().slice(0, 60);
+    updates.ctaLabel = nextImageOnly ? '' : payload.ctaLabel.trim().slice(0, 60);
   }
   if (payload.ctaUrl !== undefined) {
     const rawCtaUrl = payload.ctaUrl.trim();
@@ -1167,6 +1357,9 @@ export async function updateBanner(
   }
   if (payload.imageUrl !== undefined) {
     const safeImg = payload.imageUrl.trim();
+    if (nextImageOnly && !safeImg) {
+      throw new Error('ইমেজ ব্যানারের জন্য ছবি আবশ্যক।');
+    }
     if (safeImg && !isValidImageSource(safeImg)) {
       throw new Error('ব্যানার ছবি আপলোড করুন অথবা বৈধ HTTPS ছবির লিংক দিন।');
     }

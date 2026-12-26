@@ -7,6 +7,7 @@ import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchPublicBooks } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
+import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
 type LibraryTab = 'saved' | 'reading' | 'history';
 
@@ -66,10 +67,8 @@ export function Library() {
     return (
       <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
         {readingHistory.map((item) => {
-          const pct = Math.min(
-            100,
-            Math.max(5, Math.round((item.currentPage / Math.max(1, item.totalPages)) * 100))
-          );
+          const pct = getHonestProgressPercent(item);
+          const durationLabel = formatReadingDurationBn(item.activeDurationSeconds);
           return (
             <div key={item.slug} className="mb-card flex min-w-0 items-center gap-3 rounded-xl p-3 sm:gap-4 sm:p-4">
               <Link
@@ -102,6 +101,12 @@ export function Library() {
                   <span className="whitespace-nowrap">
                     পৃষ্ঠা {toBengaliNumber(item.currentPage)}/{toBengaliNumber(item.totalPages)}
                   </span>
+                  {durationLabel && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="whitespace-nowrap">{durationLabel}</span>
+                    </>
+                  )}
                 </p>
               </div>
               <Link

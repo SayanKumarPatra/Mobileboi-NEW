@@ -28,12 +28,14 @@ interface FlipbookReaderProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   readerTheme?: ReaderTheme;
   initialPage?: number;
+  allowVerifiedDriveUrl?: boolean;
   onPageChange?: (page: number, total: number) => void;
   onStatusChange?: (stage: ReaderStage, message: string, zoomPercent: number) => void;
 }
 
 const CACHE_RADIUS = 3;
 const RELEASE_RADIUS = 5;
+const READER_SOUND_KEY = 'mobileboi_reader_sound';
 
 export function FlipbookReader({
   pdfUrl,
@@ -41,6 +43,7 @@ export function FlipbookReader({
   containerRef,
   readerTheme = 'light',
   initialPage = 1,
+  allowVerifiedDriveUrl = false,
   onPageChange,
   onStatusChange,
 }: FlipbookReaderProps) {
@@ -52,7 +55,7 @@ export function FlipbookReader({
   const renderedPagesRef = useRef<Set<number>>(new Set());
   const renderTasksRef = useRef<Map<number, pdfjsLib.RenderTask>>(new Map());
   const hasInteractedRef = useRef(false);
-  const soundEnabledRef = useRef(true);
+  const lastSoundPageRef = useRef<number | null>(null);
   const initialPageRef = useRef(initialPage);
   const onPageChangeRef = useRef(onPageChange);
 
@@ -61,12 +64,27 @@ export function FlipbookReader({
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [zoom, setZoom] = useState(1);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(READER_SOUND_KEY);
+      if (saved === '0') return false;
+      if (saved === '1') return true;
+    } catch {
+      // ignore storage errors
+    }
+    return true;
+  });
+  const soundEnabledRef = useRef(soundEnabled);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
+    try {
+      localStorage.setItem(READER_SOUND_KEY, soundEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
   }, [soundEnabled]);
 
   useEffect(() => {
@@ -248,7 +266,7 @@ export function FlipbookReader({
 
       let loadTimer: number | null = null;
       try {
-        if (parseGoogleDrivePdfUrl(pdfUrl).isGoogleDrive) {
+        if (!allowVerifiedDriveUrl && parseGoogleDrivePdfUrl(pdfUrl).isGoogleDrive) {
           throw new Error('GOOGLE_DRIVE_URL');
         }
 
@@ -358,7 +376,12 @@ export function FlipbookReader({
           const nextPage = nextIndex + 1;
           setCurrentPage(nextPage);
           onPageChangeRef.current?.(nextPage, numPages);
-          if (hasInteractedRef.current && soundEnabledRef.current) {
+          if (
+            hasInteractedRef.current &&
+            soundEnabledRef.current &&
+            lastSoundPageRef.current !== nextPage
+          ) {
+            lastSoundPageRef.current = nextPage;
             playPageFlipSound();
           }
           managePageWindow(nextPage, numPages);
@@ -377,6 +400,7 @@ export function FlipbookReader({
           }
           setCurrentPage(startPage);
         }
+        lastSoundPageRef.current = startPage;
         onPageChangeRef.current?.(startPage, numPages);
         managePageWindow(startPage, numPages);
       } catch (err) {
@@ -385,9 +409,16 @@ export function FlipbookReader({
           loadTimer = null;
         }
         if (disposed) return;
+        const msg = err instanceof Error ? err.message : '';
+        if (msg === 'GOOGLE_DRIVE_URL') {
+          setStage('error');
+          setErrorMessage(
+            'Google Drive PDF সরাসরি Native Page Flip রিডারে লোড করা যায় না। অনুগ্রহ করে বিকল্প Google Drive প্রিভিউ অথবা ডাউনলোড ব্যবহার করুন।'
+          );
+          return;
+        }
         console.error('PDF loading failed:', err);
         setStage('error');
-        const msg = err instanceof Error ? err.message : '';
         if (msg === 'PDF_TIMEOUT') {
           setErrorMessage(
             'PDF লোড হতে বেশি সময় নিচ্ছে। অনুগ্রহ করে ইন্টারনেট সংযোগ অথবা PDF লিংকটি পরীক্ষা করে আবার চেষ্টা করুন।'
@@ -406,7 +437,7 @@ export function FlipbookReader({
       disposed = true;
       cleanup();
     };
-  }, [pdfUrl, reloadNonce, managePageWindow, releasePageCanvas]);
+  }, [pdfUrl, allowVerifiedDriveUrl, reloadNonce, managePageWindow, releasePageCanvas]);
 
   const markInteracted = () => {
     if (!hasInteractedRef.current) {

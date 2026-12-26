@@ -43,6 +43,7 @@ export interface BannerItem {
   ctaLabel: string;
   ctaUrl: string;
   imageUrl: string;
+  imageOnly?: boolean;
   active: boolean;
   orderIndex: number;
 }
@@ -132,7 +133,12 @@ export interface ReadingProgressItem {
   author: string;
   coverUrl: string;
   currentPage: number;
+  lastOpenedPage?: number;
   totalPages: number;
+  visitedPages?: number[];
+  uniqueVisitedCount?: number;
+  progressPercent?: number;
+  activeDurationSeconds?: number;
   updatedAt: string;
 }
 

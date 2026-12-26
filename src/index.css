@@ -21,8 +21,8 @@
   --color-secondary-container: #e8eef7;
   --color-outline-variant: #e2e8f0;
 
-  --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
-  --font-serif: "Noto Serif Bengali", "Hind Siliguri", Georgia, serif;
+  --font-sans: "SolaimanLipi", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "SolaimanLipi", "Noto Serif Bengali", Georgia, serif;
   --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -53,8 +53,8 @@ body {
   min-height: 100vh;
   background-color: var(--mb-bg);
   color: var(--mb-dark);
-  font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
-  line-height: 1.6;
+  font-family: "SolaimanLipi", "Noto Sans Bengali", "Inter", system-ui, -apple-system, sans-serif;
+  line-height: 1.68;
   overflow-wrap: break-word;
   word-break: normal;
   overflow-x: hidden;
@@ -66,7 +66,7 @@ h1,
 h2,
 h3,
 h4 {
-  line-height: 1.38;
+  line-height: 1.45;
   overflow-wrap: break-word;
 }
 

@@ -14,9 +14,10 @@ import { AdSlot } from '../components/common/AdSlot.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchHomeData } from '../services/api.ts';
+import { fetchHomeData, subscribeHomeData } from '../services/api.ts';
 import type { HomeDataResponse } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
+import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
 export function Home() {
   const navigate = useNavigate();
@@ -40,7 +41,12 @@ export function Home() {
   };
 
   useEffect(() => {
-    void load();
+    const unsubscribe = subscribeHomeData((data) => {
+      setHomeData(data);
+      setError('');
+      setLoading(false);
+    });
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -76,17 +82,10 @@ export function Home() {
   }, [homeData]);
 
   const latestProgress = readingHistory[0];
-  const progressPercent = latestProgress
-    ? Math.min(
-        100,
-        Math.max(
-          5,
-          Math.round(
-            (latestProgress.currentPage / Math.max(1, latestProgress.totalPages)) * 100
-          )
-        )
-      )
-    : 0;
+  const progressPercent = latestProgress ? getHonestProgressPercent(latestProgress) : 0;
+  const latestDurationLabel = latestProgress
+    ? formatReadingDurationBn(latestProgress.activeDurationSeconds)
+    : '';
 
   const sections = homeData?.sections ?? [
     { id: 'banners', label: 'স্লাইডিং ব্যানার', visible: true, orderIndex: 0 },
@@ -162,6 +161,12 @@ export function Home() {
                   <span className="whitespace-nowrap">
                     পৃষ্ঠা {toBengaliNumber(latestProgress.currentPage)}/{toBengaliNumber(latestProgress.totalPages)}
                   </span>
+                  {latestDurationLabel && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="whitespace-nowrap">{latestDurationLabel}</span>
+                    </>
+                  )}
                 </p>
               </div>
 

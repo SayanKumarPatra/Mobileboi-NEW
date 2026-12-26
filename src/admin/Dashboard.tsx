@@ -125,7 +125,7 @@ export function Dashboard() {
             <span className="text-xs font-medium sm:text-sm">মোট বই</span>
             <BookOpen className="h-4 w-4 text-[#C4A46B]" />
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none tabular-nums sm:text-[38px]">
+          <p className="mt-3 text-[32px] font-bold leading-[1.2] tabular-nums sm:text-[38px]">
             {loading ? '—' : toBengaliNumber(stats.totalBooks)}
           </p>
           <p className="mt-2 text-xs text-white/70">
@@ -139,7 +139,7 @@ export function Dashboard() {
             <span className="text-xs font-medium sm:text-sm">মোট ইউজার</span>
             <Users className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
+          <p className="mt-3 text-[32px] font-bold leading-[1.2] text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
             {loading ? '—' : toBengaliNumber(stats.totalUsers)}
           </p>
           <p className="mt-2 inline-flex items-center gap-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
@@ -153,7 +153,7 @@ export function Dashboard() {
             <span className="text-xs font-medium sm:text-sm">মোট ডাউনলোড</span>
             <Download className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
+          <p className="mt-3 text-[32px] font-bold leading-[1.2] text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
             {loading ? '—' : toBengaliNumber(stats.totalDownloads)}
           </p>
           <p className="mt-2 text-xs text-[#64748B] dark:text-[#94A3B8]">মূল PDF ডাউনলোড সংখ্যা</p>
@@ -164,7 +164,7 @@ export function Dashboard() {
             <span className="text-xs font-medium sm:text-sm">মোট ভিউ</span>
             <Eye className="h-4 w-4 text-[#102447] dark:text-[#C4A46B]" />
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
+          <p className="mt-3 text-[32px] font-bold leading-[1.2] text-[#0B192C] tabular-nums dark:text-[#F1F5F9] sm:text-[38px]">
             {loading ? '—' : toBengaliNumber(stats.totalViews)}
           </p>
           <p className="mt-2 text-xs text-[#64748B] dark:text-[#94A3B8]">বই বিস্তারিত ও রিডার ভিউ</p>

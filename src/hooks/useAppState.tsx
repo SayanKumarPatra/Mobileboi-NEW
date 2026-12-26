@@ -11,6 +11,7 @@ import {
   updateReaderProfile,
 } from '../services/api.ts';
 import type { DownloadRecord, ReaderUser, ReadingProgressItem } from '../types/index.ts';
+import { mergeVisitedPages } from '../utils/readingProgress.ts';
 
 const ONBOARDING_KEY = 'mobileboi_onboarding_done';
 const GUEST_KEY = 'mobileboi_guest_mode';
@@ -70,7 +71,16 @@ interface AppContextValue {
   readingHistory: ReadingProgressItem[];
   downloads: DownloadRecord[];
   toggleSaved: (slug: string) => void;
-  recordReadingProgress: (item: Omit<ReadingProgressItem, 'updatedAt'>) => void;
+  recordReadingProgress: (item: {
+    slug: string;
+    title: string;
+    author: string;
+    coverUrl: string;
+    currentPage: number;
+    totalPages: number;
+    visitedPageToConfirm?: number;
+    durationDeltaSeconds?: number;
+  }) => void;
   recordDownload: (item: Omit<DownloadRecord, 'downloadedAt'>) => void;
   removeDownloadRecord: (slug: string) => void;
 
@@ -292,13 +302,53 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const recordReadingProgress = useCallback(
-    (item: Omit<ReadingProgressItem, 'updatedAt'>) => {
+    (item: {
+      slug: string;
+      title: string;
+      author: string;
+      coverUrl: string;
+      currentPage: number;
+      totalPages: number;
+      visitedPageToConfirm?: number;
+      durationDeltaSeconds?: number;
+    }) => {
       const now = new Date().toISOString();
       setLibrary((prev) => {
+        const existing = prev.readingHistory.find((h) => h.slug === item.slug);
+        const totalPages = Math.max(1, item.totalPages || existing?.totalPages || 1);
+        const currentPage = Math.max(1, Math.min(totalPages, item.currentPage));
+        const incomingVisited =
+          item.visitedPageToConfirm && item.visitedPageToConfirm >= 1
+            ? [item.visitedPageToConfirm]
+            : [];
+        const visitedPages = mergeVisitedPages(existing?.visitedPages, incomingVisited, totalPages);
+        const uniqueVisitedCount = visitedPages.length;
+        const progressPercent =
+          uniqueVisitedCount > 0
+            ? Math.min(100, Math.max(0, Math.round((uniqueVisitedCount / totalPages) * 100)))
+            : Math.min(100, Math.max(0, Math.round((currentPage / totalPages) * 100)));
+        const delta = Math.max(0, Math.floor(item.durationDeltaSeconds ?? 0));
+        const activeDurationSeconds = (existing?.activeDurationSeconds ?? 0) + delta;
+
+        const nextEntry: ReadingProgressItem = {
+          slug: item.slug,
+          title: item.title,
+          author: item.author,
+          coverUrl: item.coverUrl,
+          currentPage,
+          lastOpenedPage: currentPage,
+          totalPages,
+          visitedPages,
+          uniqueVisitedCount,
+          progressPercent,
+          activeDurationSeconds,
+          updatedAt: now,
+        };
+
         const filtered = prev.readingHistory.filter((h) => h.slug !== item.slug);
         return {
           ...prev,
-          readingHistory: [{ ...item, updatedAt: now }, ...filtered].slice(0, 60),
+          readingHistory: [nextEntry, ...filtered].slice(0, 60),
         };
       });
     },

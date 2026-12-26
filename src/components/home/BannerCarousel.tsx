@@ -16,7 +16,10 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
   const touchStartX = useRef<number | null>(null);
 
   const activeBanners = useMemo(
-    () => banners.filter((b) => b && b.active !== false && b.title.trim().length > 0),
+    () =>
+      banners.filter(
+        (b) => b && b.active !== false && (b.imageUrl.trim().length > 0 || b.title.trim().length > 0)
+      ),
     [banners]
   );
 
@@ -51,6 +54,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
   const imageSrc = (current.imageUrl ?? '').trim();
   const imageKey = imageSrc ? `${current.id}:${imageSrc.slice(0, 32)}:${imageSrc.slice(-24)}:${imageSrc.length}` : '';
   const showImage = Boolean(imageSrc) && !failedImages[imageKey];
+  const isImageOnly = showImage && (current.imageOnly === true || !current.title.trim());
 
   const handlePrev = () => {
     setPaused(true);
@@ -61,6 +65,22 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
     setPaused(true);
     setIndex((prev) => (prev + 1) % count);
   };
+
+  const pureImageElement = (
+    <img
+      key={imageKey}
+      src={imageSrc}
+      alt={current.title || 'প্রধান ব্যানার'}
+      referrerPolicy="no-referrer"
+      onError={() =>
+        setFailedImages((prev) => ({
+          ...prev,
+          [imageKey]: true,
+        }))
+      }
+      className="block h-auto w-full object-contain transition-opacity duration-300"
+    />
+  );
 
   return (
     <section
@@ -86,90 +106,133 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
         setPaused(false);
       }}
     >
-      <div className="relative min-h-[190px] overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:min-h-[240px] lg:min-h-[280px]">
-        {/* Background Artwork (never renders empty or broken <img>) */}
-        {showImage && (
-          <img
-            key={imageKey}
-            src={imageSrc}
-            alt={current.title}
-            referrerPolicy="no-referrer"
-            onError={() =>
-              setFailedImages((prev) => ({
-                ...prev,
-                [imageKey]: true,
-              }))
-            }
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-opacity duration-500"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className={
-            showImage
-              ? 'absolute inset-0 bg-gradient-to-r from-[#0B192C]/92 via-[#102447]/72 to-[#102447]/20'
-              : 'absolute inset-0 bg-gradient-to-br from-[#0B192C] via-[#102447] to-[#1D3E72]'
-          }
-        />
+      {isImageOnly ? (
+        <div className="relative overflow-hidden rounded-2xl bg-[#E2E8F0]/40 shadow-[0_8px_24px_rgba(16,36,71,0.12)] dark:bg-[#13223A]">
+          {hasValidLink ? (
+            isExternal ? (
+              <a
+                href={rawCtaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={current.title || 'ব্যানার খুলুন'}
+                className="block"
+              >
+                {pureImageElement}
+              </a>
+            ) : (
+              <Link to={rawCtaUrl} aria-label={current.title || 'ব্যানার খুলুন'} className="block">
+                {pureImageElement}
+              </Link>
+            )
+          ) : (
+            pureImageElement
+          )}
 
-        <div className="relative z-10 flex h-full min-h-[190px] flex-col justify-center p-5 sm:min-h-[240px] sm:p-8 lg:min-h-[280px] lg:p-11">
-          <div className="max-w-lg">
-            <h2 className="text-balance text-[22px] font-bold leading-[1.2] text-white sm:text-[30px] lg:text-[36px]">
-              {current.title}
-            </h2>
-            {current.subtitle && (
-              <p className="mt-2 line-clamp-2 text-[14px] leading-relaxed text-white/85 sm:text-[16px]">
-                {current.subtitle}
-              </p>
-            )}
-            {hasValidLink && (
-              <div className="mt-4 sm:mt-6">
-                {isExternal ? (
-                  <a
-                    href={rawCtaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
-                  >
-                    <span>{current.ctaLabel || 'বই দেখুন'}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                ) : (
-                  <Link
-                    to={rawCtaUrl}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
-                  >
-                    <span>{current.ctaLabel || 'বই দেখুন'}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="আগের ব্যানার"
+                className="absolute top-1/2 left-2.5 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55 sm:left-3 sm:h-10 sm:w-10"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="পরের ব্যানার"
+                className="absolute top-1/2 right-2.5 z-20 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55 sm:right-3 sm:h-10 sm:w-10"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
         </div>
+      ) : (
+        <div className="relative min-h-[190px] overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:min-h-[240px] lg:min-h-[280px]">
+          {showImage && (
+            <img
+              key={imageKey}
+              src={imageSrc}
+              alt={current.title}
+              referrerPolicy="no-referrer"
+              onError={() =>
+                setFailedImages((prev) => ({
+                  ...prev,
+                  [imageKey]: true,
+                }))
+              }
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-opacity duration-500"
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className={
+              showImage
+                ? 'absolute inset-0 bg-gradient-to-r from-[#0B192C]/92 via-[#102447]/72 to-[#102447]/20'
+                : 'absolute inset-0 bg-gradient-to-br from-[#0B192C] via-[#102447] to-[#1D3E72]'
+            }
+          />
 
-        {/* Desktop Prev / Next Controls */}
-        {count > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={handlePrev}
-              aria-label="আগের ব্যানার"
-              className="absolute top-1/2 left-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/45 md:inline-flex"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              aria-label="পরের ব্যানার"
-              className="absolute top-1/2 right-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/45 md:inline-flex"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </>
-        )}
-      </div>
+          <div className="relative z-10 flex h-full min-h-[190px] flex-col justify-center p-5 sm:min-h-[240px] sm:p-8 lg:min-h-[280px] lg:p-11">
+            <div className="max-w-lg">
+              <h2 className="text-balance text-[22px] font-bold leading-[1.38] text-white sm:text-[30px] lg:text-[36px]">
+                {current.title}
+              </h2>
+              {current.subtitle && (
+                <p className="mt-2 line-clamp-2 text-[14px] leading-relaxed text-white/85 sm:text-[16px]">
+                  {current.subtitle}
+                </p>
+              )}
+              {hasValidLink && (
+                <div className="mt-4 sm:mt-6">
+                  {isExternal ? (
+                    <a
+                      href={rawCtaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
+                    >
+                      <span>{current.ctaLabel || 'বই দেখুন'}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </a>
+                  ) : (
+                    <Link
+                      to={rawCtaUrl}
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#102447] shadow-sm transition-transform hover:bg-[#F1F5F9] active:scale-95"
+                    >
+                      <span>{current.ctaLabel || 'বই দেখুন'}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="আগের ব্যানার"
+                className="absolute top-1/2 left-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/45 md:inline-flex"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="পরের ব্যানার"
+                className="absolute top-1/2 right-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-sm transition-colors hover:bg-black/45 md:inline-flex"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Pagination Indicators */}
       {count > 1 && (

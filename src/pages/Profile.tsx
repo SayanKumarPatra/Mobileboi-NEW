@@ -23,6 +23,7 @@ import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
+import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
 export function Profile() {
   const { settings } = useSiteSettings();
@@ -43,14 +44,16 @@ export function Profile() {
 
   const avgProgress = useMemo(() => {
     if (readingHistory.length === 0) return 0;
-    const sum = readingHistory.reduce((acc, item) => {
-      const pct = Math.min(
-        100,
-        Math.max(0, Math.round((item.currentPage / Math.max(1, item.totalPages)) * 100))
-      );
-      return acc + pct;
-    }, 0);
+    const sum = readingHistory.reduce((acc, item) => acc + getHonestProgressPercent(item), 0);
     return Math.round(sum / readingHistory.length);
+  }, [readingHistory]);
+
+  const totalReadingTimeLabel = useMemo(() => {
+    const totalSec = readingHistory.reduce(
+      (acc, item) => acc + (item.activeDurationSeconds ?? 0),
+      0
+    );
+    return formatReadingDurationBn(totalSec);
   }, [readingHistory]);
 
   const handleSaveName = async (e: FormEvent) => {
@@ -178,9 +181,16 @@ export function Profile() {
 
       {/* B. Reading Overview (Real user data only) */}
       <section aria-label="পড়ার সারসংক্ষেপ" className="mt-5">
-        <h2 className="mb-2.5 text-[14px] font-semibold text-[#0B192C] dark:text-white">
-          পড়ার সারসংক্ষেপ
-        </h2>
+        <div className="mb-2.5 flex items-baseline justify-between gap-2">
+          <h2 className="text-[14px] font-semibold text-[#0B192C] dark:text-white">
+            পড়ার সারসংক্ষেপ
+          </h2>
+          {totalReadingTimeLabel && (
+            <span className="text-xs font-medium text-[#64748B] tabular-nums dark:text-[#94A3B8]">
+              মোট সময়: {totalReadingTimeLabel}
+            </span>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
           {overviewStats.map((stat) => {
             const Icon = stat.icon;
@@ -196,7 +206,7 @@ export function Profile() {
                   </span>
                   <Icon className="h-4 w-4 shrink-0 text-[#102447]/70 dark:text-[#C4A46B]" />
                 </div>
-                <p className="mt-1.5 text-[20px] font-semibold leading-none text-[#0B192C] tabular-nums sm:text-[22px] dark:text-white">
+                <p className="mt-1.5 text-[20px] font-semibold leading-[1.25] text-[#0B192C] tabular-nums sm:text-[22px] dark:text-white">
                   {stat.value}
                 </p>
               </Link>

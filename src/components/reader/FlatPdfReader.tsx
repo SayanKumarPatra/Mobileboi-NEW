@@ -14,6 +14,7 @@ interface FlatPdfReaderProps {
   pdfUrl: string;
   bookTitle: string;
   initialPage?: number;
+  allowVerifiedDriveUrl?: boolean;
   onPageChange?: (page: number, total: number) => void;
   onStatusChange?: (stage: ReaderStage, message: string, zoomPercent: number) => void;
 }
@@ -27,6 +28,7 @@ export function FlatPdfReader({
   pdfUrl,
   bookTitle,
   initialPage = 1,
+  allowVerifiedDriveUrl = false,
   onPageChange,
   onStatusChange,
 }: FlatPdfReaderProps) {
@@ -165,7 +167,7 @@ export function FlatPdfReader({
 
       let loadTimer: number | null = null;
       try {
-        if (parseGoogleDrivePdfUrl(pdfUrl).isGoogleDrive) {
+        if (!allowVerifiedDriveUrl && parseGoogleDrivePdfUrl(pdfUrl).isGoogleDrive) {
           throw new Error('GOOGLE_DRIVE_URL');
         }
 
@@ -213,11 +215,19 @@ export function FlatPdfReader({
         if (disposed) return;
         setStage('error');
         const msg = err instanceof Error ? err.message : '';
-        setErrorMessage(
-          msg === 'PDF_TIMEOUT'
-            ? 'PDF লোড হতে বেশি সময় নিচ্ছে। ইন্টারনেট সংযোগ বা লিংক যাচাই করে আবার চেষ্টা করুন।'
-            : 'PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ বা লিংকের অনুমতি পরীক্ষা করুন।'
-        );
+        if (msg === 'GOOGLE_DRIVE_URL') {
+          setErrorMessage(
+            'Google Drive PDF সরাসরি Native রিডারে লোড করা যায় না। অনুগ্রহ করে বিকল্প Google Drive প্রিভিউ অথবা ডাউনলোড ব্যবহার করুন।'
+          );
+        } else if (msg === 'PDF_TIMEOUT') {
+          setErrorMessage(
+            'PDF লোড হতে বেশি সময় নিচ্ছে। ইন্টারনেট সংযোগ বা লিংক যাচাই করে আবার চেষ্টা করুন।'
+          );
+        } else {
+          setErrorMessage(
+            'PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ বা লিংকের অনুমতি পরীক্ষা করুন।'
+          );
+        }
       }
     };
 
@@ -226,7 +236,7 @@ export function FlatPdfReader({
       disposed = true;
       cleanup();
     };
-  }, [pdfUrl, reloadNonce, cancelAllRenders]);
+  }, [pdfUrl, allowVerifiedDriveUrl, reloadNonce, cancelAllRenders]);
 
   // Clear canvases on zoom/width change so pages re-render crisply
   useEffect(() => {

@@ -30,15 +30,19 @@ export function PWAInstallButton({ variant = 'row' }: PWAInstallButtonProps) {
         <button
           type="button"
           onClick={handleClick}
-          className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 text-left transition-colors hover:bg-[#F7F8FA] dark:hover:bg-white/5"
+          className="flex w-full items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
         >
-          <span className="inline-flex min-w-0 items-center gap-3 text-[14px] font-medium text-[#0B192C] dark:text-white">
-            <Smartphone className="h-[18px] w-[18px] shrink-0 text-[#102447] dark:text-[#C4A46B]" />
-            <span className="truncate">অ্যাপ ইনস্টল করুন</span>
+          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+            <Smartphone className="h-[18px] w-[18px] text-[#0D9488] dark:text-[#2DD4BF]" strokeWidth={1.9} />
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#102447] px-2.5 py-1 text-xs font-semibold text-white dark:bg-[#C4A46B] dark:text-[#0B192C]">
-            <Download className="h-3.5 w-3.5" />
-            <span>{isIOS ? 'গাইড' : 'ইনস্টল'}</span>
+          <span className="flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-2 py-1.5 sm:min-h-[42px] sm:py-2">
+            <span className="truncate text-[13.5px] font-medium leading-[1.3] text-[#0B192C] sm:text-[14px] dark:text-white">
+              অ্যাপ ইনস্টল করুন
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#102447] px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-[#C4A46B] dark:text-[#0B192C]">
+              <Download className="h-3 w-3" />
+              <span>{isIOS ? 'গাইড' : 'ইনস্টল'}</span>
+            </span>
           </span>
         </button>
       ) : (

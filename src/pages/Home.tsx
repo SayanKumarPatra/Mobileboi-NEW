@@ -235,9 +235,9 @@ export function Home() {
     const items: Array<{
       key: string;
       label: string;
-      icon: typeof BookOpen;
-      tileClass: string;
-      iconClass: string;
+      iconSrc?: string;
+      icon?: typeof BookOpen;
+      iconClass?: string;
       to?: string;
       onClick?: () => void;
     }> = [];
@@ -246,18 +246,14 @@ export function Home() {
       items.push({
         key: 'all',
         label: 'সকল বই',
-        icon: BookOpen,
-        tileClass: 'border-[#DBEAFE] bg-[#EFF6FF] dark:border-[#1E3A5F] dark:bg-[#142947]',
-        iconClass: 'text-[#1D4ED8] dark:text-[#60A5FA]',
+        iconSrc: '/assets/aistudio/Glossy_Purple_Open_Book_Icon_feab591c.png',
         to: '/explore',
       });
     }
     items.push({
       key: 'subjects',
       label: 'বিষয়ভিত্তিক',
-      icon: LayoutGrid,
-      tileClass: 'border-[#EDE9FE] bg-[#F5F3FF] dark:border-[#342A5E] dark:bg-[#1E1B3A]',
-      iconClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
+      iconSrc: '/assets/aistudio/Glossy_Orange_Collection_Grid_Icon_aab33d8b.png',
       onClick: () => {
         const el = document.getElementById('subject-categories');
         el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -267,9 +263,7 @@ export function Home() {
       items.push({
         key: 'authors',
         label: 'লেখক',
-        icon: UsersRound,
-        tileClass: 'border-[#EDE9FE] bg-[#F5F3FF] dark:border-[#342A5E] dark:bg-[#1E1B3A]',
-        iconClass: 'text-[#6D28D9] dark:text-[#A78BFA]',
+        iconSrc: '/assets/aistudio/Glossy_Blue_Author_Quill_Icon_23416037.png',
         onClick: () => setAuthorsOpen(true),
       });
     }
@@ -277,9 +271,7 @@ export function Home() {
       items.push({
         key: 'popular',
         label: 'জনপ্রিয়',
-        icon: TrendingUp,
-        tileClass: 'border-[#E0E7FF] bg-[#EEF2FF] dark:border-[#2C3466] dark:bg-[#1A2042]',
-        iconClass: 'text-[#4338CA] dark:text-[#818CF8]',
+        iconSrc: '/assets/aistudio/Glossy_Pink_Flame_Button_b7910672.png',
         to: '/explore?sort=popular',
       });
     }
@@ -288,7 +280,6 @@ export function Home() {
         key: 'new',
         label: 'নতুন বই',
         icon: BookPlus,
-        tileClass: 'border-[#FFEDD5] bg-[#FFF7ED] dark:border-[#4D3422] dark:bg-[#2E2018]',
         iconClass: 'text-[#EA580C] dark:text-[#FB923C]',
         to: '/explore?sort=latest',
       });
@@ -298,7 +289,6 @@ export function Home() {
         key: 'reading',
         label: 'পড়া চলছে',
         icon: Clock,
-        tileClass: 'border-[#D1FAE5] bg-[#ECFDF5] dark:border-[#1F4A3C] dark:bg-[#132F28]',
         iconClass: 'text-[#047857] dark:text-[#34D399]',
         to: '/library?tab=reading',
       });
@@ -308,24 +298,36 @@ export function Home() {
     if (visibleItems.length === 0) return null;
 
     return (
-      <nav aria-label="দ্রুত নেভিগেশন">
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+      <nav aria-label="দ্রুত নেভিগেশন" className="px-1 py-3 sm:px-0 sm:py-3.5">
+        <div className="grid grid-cols-4 items-start gap-1 sm:gap-4">
           {visibleItems.map((item) => {
-            const Icon = item.icon;
+            const FallbackIcon = item.icon;
             const inner = (
               <>
-                <span
-                  className={`flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-white/70 sm:h-[30px] sm:w-[30px] dark:bg-white/10 ${item.iconClass}`}
-                >
-                  <Icon className="h-[16px] w-[16px] sm:h-[19px] sm:w-[19px]" strokeWidth={2} />
-                </span>
-                <span className="w-full truncate text-center text-[10.5px] font-semibold leading-[1.2] text-[#101828] sm:text-[12px] dark:text-[#E2E8F0]">
+                {item.iconSrc ? (
+                  <img
+                    src={item.iconSrc}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    className="h-[48px] w-[48px] shrink-0 object-contain select-none min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]"
+                  />
+                ) : FallbackIcon ? (
+                  <span
+                    className={`flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px] ${item.iconClass ?? ''}`}
+                  >
+                    <FallbackIcon className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2} />
+                  </span>
+                ) : null}
+                <span className="w-full text-center text-[11px] font-medium leading-[1.3] whitespace-nowrap text-[#101828] min-[360px]:text-[12px] min-[390px]:text-[12.5px] sm:text-[13px] sm:font-semibold dark:text-[#E2E8F0]">
                   {item.label}
                 </span>
               </>
             );
 
-            const cls = `group flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-[11px] border px-1 py-1.5 shadow-[0_1px_4px_rgba(17,36,64,0.04)] transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.08)] active:scale-[0.96] sm:min-h-[66px] sm:gap-1.5 sm:rounded-[14px] sm:px-2 sm:py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542] ${item.tileClass}`;
+            const cls =
+              'flex min-h-[44px] w-full min-w-0 flex-col items-center justify-start gap-[6px] rounded-xl transition-transform duration-150 ease-out active:scale-[0.95] sm:gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]';
 
             if (item.onClick) {
               return (
@@ -588,9 +590,12 @@ export function Home() {
               <div className="mb-skeleton aspect-[2.35/1] max-h-[152px] w-full rounded-[14px] sm:aspect-auto sm:h-[240px] sm:max-h-none sm:rounded-[18px] md:h-[270px] lg:h-[300px]" />
 
               {/* Quick Nav Skeleton */}
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+              <div className="grid grid-cols-4 gap-1 px-1 py-3 sm:gap-4 sm:px-0 sm:py-3.5">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="mb-skeleton h-[54px] w-full rounded-[11px] sm:h-[66px] sm:rounded-[14px]" />
+                  <div key={i} className="flex flex-col items-center gap-[6px] sm:gap-2">
+                    <div className="mb-skeleton h-[48px] w-[48px] rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]" />
+                    <div className="mb-skeleton h-3 w-12 rounded sm:w-14" />
+                  </div>
                 ))}
               </div>
 

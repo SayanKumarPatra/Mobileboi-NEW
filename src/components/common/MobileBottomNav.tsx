@@ -357,11 +357,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   const isCenterActive = Boolean(items[activeIndex]?.isCenter);
 
   const restLensW = useMemo(
-    () => Math.min(74, Math.max(50, tabWidth * 0.96)),
+    () => Math.min(82, Math.max(58, tabWidth * 1.06)),
     [tabWidth],
   );
-  const restLensH = 46;
-  const dragLensH = 52;
+  const restLensH = 52;
+  const dragLensH = 58;
 
   const getTabCenterX = useCallback(
     (index: number) => (index + 0.5) * tabWidth,

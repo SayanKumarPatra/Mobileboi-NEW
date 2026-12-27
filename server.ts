@@ -634,6 +634,253 @@ async function startServer(): Promise<void> {
     streamPdfWithRanges(req, res, filePath, `${book.slug}.pdf`, asAttachment);
   });
 
+  // Safe, allowlisted Google Drive PDF delivery proxy for published books only.
+  // Never accepts arbitrary client URLs or file IDs (prevents open proxy / SSRF).
+  const FIREBASE_RTDB_URL = (
+    process.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://mobileboi-default-rtdb.asia-southeast1.firebasedatabase.app'
+  ).replace(/\/+$/, '');
+  const SAFE_SLUG_RE = /^[a-zA-Z0-9._-]{1,160}$/;
+  const SAFE_DRIVE_ID_RE = /^[A-Za-z0-9_-]{10,120}$/;
+
+  const isAllowedGoogleHost = (hostname: string): boolean => {
+    const h = hostname.toLowerCase();
+    return (
+      h === 'drive.google.com' ||
+      h === 'www.drive.google.com' ||
+      h === 'drive.usercontent.google.com' ||
+      h === 'docs.google.com' ||
+      h.endsWith('.googleusercontent.com')
+    );
+  };
+
+  const extractDriveFileInfo = (rawUrl: string): { fileId: string; resourceKey: string | null } | null => {
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host !== 'drive.google.com' &&
+        host !== 'www.drive.google.com' &&
+        host !== 'drive.usercontent.google.com' &&
+        host !== 'docs.google.com'
+      ) {
+        return null;
+      }
+      let fileId: string | null = null;
+      const m1 = parsed.pathname.match(/\/file\/d\/([^/?#]+)/i);
+      if (m1?.[1]) fileId = m1[1].trim();
+      if (!fileId) {
+        const m2 = parsed.pathname.match(/^\/d\/([^/?#]+)/i);
+        if (m2?.[1]) fileId = m2[1].trim();
+      }
+      if (!fileId) {
+        const qId = parsed.searchParams.get('id');
+        if (qId) fileId = qId.trim();
+      }
+      if (!fileId || !SAFE_DRIVE_ID_RE.test(fileId)) return null;
+      let resourceKey: string | null = null;
+      for (const [k, v] of parsed.searchParams.entries()) {
+        if (k.toLowerCase() === 'resourcekey' && v.trim()) {
+          resourceKey = v.trim();
+          break;
+        }
+      }
+      return { fileId, resourceKey };
+    } catch {
+      return null;
+    }
+  };
+
+  const fetchDriveWithSafeRedirects = async (
+    initialUrl: string,
+    rangeHeader?: string,
+    maxRedirects = 5
+  ): Promise<globalThis.Response> => {
+    let currentUrl = initialUrl;
+    for (let i = 0; i <= maxRedirects; i += 1) {
+      const parsed = new URL(currentUrl);
+      if (parsed.protocol !== 'https:' || !isAllowedGoogleHost(parsed.hostname)) {
+        throw new Error('Blocked non-Google redirect host');
+      }
+      const headers: Record<string, string> = {
+        'User-Agent': 'MobileBoi-PDF-Reader/1.0',
+      };
+      if (rangeHeader) headers.Range = rangeHeader;
+      const resp = await fetch(currentUrl, {
+        method: 'GET',
+        headers,
+        redirect: 'manual',
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc) return resp;
+        currentUrl = new URL(loc, currentUrl).toString();
+        continue;
+      }
+      return resp;
+    }
+    throw new Error('Too many redirects');
+  };
+
+  const driveFileCache = new Map<string, { pdfUrl: string; expiresAt: number }>();
+
+  app.get('/api/books/:slug/drive-pdf', async (req, res) => {
+    const slug = String(req.params.slug || '').trim();
+    if (!SAFE_SLUG_RE.test(slug)) {
+      res.status(400).json({ error: 'Invalid book slug' });
+      return;
+    }
+
+    try {
+      // 1. Lookup published book metadata (with brief in-memory cache)
+      let bookPdfUrl: string | null = null;
+      const cached = driveFileCache.get(slug);
+      if (cached && cached.expiresAt > Date.now()) {
+        bookPdfUrl = cached.pdfUrl;
+      } else {
+        const metaResp = await fetch(`${FIREBASE_RTDB_URL}/books/${encodeURIComponent(slug)}.json`);
+        if (metaResp.ok) {
+          const meta = (await metaResp.json()) as { published?: boolean; pdfUrl?: string } | null;
+          if (meta && meta.published === true && typeof meta.pdfUrl === 'string') {
+            bookPdfUrl = meta.pdfUrl;
+            driveFileCache.set(slug, { pdfUrl: bookPdfUrl, expiresAt: Date.now() + 60_000 });
+          }
+        }
+        if (!bookPdfUrl) {
+          const localDb = loadDb();
+          const localBook = localDb.books.find((item) => item.slug === slug && item.published === 1);
+          if (localBook && typeof localBook.pdf_key === 'string') {
+            bookPdfUrl = localBook.pdf_key;
+          }
+        }
+      }
+
+      if (!bookPdfUrl) {
+        res.status(404).json({ error: 'Book not found' });
+        return;
+      }
+
+      const drive = extractDriveFileInfo(bookPdfUrl);
+      if (!drive) {
+        res.status(404).json({ error: 'Book is not backed by Google Drive' });
+        return;
+      }
+
+      const rangeHeader =
+        typeof req.headers.range === 'string' && /^bytes=\d*-\d*$/.test(req.headers.range.trim())
+          ? req.headers.range.trim()
+          : undefined;
+
+      const rkParam = drive.resourceKey
+        ? `&resourcekey=${encodeURIComponent(drive.resourceKey)}`
+        : '';
+      let driveUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(drive.fileId)}${rkParam}`;
+      let upstream = await fetchDriveWithSafeRedirects(driveUrl, rangeHeader);
+
+      // Handle Google Drive large-file HTML virus-scan confirmation page when returned
+      const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html')) {
+        const html = await upstream.text();
+        const uuidMatch = html.match(/name="uuid"\s+value="([^"]+)"/i);
+        const confirmMatch =
+          html.match(/name="confirm"\s+value="([^"]+)"/i) || html.match(/[?&]confirm=([0-9A-Za-z_-]+)/i);
+        if (uuidMatch?.[1] || confirmMatch?.[1]) {
+          const confirmVal = confirmMatch?.[1] || 't';
+          const uuidParam = uuidMatch?.[1] ? `&uuid=${encodeURIComponent(uuidMatch[1])}` : '';
+          driveUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(drive.fileId)}&export=download&confirm=${encodeURIComponent(confirmVal)}${uuidParam}${rkParam}`;
+          upstream = await fetchDriveWithSafeRedirects(driveUrl, rangeHeader);
+        } else {
+          res.status(502).json({ error: 'Drive returned HTML instead of PDF' });
+          return;
+        }
+      }
+
+      if (!upstream.ok && upstream.status !== 206) {
+        res.status(502).json({ error: `Drive returned HTTP ${upstream.status}` });
+        return;
+      }
+
+      const upstreamCt = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (upstreamCt.includes('text/html')) {
+        res.status(502).json({ error: 'Drive file is not directly downloadable' });
+        return;
+      }
+
+      // Check %PDF- magic bytes on full/initial-byte responses before committing headers
+      if (!upstream.body) {
+        res.status(502).json({ error: 'Empty Drive response' });
+        return;
+      }
+
+      const reader = upstream.body.getReader();
+      const firstChunk = await reader.read();
+      if (firstChunk.done || !firstChunk.value) {
+        res.status(502).json({ error: 'Empty Drive stream' });
+        return;
+      }
+
+      const startsAtZero = !rangeHeader || rangeHeader.startsWith('bytes=0-');
+      if (startsAtZero) {
+        const b = firstChunk.value;
+        const isPdf =
+          b.length >= 5 &&
+          b[0] === 0x25 &&
+          b[1] === 0x50 &&
+          b[2] === 0x44 &&
+          b[3] === 0x46 &&
+          b[4] === 0x2d;
+        if (!isPdf) {
+          void reader.cancel().catch(() => {});
+          res.status(502).json({ error: 'Upstream file is not a valid PDF' });
+          return;
+        }
+      }
+
+      res.status(upstream.status === 206 ? 206 : 200);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      const contentLength = upstream.headers.get('content-length');
+      const contentRange = upstream.headers.get('content-range');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+      res.setHeader(
+        'Content-Disposition',
+        req.query.download === '1'
+          ? `attachment; filename="${slug}.pdf"`
+          : `inline; filename="${slug}.pdf"`
+      );
+
+      res.write(Buffer.from(firstChunk.value));
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          void reader.cancel().catch(() => {});
+        }
+      });
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!res.writableEnded) {
+          const canContinue = res.write(Buffer.from(value));
+          if (!canContinue) {
+            await new Promise<void>((resolve) => res.once('drain', resolve));
+          }
+        }
+      }
+      if (!res.writableEnded) res.end();
+    } catch (err) {
+      console.warn('Drive PDF proxy error:', err instanceof Error ? err.message : err);
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Unable to fetch PDF from Drive' });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  });
+
   // ------------------------------------------------------------------
   // Public Reader User Authentication API
   // ------------------------------------------------------------------

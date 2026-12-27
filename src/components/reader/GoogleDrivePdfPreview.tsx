@@ -208,8 +208,21 @@ export function GoogleDrivePdfPreview({
                   e.preventDefault();
                   e.stopPropagation();
                 }}
-                className="pointer-events-auto absolute top-2 right-2 z-20 h-12 w-12 touch-none select-none rounded-[10px] bg-[#112441] shadow-[0_2px_8px_rgba(17,36,65,0.28)]"
-              />
+                className="pointer-events-auto absolute top-2 right-2 z-20 flex h-12 w-12 touch-none select-none items-center justify-center rounded-[10px] bg-[#112441] p-1.5"
+              >
+                <picture className="pointer-events-none flex h-full w-full items-center justify-center select-none">
+                  <source srcSet="/assets/aistudio/logo-overlay-badge.webp" type="image/webp" />
+                  <img
+                    src="/assets/aistudio/20261226_184646_2b97065f.png"
+                    alt=""
+                    width={32}
+                    height={28}
+                    draggable={false}
+                    decoding="async"
+                    className="pointer-events-none h-auto max-h-[30px] w-auto max-w-[34px] select-none object-contain"
+                  />
+                </picture>
+              </div>
             )}
           </>
         ) : null}

@@ -192,7 +192,7 @@ export function ReaderPage() {
     let cancelled = false;
     setDriveGate('probing');
     setDriveProbe(null);
-    probePdfForNativeReader(book.pdfUrl)
+    probePdfForNativeReader(book.pdfUrl, book.slug)
       .then((result) => {
         if (cancelled) return;
         setDriveProbe(result);

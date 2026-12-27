@@ -37,15 +37,173 @@ function hasPdfMagicBytes(bytes: Uint8Array): boolean {
   );
 }
 
+function getDriveProxyCandidates(bookSlug?: string): string[] {
+  const slug = bookSlug?.trim();
+  if (!slug || !/^[a-zA-Z0-9._-]{1,160}$/.test(slug)) return [];
+
+  const path = `/api/books/${encodeURIComponent(slug)}/drive-pdf`;
+  const candidates: string[] = [];
+
+  const configuredBase = (import.meta.env.VITE_PDF_PROXY_BASE_URL as string | undefined)?.trim();
+  if (configuredBase) {
+    const cleanBase = configuredBase.replace(/\/+$/, '');
+    if (cleanBase.startsWith('https://') || cleanBase.startsWith('http://') || cleanBase.startsWith('/')) {
+      candidates.push(`${cleanBase}${path}`);
+    }
+  }
+
+  candidates.push(path);
+  return candidates;
+}
+
+async function readInitialBytes(response: Response, maxBytes = 1024): Promise<Uint8Array> {
+  if (!response.body) {
+    const buf = new Uint8Array(await response.arrayBuffer());
+    return buf.slice(0, maxBytes);
+  }
+  const reader = response.body.getReader();
+  try {
+    const { value, done } = await reader.read();
+    void reader.cancel().catch(() => {});
+    if (done || !value) return new Uint8Array(0);
+    return value.slice(0, maxBytes);
+  } catch {
+    void reader.cancel().catch(() => {});
+    return new Uint8Array(0);
+  }
+}
+
+async function tryVerifyPdfUrl(
+  candidateUrl: string,
+  drive: ReturnType<typeof parseGoogleDrivePdfUrl>,
+  isProxy: boolean
+): Promise<PdfNativeProbeResult> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+
+  try {
+    // Request just the first 1024 bytes first to check availability, MIME type, and %PDF- signature cleanly
+    const response = await fetch(candidateUrl, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { Range: 'bytes=0-1023' },
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+
+    if (!response.ok && response.status !== 206) {
+      return {
+        status: 'cors-or-network-blocked',
+        isGoogleDrive: drive.isGoogleDrive,
+        fileId: drive.fileId,
+        resourceKey: drive.resourceKey,
+        candidateUrl,
+        nativeCompatible: false,
+        mimeType: response.headers.get('content-type'),
+        hasPdfHeader: false,
+        pageCount: null,
+        reasonBn: isProxy
+          ? `PDF প্রক্সি থেকে HTTP ${response.status} পাওয়া গেছে।`
+          : `সার্ভার থেকে HTTP ${response.status} পাওয়া গেছে। ফাইলটি শেয়ারিং অনুমতিপ্রাপ্ত বা প্রকাশ্য কিনা যাচাই করুন।`,
+      };
+    }
+
+    const mimeType = response.headers.get('content-type');
+    const chunk = await readInitialBytes(response, 1024);
+    const validHeader = hasPdfMagicBytes(chunk);
+
+    if (!validHeader) {
+      const isHtml = mimeType?.toLowerCase().includes('text/html');
+      return {
+        status: 'not-a-pdf',
+        isGoogleDrive: drive.isGoogleDrive,
+        fileId: drive.fileId,
+        resourceKey: drive.resourceKey,
+        candidateUrl,
+        nativeCompatible: false,
+        mimeType,
+        hasPdfHeader: false,
+        pageCount: null,
+        reasonBn: isHtml
+          ? isProxy
+            ? 'এই হোস্টিং পরিবেশে PDF প্রক্সি সক্রিয় নেই অথবা Google Drive HTML পেজ পাঠাচ্ছে।'
+            : 'Google Drive/সার্ভার সরাসরি PDF-এর বদলে HTML পেজ (প্রিভিউ, লগইন বা ভাইরাস-স্ক্যান নিশ্চিতকরণ) পাঠাচ্ছে। এটি PDF.js Native রিডারে লোড করা যাবে না।'
+          : 'প্রাপ্ত ফাইলে বৈধ %PDF- হেডার পাওয়া যায়নি।',
+      };
+    }
+
+    // Confirm real PDF.js parsing and exact page count with a bounded timeout
+    const task = pdfjsLib.getDocument({
+      url: candidateUrl,
+      rangeChunkSize: 65536,
+      withCredentials: false,
+    });
+    let docTimer: number | null = null;
+    try {
+      const doc = await Promise.race([
+        task.promise,
+        new Promise<never>((_, reject) => {
+          docTimer = window.setTimeout(() => {
+            void task.destroy().catch(() => {});
+            reject(new Error('PDF_PROBE_TIMEOUT'));
+          }, PROBE_TIMEOUT_MS + 4_000);
+        }),
+      ]);
+      const pageCount = doc.numPages;
+      return {
+        status: 'native-compatible',
+        isGoogleDrive: drive.isGoogleDrive,
+        fileId: drive.fileId,
+        resourceKey: drive.resourceKey,
+        candidateUrl,
+        nativeCompatible: true,
+        mimeType,
+        hasPdfHeader: true,
+        pageCount,
+        reasonBn: isProxy
+          ? 'নিরাপদ PDF প্রক্সির মাধ্যমে সরাসরি PDF ডেটা ও PDF.js যাচাই হয়েছে — Native রিডারে স্বয়ংক্রিয় পৃষ্ঠা শনাক্তকরণ চলবে।'
+          : 'সরাসরি PDF ডেটা, CORS ও PDF.js সবই যাচাই হয়েছে — Native Page Flip রিডারে চলবে।',
+      };
+    } finally {
+      if (docTimer !== null) window.clearTimeout(docTimer);
+      void task.destroy().catch(() => {});
+    }
+  } catch (err) {
+    window.clearTimeout(timer);
+    const aborted =
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.message === 'PDF_PROBE_TIMEOUT');
+    return {
+      status: 'cors-or-network-blocked',
+      isGoogleDrive: drive.isGoogleDrive,
+      fileId: drive.fileId,
+      resourceKey: drive.resourceKey,
+      candidateUrl,
+      nativeCompatible: false,
+      mimeType: null,
+      hasPdfHeader: false,
+      pageCount: null,
+      reasonBn: aborted
+        ? 'লিংক যাচাই করতে সময় শেষ হয়েছে (টাইমআউট)।'
+        : drive.isGoogleDrive
+          ? 'Google Drive সরাসরি ব্রাউজার থেকে CORS অনুমতি দেয় না। স্ট্যাটিক হোস্টিংয়ে নিরাপদ PDF Proxy সক্রিয় না থাকলে প্রিভিউ মোডে খোলা হবে।'
+          : 'CORS অথবা নেটওয়ার্ক সীমাবদ্ধতার কারণে ব্রাউজার থেকে সরাসরি PDF ডেটা পড়া যায়নি।',
+    };
+  }
+}
+
 /**
  * Honestly probes whether a PDF URL (direct HTTPS, uploaded Data URL, or Google Drive share URL)
- * can be fetched directly by the browser with CORS permission, returns real %PDF- bytes,
- * and opens inside pdfjs-dist (Native Mobile Boi Page Flip Reader).
+ * can be read via our allowlisted delivery proxy (for published Google Drive books) or directly
+ * by the browser with CORS permission, returns real %PDF- bytes, and opens inside pdfjs-dist.
  *
- * Never bypasses Google Drive permissions, never uses public CORS proxies, and never claims
- * compatibility merely because an iframe preview opens.
+ * Never uses open/public CORS proxies and never claims compatibility without valid %PDF- bytes.
  */
-export async function probePdfForNativeReader(rawUrl: string): Promise<PdfNativeProbeResult> {
+export async function probePdfForNativeReader(
+  rawUrl: string,
+  bookSlug?: string
+): Promise<PdfNativeProbeResult> {
   const trimmed = rawUrl.trim();
   const drive = parseGoogleDrivePdfUrl(trimmed);
 
@@ -115,9 +273,6 @@ export async function probePdfForNativeReader(rawUrl: string): Promise<PdfNative
     }
   }
 
-  const candidateUrl =
-    drive.isGoogleDrive && drive.downloadUrl ? drive.downloadUrl : trimmed;
-
   if (drive.isGoogleDrive && !drive.fileId) {
     return {
       status: 'invalid-url',
@@ -133,97 +288,26 @@ export async function probePdfForNativeReader(rawUrl: string): Promise<PdfNative
     };
   }
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-
-  try {
-    // Request just the first 1024 bytes first to check CORS, MIME type, and %PDF- signature cleanly
-    const response = await fetch(candidateUrl, {
-      method: 'GET',
-      mode: 'cors',
-      credentials: 'omit',
-      headers: { Range: 'bytes=0-1023' },
-      signal: controller.signal,
-    });
-    window.clearTimeout(timer);
-
-    if (!response.ok) {
-      return {
-        status: 'cors-or-network-blocked',
-        isGoogleDrive: drive.isGoogleDrive,
-        fileId: drive.fileId,
-        resourceKey: drive.resourceKey,
-        candidateUrl,
-        nativeCompatible: false,
-        mimeType: response.headers.get('content-type'),
-        hasPdfHeader: false,
-        pageCount: null,
-        reasonBn: `সার্ভার থেকে HTTP ${response.status} পাওয়া গেছে। ফাইলটি শেয়ারিং অনুমতিপ্রাপ্ত বা প্রকাশ্য কিনা যাচাই করুন।`,
-      };
+  // Case 2: Published Google Drive PDFs — try our safe allowlisted delivery proxy first
+  if (drive.isGoogleDrive && drive.fileId && bookSlug) {
+    const proxyCandidates = getDriveProxyCandidates(bookSlug);
+    let lastProxyResult: PdfNativeProbeResult | null = null;
+    for (const proxyUrl of proxyCandidates) {
+      const result = await tryVerifyPdfUrl(proxyUrl, drive, true);
+      if (result.nativeCompatible) {
+        return result;
+      }
+      lastProxyResult = result;
     }
 
-    const mimeType = response.headers.get('content-type');
-    const chunk = new Uint8Array(await response.arrayBuffer());
-    const validHeader = hasPdfMagicBytes(chunk);
-
-    if (!validHeader) {
-      const isHtml = mimeType?.toLowerCase().includes('text/html');
-      return {
-        status: 'not-a-pdf',
-        isGoogleDrive: drive.isGoogleDrive,
-        fileId: drive.fileId,
-        resourceKey: drive.resourceKey,
-        candidateUrl,
-        nativeCompatible: false,
-        mimeType,
-        hasPdfHeader: false,
-        pageCount: null,
-        reasonBn: isHtml
-          ? 'Google Drive/সার্ভার সরাসরি PDF-এর বদলে HTML পেজ (প্রিভিউ, লগইন বা ভাইরাস-স্ক্যান নিশ্চিতকরণ) পাঠাচ্ছে। এটি PDF.js Native রিডারে লোড করা যাবে না।'
-          : 'প্রাপ্ত ফাইলে বৈধ %PDF- হেডার পাওয়া যায়নি।',
-      };
+    // If proxy is not deployed on static hosting or failed, return gracefully without wasting a doomed CORS call
+    if (lastProxyResult) {
+      return lastProxyResult;
     }
-
-    // Confirm real PDF.js parsing and exact page count
-    const task = pdfjsLib.getDocument({
-      url: candidateUrl,
-      rangeChunkSize: 65536,
-      withCredentials: false,
-    });
-    const doc = await task.promise;
-    const pageCount = doc.numPages;
-    void task.destroy().catch(() => {});
-
-    return {
-      status: 'native-compatible',
-      isGoogleDrive: drive.isGoogleDrive,
-      fileId: drive.fileId,
-      resourceKey: drive.resourceKey,
-      candidateUrl,
-      nativeCompatible: true,
-      mimeType,
-      hasPdfHeader: true,
-      pageCount,
-      reasonBn: 'সরাসরি PDF ডেটা, CORS ও PDF.js সবই যাচাই হয়েছে — Native Page Flip রিডারে চলবে।',
-    };
-  } catch (err) {
-    window.clearTimeout(timer);
-    const aborted = err instanceof DOMException && err.name === 'AbortError';
-    return {
-      status: 'cors-or-network-blocked',
-      isGoogleDrive: drive.isGoogleDrive,
-      fileId: drive.fileId,
-      resourceKey: drive.resourceKey,
-      candidateUrl,
-      nativeCompatible: false,
-      mimeType: null,
-      hasPdfHeader: false,
-      pageCount: null,
-      reasonBn: aborted
-        ? 'লিংক যাচাই করতে সময় শেষ হয়েছে (টাইমআউট)।'
-        : drive.isGoogleDrive
-          ? 'Google Drive সরাসরি ব্রাউজার থেকে CORS অনুমতি দেয় না। তাই স্ট্যাটিক Firebase Hosting-এ Native Page Flip রিডারের জন্য সরাসরি PDF ডেটা সংগ্রহ করা যাচ্ছে না (নিরাপদ Backend/Proxy অথবা CORS-সমর্থিত PDF হোস্টিং প্রয়োজন)।'
-          : 'CORS অথবা নেটওয়ার্ক সীমাবদ্ধতার কারণে ব্রাউজার থেকে সরাসরি PDF ডেটা পড়া যায়নি।',
-    };
   }
+
+  // Case 3: Direct HTTPS PDFs (or Admin preview without bookSlug)
+  const candidateUrl =
+    drive.isGoogleDrive && drive.downloadUrl ? drive.downloadUrl : trimmed;
+  return tryVerifyPdfUrl(candidateUrl, drive, false);
 }

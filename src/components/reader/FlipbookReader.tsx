@@ -415,23 +415,14 @@ export function FlipbookReader({
         if (disposed) return;
         const msg = err instanceof Error ? err.message : '';
         if (msg === 'GOOGLE_DRIVE_URL') {
+          console.warn('FlipbookReader: direct Google Drive URL is not readable without CORS/proxy');
           setStage('error');
-          setErrorMessage(
-            'Google Drive PDF সরাসরি Native Page Flip রিডারে লোড করা যায় না। অনুগ্রহ করে বিকল্প Google Drive প্রিভিউ অথবা ডাউনলোড ব্যবহার করুন।'
-          );
+          setErrorMessage('বইটি খুলতে সমস্যা হচ্ছে। আবার চেষ্টা করুন।');
           return;
         }
         console.error('PDF loading failed:', err);
         setStage('error');
-        if (msg === 'PDF_TIMEOUT') {
-          setErrorMessage(
-            'PDF লোড হতে বেশি সময় নিচ্ছে। অনুগ্রহ করে ইন্টারনেট সংযোগ অথবা PDF লিংকটি পরীক্ষা করে আবার চেষ্টা করুন।'
-          );
-        } else {
-          setErrorMessage(
-            'PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ অথবা লিংকের অনুমতি পরীক্ষা করে আবার চেষ্টা করুন।'
-          );
-        }
+        setErrorMessage('বইটি খুলতে সমস্যা হচ্ছে। আবার চেষ্টা করুন।');
       }
     };
 

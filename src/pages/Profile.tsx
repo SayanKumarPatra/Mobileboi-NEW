@@ -25,7 +25,6 @@ import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { ProfileStatCard, type ProfileStatAccent } from '../components/profile/ProfileStatCard.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { usePWAInstall } from '../hooks/usePWAInstall.ts';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { recordVisitSession, subscribeTotalVisits } from '../services/visitorCounter.ts';
 import { toBengaliNumber } from '../utils/format.ts';
@@ -37,8 +36,7 @@ import {
 
 export function Profile() {
   const { settings } = useSiteSettings();
-  const { isInstallable, isInstalled, isIOS } = usePWAInstall();
-  const showInstallRow = !isInstalled && (isInstallable || isIOS);
+  // App install row stays permanently visible (shows "ইনস্টল করা হয়েছে" once installed)
   const {
     user,
     theme,
@@ -397,10 +395,10 @@ export function Profile() {
             icon={Globe}
             iconColorClass="text-[#6366F1] dark:text-[#818CF8]"
             meta={`বাংলা · ${settings.siteName}`}
-            isLast={!showInstallRow}
+            isLast={false}
           />
 
-          {showInstallRow && <PWAInstallButton variant="row" />}
+          <PWAInstallButton variant="row" />
         </div>
       </section>
 

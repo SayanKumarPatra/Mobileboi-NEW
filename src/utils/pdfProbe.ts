@@ -24,7 +24,7 @@ export interface PdfNativeProbeResult {
   reasonBn: string;
 }
 
-const PROBE_TIMEOUT_MS = 10_000;
+const PROBE_TIMEOUT_MS = 6_000;
 
 function hasPdfMagicBytes(bytes: Uint8Array): boolean {
   if (bytes.length < 5) return false;

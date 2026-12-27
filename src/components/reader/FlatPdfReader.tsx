@@ -216,18 +216,11 @@ export function FlatPdfReader({
         setStage('error');
         const msg = err instanceof Error ? err.message : '';
         if (msg === 'GOOGLE_DRIVE_URL') {
-          setErrorMessage(
-            'Google Drive PDF সরাসরি Native রিডারে লোড করা যায় না। অনুগ্রহ করে বিকল্প Google Drive প্রিভিউ অথবা ডাউনলোড ব্যবহার করুন।'
-          );
-        } else if (msg === 'PDF_TIMEOUT') {
-          setErrorMessage(
-            'PDF লোড হতে বেশি সময় নিচ্ছে। ইন্টারনেট সংযোগ বা লিংক যাচাই করে আবার চেষ্টা করুন।'
-          );
+          console.warn('FlatPdfReader: direct Google Drive URL is not readable without CORS/proxy');
         } else {
-          setErrorMessage(
-            'PDF ফাইলটি লোড করা যায়নি। আপনার ইন্টারনেট সংযোগ বা লিংকের অনুমতি পরীক্ষা করুন।'
-          );
+          console.error('FlatPdfReader PDF loading failed:', err);
         }
+        setErrorMessage('বইটি খুলতে সমস্যা হচ্ছে। আবার চেষ্টা করুন।');
       }
     };
 

@@ -119,10 +119,7 @@ export function GoogleDrivePdfPreview({
           >
             <div className={`h-8 w-8 animate-spin rounded-full border-[3px] ${theme.spinner}`} />
             <p className="mt-3 text-sm font-medium text-[#0B192C] dark:text-[#F1F5F9]">
-              Google Drive থেকে বইটি লোড হচ্ছে...
-            </p>
-            <p className={`mt-1 text-xs ${theme.muted}`}>
-              ১২ সেকেন্ডের মধ্যে লোড না হলে বিকল্প অপশন দেখানো হবে
+              {compact ? 'Google Drive থেকে বইটি লোড হচ্ছে...' : 'বইটি খোলা হচ্ছে...'}
             </p>
           </div>
         )}
@@ -130,13 +127,21 @@ export function GoogleDrivePdfPreview({
         {stage === 'error' ? (
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <div className={`w-full max-w-md rounded-xl border p-5 text-center sm:p-6 ${theme.card}`}>
-              <AlertCircle className="mx-auto h-8 w-8 text-[#BA1A1A] dark:text-[#FFB4AB]" />
-              <h2 className="mt-2.5 text-base font-semibold">প্রিভিউ লোড হয়নি</h2>
-              <p className={`mt-1.5 text-[13.5px] leading-[1.65] ${theme.muted}`}>
-                {previewUrl
-                  ? ERROR_MESSAGE
-                  : 'এই Google Drive লিংক থেকে সঠিক File ID পাওয়া যায়নি। অনুগ্রহ করে শেয়ারিং লিংকটি যাচাই করুন।'}
-              </p>
+              <AlertCircle className="mx-auto h-7 w-7 text-[#BA1A1A] dark:text-[#FFB4AB]" />
+              {compact ? (
+                <>
+                  <h2 className="mt-2.5 text-base font-semibold">প্রিভিউ লোড হয়নি</h2>
+                  <p className={`mt-1.5 text-[13.5px] leading-[1.65] ${theme.muted}`}>
+                    {previewUrl
+                      ? ERROR_MESSAGE
+                      : 'এই Google Drive লিংক থেকে সঠিক File ID পাওয়া যায়নি। অনুগ্রহ করে শেয়ারিং লিংকটি যাচাই করুন।'}
+                  </p>
+                </>
+              ) : (
+                <p className={`mt-2.5 text-sm font-medium leading-[1.6] ${theme.muted}`}>
+                  বইটি খুলতে সমস্যা হচ্ছে। আবার চেষ্টা করুন।
+                </p>
+              )}
               <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
                 {previewUrl && (
                   <button
@@ -148,7 +153,7 @@ export function GoogleDrivePdfPreview({
                     <span>আবার চেষ্টা করুন</span>
                   </button>
                 )}
-                {openUrl && (
+                {compact && openUrl && (
                   <a
                     href={openUrl}
                     target="_blank"
@@ -166,10 +171,11 @@ export function GoogleDrivePdfPreview({
           <iframe
             key={`${previewUrl}-${retryKey}`}
             src={previewUrl}
-            title={`${title} — Google Drive PDF প্রিভিউ`}
+            title={`${title} — বইয়ের প্রিভিউ`}
             allow="autoplay; fullscreen"
             allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+            referrerPolicy="no-referrer"
+            sandbox="allow-scripts allow-same-origin allow-forms"
             onLoad={handleLoad}
             onError={handleError}
             className="absolute inset-0 block h-full w-full border-0 bg-white"

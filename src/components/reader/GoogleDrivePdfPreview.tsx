@@ -168,18 +168,50 @@ export function GoogleDrivePdfPreview({
             </div>
           </div>
         ) : previewUrl ? (
-          <iframe
-            key={`${previewUrl}-${retryKey}`}
-            src={previewUrl}
-            title={`${title} — বইয়ের প্রিভিউ`}
-            allow="autoplay; fullscreen"
-            allowFullScreen
-            referrerPolicy="no-referrer"
-            sandbox="allow-scripts allow-same-origin allow-forms"
-            onLoad={handleLoad}
-            onError={handleError}
-            className="absolute inset-0 block h-full w-full border-0 bg-white"
-          />
+          <>
+            <iframe
+              key={`${previewUrl}-${retryKey}`}
+              src={previewUrl}
+              title={`${title} — বইয়ের প্রিভিউ`}
+              allow="autoplay; fullscreen"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              onLoad={handleLoad}
+              onError={handleError}
+              className="absolute inset-0 block h-full w-full border-0 bg-white"
+            />
+            {!compact && (
+              <div
+                aria-hidden="true"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                className="pointer-events-auto absolute top-2 right-2 z-20 h-12 w-12 touch-none select-none rounded-[10px] bg-[#112441] shadow-[0_2px_8px_rgba(17,36,65,0.28)]"
+              />
+            )}
+          </>
         ) : null}
       </div>
 

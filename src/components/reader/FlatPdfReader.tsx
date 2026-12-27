@@ -248,10 +248,68 @@ export function FlatPdfReader({
     }
   }, [zoom, stage, cancelAllRenders]);
 
-  // Lazy page rendering & current page tracking with IntersectionObserver
+  // Lazy page rendering & accurate bidirectional current page tracking
   useEffect(() => {
     const root = scrollContainerRef.current;
     if (stage !== 'ready' || !root || pages.length === 0) return;
+
+    const visibleRatios = new Map<number, number>();
+    let lastReportedPage = -1;
+    let rafId: number | null = null;
+
+    const commitPage = (nextPage: number) => {
+      if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage > pages.length) return;
+      if (nextPage === lastReportedPage) return;
+      lastReportedPage = nextPage;
+      setCurrentPage(nextPage);
+      onPageChangeRef.current?.(nextPage, pages.length);
+    };
+
+    const pickBestVisiblePage = () => {
+      const rootRect = root.getBoundingClientRect();
+      const rootCenter = rootRect.top + rootRect.height / 2;
+
+      let bestPage = -1;
+      let bestScore = -1;
+      let bestDistance = Number.POSITIVE_INFINITY;
+
+      if (visibleRatios.size > 0) {
+        for (const [pageNum, ratio] of visibleRatios.entries()) {
+          if (ratio <= 0) continue;
+          const el = pageRefs.current.get(pageNum);
+          const dist = el
+            ? Math.abs(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2 - rootCenter)
+            : Number.POSITIVE_INFINITY;
+          if (ratio > bestScore + 0.01 || (Math.abs(ratio - bestScore) <= 0.01 && dist < bestDistance)) {
+            bestScore = ratio;
+            bestPage = pageNum;
+            bestDistance = dist;
+          }
+        }
+      }
+
+      // Fallback for ultra-fast scroll flings: find page closest to viewport center
+      if (bestPage === -1) {
+        for (const page of pages) {
+          const el = pageRefs.current.get(page.pageNum);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.bottom < rootRect.top || rect.top > rootRect.bottom) continue;
+          const visiblePx = Math.min(rect.bottom, rootRect.bottom) - Math.max(rect.top, rootRect.top);
+          const ratio = rect.height > 0 ? visiblePx / rect.height : 0;
+          const dist = Math.abs(rect.top + rect.height / 2 - rootCenter);
+          if (ratio > bestScore + 0.01 || (Math.abs(ratio - bestScore) <= 0.01 && dist < bestDistance)) {
+            bestScore = ratio;
+            bestPage = page.pageNum;
+            bestDistance = dist;
+          }
+        }
+      }
+
+      if (bestPage !== -1) {
+        commitPage(bestPage);
+      }
+    };
 
     const renderObserver = new IntersectionObserver(
       (entries) => {
@@ -268,18 +326,29 @@ export function FlatPdfReader({
 
     const trackObserver = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length === 0) return;
-        const pageNum = Number((visible[0].target as HTMLElement).dataset.pageNum);
-        if (Number.isFinite(pageNum)) {
-          setCurrentPage(pageNum);
-          onPageChangeRef.current?.(pageNum, pages.length);
+        for (const entry of entries) {
+          const pageNum = Number((entry.target as HTMLElement).dataset.pageNum);
+          if (!Number.isFinite(pageNum)) continue;
+          if (entry.isIntersecting && entry.intersectionRatio > 0) {
+            visibleRatios.set(pageNum, entry.intersectionRatio);
+          } else {
+            visibleRatios.delete(pageNum);
+          }
         }
+        pickBestVisiblePage();
       },
-      { root, threshold: [0.25, 0.5, 0.75] }
+      { root, threshold: [0, 0.15, 0.35, 0.5, 0.65, 0.85, 1] }
     );
+
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        pickBestVisiblePage();
+      });
+    };
+
+    root.addEventListener('scroll', onScroll, { passive: true });
 
     for (const page of pages) {
       const el = pageRefs.current.get(page.pageNum);
@@ -289,19 +358,25 @@ export function FlatPdfReader({
       }
     }
 
-    // Jump to last read page once on initial load
+    // Jump to last saved page once on initial load
     if (!initialScrolledRef.current && initialPage > 1 && initialPage <= pages.length) {
       initialScrolledRef.current = true;
       const target = pageRefs.current.get(initialPage);
       target?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      commitPage(initialPage);
     } else if (!initialScrolledRef.current) {
       initialScrolledRef.current = true;
-      onPageChangeRef.current?.(1, pages.length);
+      commitPage(1);
     }
 
     return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      root.removeEventListener('scroll', onScroll);
       renderObserver.disconnect();
       trackObserver.disconnect();
+      visibleRatios.clear();
     };
   }, [stage, pages, zoom, initialPage, renderPage]);
 

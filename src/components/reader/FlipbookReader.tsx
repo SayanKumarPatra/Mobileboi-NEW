@@ -375,11 +375,15 @@ export function FlipbookReader({
 
         pageFlip.loadFromHTML(pageNodes);
 
+        let lastReportedFlipPage = -1;
         pageFlip.on('flip', (event) => {
           const nextIndex = typeof event.data === 'number' ? event.data : 0;
           const nextPage = nextIndex + 1;
-          setCurrentPage(nextPage);
-          onPageChangeRef.current?.(nextPage, numPages);
+          if (nextPage !== lastReportedFlipPage) {
+            lastReportedFlipPage = nextPage;
+            setCurrentPage(nextPage);
+            onPageChangeRef.current?.(nextPage, numPages);
+          }
           if (
             hasInteractedRef.current &&
             soundEnabledRef.current &&

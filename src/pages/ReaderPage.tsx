@@ -24,27 +24,25 @@ import { toBengaliNumber } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 import { probePdfForNativeReader, type PdfNativeProbeResult } from '../utils/pdfProbe.ts';
-import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
 
 type PdfViewMode = 'flip' | 'scroll';
 type DriveGateState = 'idle' | 'probing' | 'native-ready' | 'fallback-active';
 
 const IDLE_TIMEOUT_MS = 60_000;
-const DWELL_CONFIRM_MS = 3_000;
-const FLUSH_INTERVAL_SECONDS = 15;
 const DRIVE_TIP_DISMISSED_KEY = 'mobileboi_drive_progress_tip_dismissed';
+const NATIVE_TIP_DISMISSED_KEY = 'mobileboi_native_progress_tip_dismissed';
 
-function isDriveTipDismissed(): boolean {
+function isTipDismissed(key: string): boolean {
   try {
-    return localStorage.getItem(DRIVE_TIP_DISMISSED_KEY) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 }
 
-function persistDriveTipDismissed(): void {
+function persistTipDismissed(key: string): void {
   try {
-    localStorage.setItem(DRIVE_TIP_DISMISSED_KEY, '1');
+    localStorage.setItem(key, '1');
   } catch {
     // ignore storage errors
   }
@@ -54,7 +52,7 @@ export function ReaderPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
-  const { user, readingHistory, recordReadingProgress, flushLibrarySync, recordDownload } = useAppState();
+  const { user, readingHistory, recordReadingProgress, recordDownload } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,22 +65,21 @@ export function ReaderPage() {
   // Background native compatibility detection (never exposes technical errors to readers)
   const [driveGate, setDriveGate] = useState<DriveGateState>('idle');
   const [driveProbe, setDriveProbe] = useState<PdfNativeProbeResult | null>(null);
+
+  // Separate live UI reading position from persisted database progress (zero per-scroll DB writes)
   const [livePage, setLivePage] = useState<number>(1);
   const [liveTotalPages, setLiveTotalPages] = useState<number>(0);
   const [drivePageInput, setDrivePageInput] = useState<string>('');
   const [driveTotalInput, setDriveTotalInput] = useState<string>('');
 
-  // Floating Reading Progress guide popup (shown once for non-trackable Drive preview)
+  // Mode-aware Reading Progress guide popup (shown once per mode)
   const [showProgressTip, setShowProgressTip] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'info' } | null>(null);
 
-  // Refs for accurate active reading duration & 3s dwell unique-page confirmation
+  // Refs to track active session duration locally until user explicitly presses "সেভ করুন"
   const bookRef = useRef<Book | null>(null);
-  const activePageRef = useRef<number>(1);
-  const totalPagesRef = useRef<number>(0);
   const pendingDurationRef = useRef<number>(0);
   const lastActivityRef = useRef<number>(Date.now());
-  const dwellTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -117,13 +114,7 @@ export function ReaderPage() {
   const savedEntry = readingHistory.find((h) => h.slug === slug);
   const initialPage = savedEntry?.lastOpenedPage ?? savedEntry?.currentPage ?? 1;
 
-  useEffect(() => {
-    if (savedEntry) {
-      setLivePage((prev) => (prev <= 1 ? savedEntry.lastOpenedPage ?? savedEntry.currentPage : prev));
-      setLiveTotalPages((prev) => (prev <= 0 ? savedEntry.totalPages : prev));
-    }
-  }, [savedEntry]);
-
+  // Initialize manual input fields from saved progress / verified book page count
   useEffect(() => {
     if (!book) return;
     const savedTotal = savedEntry?.totalPages || book.pageCount || 0;
@@ -132,34 +123,22 @@ export function ReaderPage() {
     setDriveTotalInput(savedTotal > 0 ? String(savedTotal) : '');
   }, [book, savedEntry?.totalPages, savedEntry?.lastOpenedPage, savedEntry?.currentPage]);
 
-  // Show the gentle Reading Progress tip popup once when Drive preview finishes opening
+  // Show the concise instruction popup once when the reader finishes opening
   useEffect(() => {
-    if (driveGate === 'fallback-active' && readerStage === 'ready' && !isDriveTipDismissed()) {
+    if (readerStage !== 'ready') return;
+    if (driveGate === 'native-ready' && !isTipDismissed(NATIVE_TIP_DISMISSED_KEY)) {
+      setShowProgressTip(true);
+    } else if (driveGate === 'fallback-active' && !isTipDismissed(DRIVE_TIP_DISMISSED_KEY)) {
       setShowProgressTip(true);
     }
   }, [driveGate, readerStage]);
 
   const handleDismissProgressTip = () => {
-    persistDriveTipDismissed();
+    persistTipDismissed(
+      driveGate === 'native-ready' ? NATIVE_TIP_DISMISSED_KEY : DRIVE_TIP_DISMISSED_KEY
+    );
     setShowProgressTip(false);
   };
-
-  const flushReadingDuration = useCallback(() => {
-    const currentBook = bookRef.current;
-    const total = totalPagesRef.current;
-    const delta = pendingDurationRef.current;
-    if (!currentBook || total <= 0 || delta <= 0) return;
-    pendingDurationRef.current = 0;
-    recordReadingProgress({
-      slug: currentBook.slug,
-      title: currentBook.title,
-      author: currentBook.author,
-      coverUrl: currentBook.coverUrl,
-      currentPage: activePageRef.current,
-      totalPages: total,
-      durationDeltaSeconds: delta,
-    });
-  }, [recordReadingProgress]);
 
   const loadBook = useCallback(async () => {
     if (!slug) {
@@ -173,7 +152,8 @@ export function ReaderPage() {
     setDriveGate('idle');
     setDriveProbe(null);
     setShowProgressTip(false);
-    totalPagesRef.current = 0;
+    setLivePage(1);
+    setLiveTotalPages(0);
     pendingDurationRef.current = 0;
     try {
       const fetched = await fetchPublicBookBySlug(slug);
@@ -244,11 +224,9 @@ export function ReaderPage() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Active reading duration tracker (Native Reader only; never fakes tracking inside cross-origin iframe)
+  // Track active reading duration strictly in local memory ref (committed only when user presses "সেভ করুন")
   const isNativeReaderActive =
-    Boolean(book) &&
-    driveGate === 'native-ready' &&
-    readerStage === 'ready';
+    Boolean(book) && driveGate === 'native-ready' && readerStage === 'ready';
 
   useEffect(() => {
     if (!isNativeReaderActive) return;
@@ -266,43 +244,18 @@ export function ReaderPage() {
     const interval = window.setInterval(() => {
       const visible = document.visibilityState === 'visible';
       const notIdle = Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS;
-      if (visible && notIdle && totalPagesRef.current > 0) {
+      if (visible && notIdle) {
         pendingDurationRef.current += 1;
-        if (pendingDurationRef.current >= FLUSH_INTERVAL_SECONDS) {
-          flushReadingDuration();
-        }
       }
     }, 1000);
 
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        flushReadingDuration();
-      } else {
-        markActive();
-      }
-    };
-    const handlePageHide = () => {
-      flushReadingDuration();
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('pagehide', handlePageHide);
-
     return () => {
       window.clearInterval(interval);
-      if (dwellTimerRef.current) {
-        window.clearTimeout(dwellTimerRef.current);
-        dwellTimerRef.current = null;
-      }
       for (const ev of events) {
         window.removeEventListener(ev, markActive);
       }
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('pagehide', handlePageHide);
-      flushReadingDuration();
-      flushLibrarySync();
     };
-  }, [isNativeReaderActive, flushReadingDuration, flushLibrarySync]);
+  }, [isNativeReaderActive]);
 
   const handleToggleFullscreen = async () => {
     const el = rootRef.current;
@@ -337,57 +290,44 @@ export function ReaderPage() {
     [driveGate]
   );
 
-  const handlePageChange = useCallback(
-    (page: number, total: number) => {
-      const currentBook = bookRef.current;
-      if (!currentBook || total <= 0) return;
-      lastActivityRef.current = Date.now();
-      activePageRef.current = page;
-      totalPagesRef.current = total;
-      setLivePage(page);
-      setLiveTotalPages(total);
+  // Updates ONLY local UI state on scroll/flip — never overwrites saved DB progress automatically
+  const handlePageChange = useCallback((page: number, total: number) => {
+    if (total <= 0) return;
+    lastActivityRef.current = Date.now();
+    const clampedTotal = Math.max(1, Math.floor(total));
+    const clampedPage = Math.max(1, Math.min(clampedTotal, Math.floor(page)));
+    setLivePage((prev) => (prev === clampedPage ? prev : clampedPage));
+    setLiveTotalPages((prev) => (prev === clampedTotal ? prev : clampedTotal));
+  }, []);
 
-      recordReadingProgress({
-        slug: currentBook.slug,
-        title: currentBook.title,
-        author: currentBook.author,
-        coverUrl: currentBook.coverUrl,
-        currentPage: page,
-        totalPages: total,
-        visitedPageToConfirm: page,
-      });
+  // Explicit one-click Save for Native Automatic mode
+  const handleSaveNativeProgress = useCallback(() => {
+    if (!book || liveTotalPages <= 0) return;
+    const clampedTotal = Math.max(1, Math.floor(liveTotalPages));
+    const clampedPage = Math.max(1, Math.min(clampedTotal, Math.floor(livePage || 1)));
+    const durationDelta = pendingDurationRef.current;
+    pendingDurationRef.current = 0;
 
-      if (dwellTimerRef.current) {
-        window.clearTimeout(dwellTimerRef.current);
-      }
-      dwellTimerRef.current = window.setTimeout(() => {
-        if (
-          document.visibilityState === 'visible' &&
-          activePageRef.current === page &&
-          totalPagesRef.current === total
-        ) {
-          recordReadingProgress({
-            slug: currentBook.slug,
-            title: currentBook.title,
-            author: currentBook.author,
-            coverUrl: currentBook.coverUrl,
-            currentPage: page,
-            totalPages: total,
-            visitedPageToConfirm: page,
-            flushNow: true,
-          });
-        }
-      }, DWELL_CONFIRM_MS);
-    },
-    [recordReadingProgress]
-  );
+    recordReadingProgress({
+      slug: book.slug,
+      title: book.title,
+      author: book.author,
+      coverUrl: book.coverUrl,
+      currentPage: clampedPage,
+      totalPages: clampedTotal,
+      visitedPageToConfirm: clampedPage,
+      durationDeltaSeconds: durationDelta,
+      flushNow: true,
+    });
+    showToast(`${toBengaliNumber(clampedPage)} নম্বর পৃষ্ঠা সেভ হয়েছে।`, 'success');
+  }, [book, livePage, liveTotalPages, recordReadingProgress, showToast]);
 
+  // Explicit one-click Save for Manual Google Drive preview mode
   const handleSaveDriveProgress = useCallback(
     (nextPageRaw: number, nextTotalRaw?: number) => {
       if (!book) return;
       const fallbackTotal =
         (nextTotalRaw && nextTotalRaw > 0 ? nextTotalRaw : 0) ||
-        liveTotalPages ||
         savedEntry?.totalPages ||
         book.pageCount ||
         0;
@@ -397,8 +337,6 @@ export function ReaderPage() {
       }
       const clampedTotal = Math.max(1, Math.floor(fallbackTotal));
       const clampedPage = Math.max(1, Math.min(clampedTotal, Math.floor(nextPageRaw || 1)));
-      setLivePage(clampedPage);
-      setLiveTotalPages(clampedTotal);
       setDrivePageInput(String(clampedPage));
       setDriveTotalInput(String(clampedTotal));
       recordReadingProgress({
@@ -411,9 +349,9 @@ export function ReaderPage() {
         visitedPageToConfirm: clampedPage,
         flushNow: true,
       });
-      showToast('আপনার পড়ার অগ্রগতি সেভ হয়েছে।', 'success');
+      showToast(`${toBengaliNumber(clampedPage)} নম্বর পৃষ্ঠা সেভ হয়েছে।`, 'success');
     },
-    [book, liveTotalPages, savedEntry?.totalPages, recordReadingProgress, showToast]
+    [book, savedEntry?.totalPages, recordReadingProgress, showToast]
   );
 
   const handleDownloadClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -466,25 +404,26 @@ export function ReaderPage() {
   const isExternalDownload = downloadHref.startsWith('http');
   const isDownloadAvailable = Boolean(book && book.pdfUrl);
 
+  const isAutoTrackingMode =
+    Boolean(book) && driveGate === 'native-ready' && readerStage === 'ready' && liveTotalPages > 0;
   const showNativeControls = Boolean(book) && driveGate === 'native-ready';
 
-  // Honest Reading Progress computation for the sticky Drive preview bar
+  // Saved progress display
   const hasSavedProgress = Boolean(savedEntry && savedEntry.totalPages > 0);
-  const savedPercent = hasSavedProgress && savedEntry
-    ? Math.min(
-        100,
-        Math.max(
-          0,
-          Math.round(
-            ((savedEntry.lastOpenedPage ?? savedEntry.currentPage) / savedEntry.totalPages) * 100
-          )
-        )
-      )
-    : 0;
-  const savedPageDisplay = savedEntry
-    ? savedEntry.lastOpenedPage ?? savedEntry.currentPage
-    : 0;
+  const savedPageDisplay = savedEntry ? savedEntry.lastOpenedPage ?? savedEntry.currentPage : 0;
   const savedTotalDisplay = savedEntry?.totalPages ?? 0;
+
+  // Progress bar display values (live position in automatic mode; saved progress in manual mode)
+  const showBottomBar =
+    Boolean(book) &&
+    !error &&
+    (driveGate === 'fallback-active' || isAutoTrackingMode);
+
+  const displayPercent = isAutoTrackingMode
+    ? Math.min(100, Math.max(0, Math.round((livePage / liveTotalPages) * 100)))
+    : hasSavedProgress && savedTotalDisplay > 0
+      ? Math.min(100, Math.max(0, Math.round((savedPageDisplay / savedTotalDisplay) * 100)))
+      : null;
 
   return (
     <div
@@ -597,38 +536,6 @@ export function ReaderPage() {
         </div>
       </header>
 
-      {/* Real-Time Reading Progress Strip (Native Reader) */}
-      {showNativeControls && readerStage === 'ready' && liveTotalPages > 0 && (() => {
-        const displayTotal = liveTotalPages;
-        const displayPagesRead = savedEntry
-          ? Math.max(getPagesReadCount(savedEntry), Math.min(displayTotal, livePage))
-          : Math.min(displayTotal, livePage);
-        const displayPercent = savedEntry
-          ? Math.max(
-              getHonestProgressPercent(savedEntry),
-              Math.round((Math.min(displayTotal, livePage) / displayTotal) * 100)
-            )
-          : Math.min(100, Math.round((livePage / displayTotal) * 100));
-        return (
-          <div className="shrink-0 border-b border-[#E2E8F0] bg-white/95 px-3 py-1.5 dark:border-[#24395A] dark:bg-[#0F213D]/95 sm:px-4">
-            <div className="mx-auto flex max-w-[1000px] items-center gap-3 text-[11.5px] font-medium text-[#334155] tabular-nums dark:text-[#CBD5E1]">
-              <span className="shrink-0 whitespace-nowrap">
-                পড়া: {toBengaliNumber(displayPagesRead)}/{toBengaliNumber(displayTotal)} পৃষ্ঠা
-              </span>
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
-                <div
-                  className="h-full rounded-full bg-[#112441] transition-all duration-300 dark:bg-[#C4A46B]"
-                  style={{ width: `${Math.min(100, displayPercent)}%` }}
-                />
-              </div>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-[#112441] dark:text-[#C4A46B]">
-                {toBengaliNumber(Math.min(100, displayPercent))}%
-              </span>
-            </div>
-          </div>
-        );
-      })()}
-
       {/* Main Reader Stage */}
       <div className="relative flex min-h-0 w-full flex-1 flex-col">
         {loading || (!error && book && (driveGate === 'idle' || driveGate === 'probing')) ? (
@@ -661,133 +568,12 @@ export function ReaderPage() {
             </div>
           </div>
         ) : driveGate === 'fallback-active' && driveInfo ? (
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <GoogleDrivePdfPreview
-              previewUrl={driveInfo.previewUrl}
-              openUrl={null}
-              title={book.title}
-              onStatusChange={handleStatusChange}
-            />
-
-            {/* Floating Reading Progress Guide Popup (shown once, non-blocking) */}
-            {showProgressTip && (
-              <div
-                role="dialog"
-                aria-label="পড়ার অগ্রগতি সংরক্ষণের নিয়ম"
-                className="animate-fade-slide-up fixed right-4 left-4 bottom-[calc(108px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-[0_12px_32px_rgba(17,36,65,0.16)] sm:right-6 sm:left-auto sm:mx-0"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-[16px] font-semibold leading-snug text-[#112441]">
-                    যেখান থেকে শেষ, সেখান থেকেই শুরু!
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={handleDismissProgressTip}
-                    aria-label="বন্ধ করুন"
-                    className="-mt-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#112441]"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#475569]">
-                  পড়া শেষে সর্বশেষ পৃষ্ঠা নম্বরটি নিচে লিখে সেভ করুন। পরেরবার সেই পৃষ্ঠা নম্বর দেখে সহজেই আবার পড়া শুরু করতে পারবেন।
-                </p>
-                <div className="mt-3.5 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleDismissProgressTip}
-                    className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-[#112441] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1A355F] active:scale-[0.98]"
-                  >
-                    বুঝেছি
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Toast Notification (Success / Validation) */}
-            {toast && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="animate-fade-slide-up fixed right-4 left-4 bottom-[calc(108px+env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-2 rounded-xl bg-[#112441] px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_8px_24px_rgba(17,36,65,0.24)]"
-              >
-                {toast.tone === 'success' && (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                )}
-                <span>{toast.message}</span>
-              </div>
-            )}
-
-            {/* Compact Sticky Bottom Reading Progress & Save Bar */}
-            <div className="sticky bottom-0 z-20 shrink-0 border-t border-[#E2E8F0] bg-white px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] dark:border-[#24395A] dark:bg-[#0F213D] sm:px-4">
-              <div className="mx-auto max-w-[960px] space-y-2">
-                {/* Label + Thin 4px Progress Bar */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[12px] text-[#475569] tabular-nums dark:text-[#CBD5E1]">
-                    <span className="font-semibold text-[#112441] dark:text-white">
-                      {hasSavedProgress
-                        ? `পড়ার অগ্রগতি — ${toBengaliNumber(savedPercent)}%`
-                        : 'পড়ার অগ্রগতি'}
-                    </span>
-                    {hasSavedProgress && (
-                      <span className="text-[11.5px] font-medium text-[#475569] dark:text-[#94A3B8]">
-                        সর্বশেষ পৃষ্ঠা: {toBengaliNumber(savedPageDisplay)} / {toBengaliNumber(savedTotalDisplay)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
-                    <div
-                      className="h-full rounded-full bg-[#112441] transition-all duration-300 dark:bg-[#C4A46B]"
-                      style={{ width: `${hasSavedProgress ? savedPercent : 0}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Compact Page Input + Save Row (min 44px touch height) */}
-                <div className="flex items-center gap-2">
-                  <span className="hidden shrink-0 text-[12.5px] font-medium text-[#475569] sm:inline dark:text-[#CBD5E1]">
-                    সর্বশেষ পৃষ্ঠা:
-                  </span>
-                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={Number(driveTotalInput) > 0 ? Number(driveTotalInput) : undefined}
-                      value={drivePageInput}
-                      onChange={(e) => setDrivePageInput(e.target.value)}
-                      placeholder="পৃষ্ঠা"
-                      aria-label="সর্বশেষ পৃষ্ঠা"
-                      className="h-11 min-h-[44px] w-full min-w-[60px] max-w-[96px] rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-center font-mono text-[13.5px] font-medium tabular-nums text-[#112441] focus:border-[#112441] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
-                    />
-                    <span className="shrink-0 text-sm font-medium text-[#64748B]">/</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      placeholder="মোট"
-                      value={driveTotalInput}
-                      onChange={(e) => setDriveTotalInput(e.target.value)}
-                      aria-label="মোট পৃষ্ঠা"
-                      className="h-11 min-h-[44px] w-full min-w-[60px] max-w-[96px] rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-center font-mono text-[13.5px] font-medium tabular-nums text-[#112441] focus:border-[#112441] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSaveDriveProgress(
-                        Number(drivePageInput),
-                        Number(driveTotalInput) || book.pageCount || 0
-                      )
-                    }
-                    className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center rounded-[10px] bg-[#112441] px-4 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#1A355F] active:scale-[0.98] dark:bg-[#C4A46B] dark:text-[#0B192C]"
-                  >
-                    সেভ করুন
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <GoogleDrivePdfPreview
+            previewUrl={driveInfo.previewUrl}
+            openUrl={null}
+            title={book.title}
+            onStatusChange={handleStatusChange}
+          />
         ) : driveGate === 'native-ready' ? (
           viewMode === 'flip' ? (
             <FlipbookReader
@@ -812,17 +598,156 @@ export function ReaderPage() {
         ) : null}
       </div>
 
-      {/* Info Toast for disabled Download button during load/error */}
-      {toast && driveGate !== 'fallback-active' && (
+      {/* Mode-Aware Reading Instruction Popup (shown once, non-blocking) */}
+      {showProgressTip && showBottomBar && (
+        <div
+          role="dialog"
+          aria-label="পড়ার অগ্রগতি সংরক্ষণের নিয়ম"
+          className="animate-fade-slide-up fixed right-4 left-4 bottom-[calc(112px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-4 shadow-[0_12px_32px_rgba(17,36,65,0.16)] sm:right-6 sm:left-auto sm:mx-0"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-[16px] font-semibold leading-snug text-[#112441]">
+              যেখান থেকে শেষ, সেখান থেকেই শুরু!
+            </h2>
+            <button
+              type="button"
+              onClick={handleDismissProgressTip}
+              aria-label="বন্ধ করুন"
+              className="-mt-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#112441]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#475569]">
+            {isAutoTrackingMode
+              ? 'আপনি যে পৃষ্ঠায় পড়ছেন, সেটি স্বয়ংক্রিয়ভাবে শনাক্ত হবে। পড়া শেষে শুধু ‘সেভ করুন’ বাটনে চাপ দিন।'
+              : 'পড়া শেষে সর্বশেষ পৃষ্ঠা নম্বরটি নিচে লিখে সেভ করুন। পরেরবার সেই পৃষ্ঠা নম্বর দেখে সহজেই আবার পড়া শুরু করতে পারবেন।'}
+          </p>
+          <div className="mt-3.5 flex justify-end">
+            <button
+              type="button"
+              onClick={handleDismissProgressTip}
+              className="inline-flex min-h-[38px] items-center justify-center rounded-[10px] bg-[#112441] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1A355F] active:scale-[0.98]"
+            >
+              বুঝেছি
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification (Save confirmation or gentle hint) */}
+      {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-slide-up fixed right-4 left-4 bottom-6 z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-2 rounded-xl bg-[#112441] px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_8px_24px_rgba(17,36,65,0.24)]"
+          className={`animate-fade-slide-up fixed right-4 left-4 z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-2 rounded-xl bg-[#112441] px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_8px_24px_rgba(17,36,65,0.24)] ${
+            showBottomBar ? 'bottom-[calc(112px+env(safe-area-inset-bottom))]' : 'bottom-6'
+          }`}
         >
           {toast.tone === 'success' && (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           )}
           <span>{toast.message}</span>
+        </div>
+      )}
+
+      {/* Unified Compact Sticky Bottom Reading Progress & One-Click Save Bar */}
+      {showBottomBar && book && (
+        <div className="sticky bottom-0 z-20 shrink-0 border-t border-[#E2E8F0] bg-white px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] dark:border-[#24395A] dark:bg-[#0F213D] sm:px-4">
+          <div className="mx-auto max-w-[960px] space-y-2">
+            {/* Label + Thin 4px Progress Bar (200ms smooth transition) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[12px] text-[#475569] tabular-nums dark:text-[#CBD5E1]">
+                <span className="font-semibold text-[#112441] dark:text-white">
+                  {displayPercent !== null
+                    ? `পড়ার অগ্রগতি — ${toBengaliNumber(displayPercent)}%`
+                    : 'পড়ার অগ্রগতি'}
+                </span>
+                <span className="text-[11.5px] font-medium text-[#475569] dark:text-[#94A3B8]">
+                  {isAutoTrackingMode
+                    ? `বর্তমান পৃষ্ঠা: ${toBengaliNumber(livePage)} / ${toBengaliNumber(liveTotalPages)}`
+                    : hasSavedProgress
+                      ? `সর্বশেষ পৃষ্ঠা: ${toBengaliNumber(savedPageDisplay)} / ${toBengaliNumber(savedTotalDisplay)}`
+                      : null}
+                </span>
+              </div>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#24395A]">
+                <div
+                  className="h-full rounded-full bg-[#112441] transition-[width] duration-200 ease-out dark:bg-[#C4A46B]"
+                  style={{ width: `${displayPercent ?? 0}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Compact Page Input + One-Click Save Row (min 44px touch height, zero horizontal overflow) */}
+            <div className="flex items-center gap-2">
+              <span className="hidden shrink-0 text-[12.5px] font-medium text-[#475569] sm:inline dark:text-[#CBD5E1]">
+                {isAutoTrackingMode ? 'বর্তমান পৃষ্ঠা:' : 'সর্বশেষ পৃষ্ঠা:'}
+              </span>
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                {isAutoTrackingMode ? (
+                  <>
+                    <input
+                      type="text"
+                      readOnly
+                      value={toBengaliNumber(livePage)}
+                      aria-label="বর্তমান পৃষ্ঠা"
+                      className="h-11 min-h-[44px] w-full min-w-[56px] max-w-[92px] cursor-default rounded-[10px] border border-[#CBD5E1] bg-[#F1F5F9] px-2 text-center text-[13.5px] font-semibold tabular-nums text-[#112441] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
+                    />
+                    <span className="shrink-0 text-sm font-medium text-[#64748B]">/</span>
+                    <input
+                      type="text"
+                      readOnly
+                      value={toBengaliNumber(liveTotalPages)}
+                      aria-label="মোট পৃষ্ঠা"
+                      className="h-11 min-h-[44px] w-full min-w-[56px] max-w-[92px] cursor-default rounded-[10px] border border-[#CBD5E1] bg-[#F1F5F9] px-2 text-center text-[13.5px] font-medium tabular-nums text-[#475569] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-[#CBD5E1]"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={Number(driveTotalInput) > 0 ? Number(driveTotalInput) : undefined}
+                      value={drivePageInput}
+                      onChange={(e) => setDrivePageInput(e.target.value)}
+                      placeholder="পৃষ্ঠা"
+                      aria-label="সর্বশেষ পৃষ্ঠা"
+                      className="h-11 min-h-[44px] w-full min-w-[56px] max-w-[92px] rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-center font-mono text-[13.5px] font-medium tabular-nums text-[#112441] focus:border-[#112441] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
+                    />
+                    <span className="shrink-0 text-sm font-medium text-[#64748B]">/</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      placeholder="মোট"
+                      value={driveTotalInput}
+                      onChange={(e) => setDriveTotalInput(e.target.value)}
+                      aria-label="মোট পৃষ্ঠা"
+                      className="h-11 min-h-[44px] w-full min-w-[56px] max-w-[92px] rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-center font-mono text-[13.5px] font-medium tabular-nums text-[#112441] focus:border-[#112441] focus:outline-none dark:border-[#253B5E] dark:bg-[#0B1526] dark:text-white"
+                    />
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isAutoTrackingMode) {
+                    handleSaveNativeProgress();
+                  } else {
+                    handleSaveDriveProgress(
+                      Number(drivePageInput),
+                      Number(driveTotalInput) || book.pageCount || 0
+                    );
+                  }
+                }}
+                className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center rounded-[10px] bg-[#112441] px-4 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#1A355F] active:scale-[0.98] dark:bg-[#C4A46B] dark:text-[#0B192C]"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

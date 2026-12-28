@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { BannerItem } from '../../types/index.ts';
 import { isSafeHttpUrl } from '../../utils/format.ts';
 import { BannerImageFrame } from './BannerImageFrame.tsx';
+import { LiquidBannerDrag, type LiquidBannerDragHandle } from './LiquidBannerDrag.tsx';
 
 interface BannerCarouselProps {
   banners: BannerItem[];
@@ -12,9 +13,10 @@ interface BannerCarouselProps {
 export function BannerCarousel({ banners }: BannerCarouselProps) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, true>>({});
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const liquidRef = useRef<LiquidBannerDragHandle>(null);
 
   const activeBanners = useMemo(
     () =>
@@ -37,12 +39,17 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
   }, []);
 
   useEffect(() => {
-    if (count <= 1 || paused || prefersReducedMotion) return;
+    if (count <= 1 || paused || dragging || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % count);
+      if (document.hidden) return;
+      if (liquidRef.current) {
+        liquidRef.current.go(1);
+      } else {
+        setIndex((prev) => (prev + 1) % count);
+      }
     }, 4800);
     return () => window.clearInterval(timer);
-  }, [count, paused, prefersReducedMotion]);
+  }, [count, paused, dragging, prefersReducedMotion]);
 
   if (count === 0) return null;
 
@@ -59,12 +66,20 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
 
   const handlePrev = () => {
     setPaused(true);
-    setIndex((prev) => (prev - 1 + count) % count);
+    if (liquidRef.current) {
+      liquidRef.current.go(-1);
+    } else {
+      setIndex((prev) => (prev - 1 + count) % count);
+    }
   };
 
   const handleNext = () => {
     setPaused(true);
-    setIndex((prev) => (prev + 1) % count);
+    if (liquidRef.current) {
+      liquidRef.current.go(1);
+    } else {
+      setIndex((prev) => (prev + 1) % count);
+    }
   };
 
   const handleMarkImageFailed = () =>
@@ -76,28 +91,30 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
   return (
     <section
       aria-label="প্রধান ব্যানার"
-      className="relative"
+      aria-roledescription="carousel"
+      tabIndex={count > 1 ? 0 : undefined}
+      className="relative rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-        setPaused(true);
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current !== null) {
-          const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-          if (dx > 40) handlePrev();
-          else if (dx < -40) handleNext();
+      onKeyDown={(e) => {
+        if (count < 2 || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNext();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handlePrev();
         }
-        touchStartX.current = null;
-        setPaused(false);
-      }}
-      onTouchCancel={() => {
-        touchStartX.current = null;
-        setPaused(false);
       }}
     >
-      {isImageOnly ? (
+      <LiquidBannerDrag
+        ref={liquidRef}
+        banners={activeBanners}
+        activeIndex={activeIdx}
+        onIndexChange={setIndex}
+        onDraggingChange={setDragging}
+      >
+        {isImageOnly ? (
         <div className="relative">
           {hasValidLink ? (
             isExternal ? (
@@ -242,6 +259,8 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
         </div>
       )}
 
+      </LiquidBannerDrag>
+
       {/* Minimal Pagination Indicators */}
       {count > 1 && (
         <div className="mt-1 flex items-center justify-center gap-1 sm:mt-1.5 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
@@ -257,7 +276,11 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 aria-label={`ব্যানার ${i + 1}`}
                 onClick={() => {
                   setPaused(true);
-                  setIndex(i);
+                  if (liquidRef.current) {
+                    liquidRef.current.goTo(i);
+                  } else {
+                    setIndex(i);
+                  }
                 }}
                 className={`h-[5px] rounded-full transition-all duration-200 ease-in-out sm:h-[7px] ${
                   active

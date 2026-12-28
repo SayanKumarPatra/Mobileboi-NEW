@@ -1,18 +1,16 @@
-import { Coffee, Heart } from 'lucide-react';
+import { CheckCircle2, Coffee, Heart } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../../utils/format.ts';
 import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
 import { ContactModal } from './ContactModal.tsx';
-import {
-  DONATION_UPI_DEEP_LINK,
-  UpiDonationModal,
-} from './UpiDonationModal.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
 const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white-trimmed.webp';
+const DONATION_QR_SRC = '/assets/aistudio/Screenshot_2026_1228_190433_f661bb72.png';
+const DONATION_UPI_ID = 'BHARATPE2D0I0H4R5P81095@unitype';
 
 const LIBRARY_LINKS = [
   { to: '/', label: 'হোম' },
@@ -24,38 +22,59 @@ const LIBRARY_LINKS = [
 export function PublicFooter() {
   const { settings } = useSiteSettings();
   const [contactOpen, setContactOpen] = useState(false);
-  const [donationOpen, setDonationOpen] = useState(false);
-  const fallbackTimerRef = useRef<number | null>(null);
+  const [snackbarState, setSnackbarState] = useState<'hidden' | 'copied' | 'error'>('hidden');
+  const snackbarTimerRef = useRef<number | null>(null);
   const currentYear = toBengaliNumber(new Date().getFullYear());
 
   useEffect(() => {
-    const clearFallback = () => {
-      if (document.hidden && fallbackTimerRef.current !== null) {
-        window.clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
-      }
-    };
-    document.addEventListener('visibilitychange', clearFallback);
     return () => {
-      document.removeEventListener('visibilitychange', clearFallback);
-      if (fallbackTimerRef.current !== null) {
-        window.clearTimeout(fallbackTimerRef.current);
+      if (snackbarTimerRef.current !== null) {
+        window.clearTimeout(snackbarTimerRef.current);
       }
     };
   }, []);
 
-  const handleDonateClick = () => {
-    // Allow the native upi:// anchor intent to launch immediately;
-    // if the browser stays visible (e.g. desktop or no UPI handler), show copy fallback.
-    if (fallbackTimerRef.current !== null) {
-      window.clearTimeout(fallbackTimerRef.current);
+  const showSnackbar = (state: 'copied' | 'error') => {
+    if (snackbarTimerRef.current !== null) {
+      window.clearTimeout(snackbarTimerRef.current);
     }
-    fallbackTimerRef.current = window.setTimeout(() => {
-      fallbackTimerRef.current = null;
-      if (!document.hidden) {
-        setDonationOpen(true);
+    setSnackbarState(state);
+    snackbarTimerRef.current = window.setTimeout(() => {
+      setSnackbarState('hidden');
+      snackbarTimerRef.current = null;
+    }, 3600);
+  };
+
+  const handleCopyUpi = async () => {
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(DONATION_UPI_ID);
+        copied = true;
       }
-    }, 750);
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const input = document.createElement('input');
+        input.value = DONATION_UPI_ID;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.top = '-9999px';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.focus();
+        input.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(input);
+      } catch {
+        copied = false;
+      }
+    }
+
+    showSnackbar(copied ? 'copied' : 'error');
   };
 
   return (
@@ -93,10 +112,10 @@ export function PublicFooter() {
             বিনামূল্যে বাংলা বই, ই-বুক ও PDF ডাউনলোডের একটি নির্ভরযোগ্য ডিজিটাল পাঠাগার।
           </p>
 
-          {/* Row 3: Left-shifted পাঠাগার & তথ্য ও নীতিমালা + Compact Donation section */}
-          <div className="grid grid-cols-[21fr_34fr_45fr] items-stretch gap-x-0 sm:grid-cols-[160px_210px_minmax(0,1fr)] md:grid-cols-[190px_250px_minmax(0,1fr)]">
+          {/* Row 3: Left-shifted পাঠাগার & তথ্য ও নীতিমালা + Compact Donation section bounded by their combined size */}
+          <div className="grid grid-cols-[18fr_30fr_52fr] items-stretch gap-x-0 sm:grid-cols-[160px_210px_minmax(0,370px)] md:grid-cols-[190px_250px_minmax(0,440px)]">
             {/* Column 1: পাঠাগার */}
-            <nav aria-label="পাঠাগার" className="min-w-0 pr-[5px] sm:pr-4">
+            <nav aria-label="পাঠাগার" className="min-w-0 pr-[4px] sm:pr-4">
               <h3 className="text-[11.5px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:text-[13px]">
                 পাঠাগার
               </h3>
@@ -105,7 +124,7 @@ export function PublicFooter() {
                   <li key={item.to}>
                     <Link
                       to={item.to}
-                      className="block truncate text-[11px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                      className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                     >
                       {item.label}
                     </Link>
@@ -117,7 +136,7 @@ export function PublicFooter() {
             {/* Column 2: তথ্য ও নীতিমালা */}
             <nav
               aria-label="তথ্য ও নীতিমালা"
-              className="min-w-0 border-x border-[#405268] px-[6px] sm:px-4"
+              className="min-w-0 border-x border-[#405268] px-[5px] sm:px-4"
             >
               <h3 className="text-[11.5px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:text-[13px]">
                 তথ্য ও নীতিমালা
@@ -126,7 +145,7 @@ export function PublicFooter() {
                 <li>
                   <Link
                     to="/about"
-                    className="block truncate text-[11px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                    className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     আমাদের সম্পর্কে
                   </Link>
@@ -134,7 +153,7 @@ export function PublicFooter() {
                 <li>
                   <Link
                     to="/about#privacy"
-                    className="block truncate text-[11px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                    className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     গোপনীয়তা নীতি
                   </Link>
@@ -142,7 +161,7 @@ export function PublicFooter() {
                 <li>
                   <Link
                     to="/about#copyright"
-                    className="block truncate text-[11px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                    className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     ব্যবহারের শর্তাবলি
                   </Link>
@@ -151,7 +170,7 @@ export function PublicFooter() {
                   <button
                     type="button"
                     onClick={() => setContactOpen(true)}
-                    className="block w-full truncate text-left text-[11px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                    className="block w-full truncate text-left text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     যোগাযোগ করুন
                   </button>
@@ -159,36 +178,49 @@ export function PublicFooter() {
               </ul>
             </nav>
 
-            {/* Column 3: সহযোগিতা করুন (Direct UPI Donation — no QR code, no forced amount) */}
-            <div className="flex min-w-0 flex-col justify-between pl-[7px] sm:pl-5">
-              <div>
-                <h3 className="flex items-center gap-1 text-[11.5px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:gap-1.5 sm:text-[13px]">
+            {/* Column 3: সহযোগিতা করুন (QR Code + Buy Me a Coffee clipboard copy button) */}
+            <div className="flex min-w-0 items-center justify-between gap-1.5 pl-[6px] sm:gap-3 sm:pl-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-center gap-1 text-[10px] font-semibold leading-[1.2] text-white min-[390px]:text-[11px] sm:gap-1.5 sm:text-[12.5px]">
                   <Heart
-                    className="h-[13px] w-[13px] shrink-0 text-[#F87171] sm:h-[14px] sm:w-[14px]"
+                    className="h-[11px] w-[11px] shrink-0 text-[#F87171] min-[390px]:h-[12px] min-[390px]:w-[12px] sm:h-[13.5px] sm:w-[13.5px]"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />
                   <span className="truncate">সহযোগিতা করুন</span>
                 </h3>
-                <p className="mt-1 line-clamp-2 max-w-[34ch] text-[10.5px] leading-[1.35] text-[#CBD5E1] min-[390px]:text-[11px] sm:text-[12px] sm:leading-[1.45]">
+                <p className="mt-[2px] text-[9px] leading-[1.25] text-[#CBD5E1] min-[390px]:text-[9.5px] sm:mt-1 sm:max-w-[26ch] sm:text-[11px] sm:leading-[1.35]">
                   মোবাইল বই ভালো লাগলে, পাঠাগারটি সচল রাখতে পাশে থাকুন।
                 </p>
               </div>
 
-              <div className="mt-1.5 sm:mt-2">
-                <a
-                  href={DONATION_UPI_DEEP_LINK}
-                  onClick={handleDonateClick}
-                  aria-label="UPI দিয়ে মোবাইল বই-এ সহযোগিতা করুন (Buy Me a Coffee)"
-                  className="inline-flex items-center gap-1 rounded-[8px] border border-[#F5C563]/85 bg-[#172C47]/80 px-2 py-1 text-[10.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.97] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:py-[5px] min-[390px]:text-[11px] sm:px-3 sm:py-1.5 sm:text-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
+              <div className="flex shrink-0 flex-col items-center gap-[3px] sm:gap-1">
+                <div className="flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[3px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[62px] min-[390px]:w-[62px] sm:h-[64px] sm:w-[64px] sm:rounded-[5px]">
+                  <img
+                    src={DONATION_QR_SRC}
+                    alt="মোবাইল বই সহযোগিতা UPI QR কোড"
+                    width={635}
+                    height={635}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopyUpi()}
+                  aria-label="Buy Me a Coffee — UPI ID কপি করুন"
+                  className="inline-flex items-center gap-[3px] rounded-[6px] border border-[#F5C563]/85 bg-[#172C47]/90 px-[5px] py-[3px] text-[8.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.96] min-[390px]:gap-1 min-[390px]:px-1.5 min-[390px]:text-[9px] sm:rounded-[7px] sm:px-2 sm:py-[4px] sm:text-[10.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
                 >
                   <Coffee
-                    className="h-[12px] w-[12px] shrink-0 text-[#F5C563] sm:h-[14px] sm:w-[14px]"
+                    className="h-[9.5px] w-[9.5px] shrink-0 text-[#F5C563] min-[390px]:h-[10.5px] min-[390px]:w-[10.5px] sm:h-[12px] sm:w-[12px]"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />
                   <span>Buy Me a Coffee</span>
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -260,7 +292,41 @@ export function PublicFooter() {
       </footer>
 
       <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
-      <UpiDonationModal open={donationOpen} onClose={() => setDonationOpen(false)} />
+
+      {/* Bottom Snackbar Notification on UPI ID Copy */}
+      {snackbarState !== 'hidden' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`animate-toast-in fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-[70] flex w-[calc(100vw-28px)] max-w-[360px] items-start gap-2.5 rounded-[12px] border px-3.5 py-2.5 text-white shadow-[0_10px_28px_rgba(11,25,44,0.32)] md:bottom-6 ${
+            snackbarState === 'copied'
+              ? 'border-[#F5C563]/45 bg-[#112440]'
+              : 'border-[#DC2626]/50 bg-[#7F1D1D]'
+          }`}
+        >
+          {snackbarState === 'copied' ? (
+            <>
+              <CheckCircle2
+                className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#F5C563]"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 text-left">
+                <p className="text-[12.5px] font-semibold leading-[1.3] text-white">
+                  UPI ID কপি হয়েছে!
+                </p>
+                <p className="mt-0.5 text-[11px] leading-[1.38] text-[#CBD5E1]">
+                  আপনার পছন্দের UPI অ্যাপ খুলে UPI ID পেস্ট করে মোবাইল বইকে সহযোগিতা করুন।
+                </p>
+              </div>
+            </>
+          ) : (
+            <p className="text-[12px] font-medium leading-[1.4] text-white">
+              UPI ID কপি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }

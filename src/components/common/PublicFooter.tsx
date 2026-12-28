@@ -178,9 +178,9 @@ export function PublicFooter() {
               </ul>
             </nav>
 
-            {/* Column 3: সহযোগিতা করুন (Heading aligned level with adjacent columns, stacked compactly) */}
-            <div className="flex min-w-0 flex-col items-start pl-[6px] sm:pl-4">
-              <h3 className="flex items-center gap-1 text-[11.5px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:gap-1.5 sm:text-[13px]">
+            {/* Column 3: সহযোগিতা করুন (Full-width heading + opening line across top, QR & button tucked lower right with remaining text beside them) */}
+            <div className="min-w-0 pl-[6px] sm:pl-4">
+              <h3 className="flex items-center gap-1 text-[11px] font-semibold leading-[16px] text-white min-[390px]:text-[12px] sm:gap-1.5 sm:text-[13px]">
                 <Heart
                   className="h-[11.5px] w-[11.5px] shrink-0 text-[#F87171] min-[390px]:h-[12.5px] min-[390px]:w-[12.5px] sm:h-[13.5px] sm:w-[13.5px]"
                   strokeWidth={2.2}
@@ -189,37 +189,45 @@ export function PublicFooter() {
                 <span className="truncate">সহযোগিতা করুন</span>
               </h3>
 
-              <p className="mt-[2px] text-[8.5px] leading-[1.24] text-[#CBD5E1] min-[390px]:text-[9px] sm:max-w-[44ch] sm:text-[9.5px] sm:leading-[1.28]">
-                প্রিয় পাঠক, মোবাইল বইয়ের কোনো বই আপনাকে আনন্দ দিলে বা উপকারে এলে, চাইলে অনুদান দিতে পারেন। আপনাদের সহযোগিতা এই সাইট সচল রাখতে সহায়তা করবে।
-              </p>
+              <div className="mt-[2px] text-[8.5px] leading-[1.24] text-[#CBD5E1] min-[390px]:text-[9px] sm:mt-[3px] sm:text-[10.5px] sm:leading-[1.32]">
+                <p>
+                  প্রিয় পাঠক, মোবাইল বইয়ের কোনো বই আপনাকে আনন্দ দিলে বা উপকারে এলে,
+                </p>
 
-              <div className="mt-[4px] flex flex-col items-center gap-[3px] sm:mt-[5px]">
-                <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[2.5px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[56px] min-[390px]:w-[56px] sm:h-[58px] sm:w-[58px] sm:rounded-[5px] sm:p-[3px]">
-                  <img
-                    src={DONATION_QR_SRC}
-                    alt="মোবাইল বই সহযোগিতা UPI QR কোড"
-                    width={635}
-                    height={635}
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    className="h-full w-full object-contain"
-                  />
+                <div className="mt-[2px] flow-root sm:mt-[3px]">
+                  <div className="float-right ml-1.5 flex flex-col items-center gap-[3px] sm:ml-2.5 sm:gap-1">
+                    <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[2.5px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[56px] min-[390px]:w-[56px] sm:h-[58px] sm:w-[58px] sm:rounded-[5px] sm:p-[3px]">
+                      <img
+                        src={DONATION_QR_SRC}
+                        alt="মোবাইল বই সহযোগিতা UPI QR কোড"
+                        width={635}
+                        height={635}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyUpi()}
+                      aria-label="Buy Me a Coffee — UPI ID কপি করুন"
+                      className="inline-flex items-center gap-[3px] rounded-[6px] border border-[#F5C563]/85 bg-[#172C47]/90 px-[5px] py-[3px] text-[8.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.96] min-[390px]:gap-1 min-[390px]:px-1.5 min-[390px]:text-[9px] sm:rounded-[7px] sm:px-2 sm:py-[4px] sm:text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
+                    >
+                      <Coffee
+                        className="h-[9.5px] w-[9.5px] shrink-0 text-[#F5C563] min-[390px]:h-[10.5px] min-[390px]:w-[10.5px] sm:h-[11.5px] sm:w-[11.5px]"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                      <span>Buy Me a Coffee</span>
+                    </button>
+                  </div>
+
+                  <p>
+                    চাইলে অনুদান দিতে পারেন। আপনাদের সহযোগিতা এই সাইট সচল রাখতে সহায়তা করবে।
+                  </p>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => void handleCopyUpi()}
-                  aria-label="Buy Me a Coffee — UPI ID কপি করুন"
-                  className="inline-flex items-center gap-[3px] rounded-[6px] border border-[#F5C563]/85 bg-[#172C47]/90 px-[5px] py-[3px] text-[8.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.96] min-[390px]:gap-1 min-[390px]:px-1.5 min-[390px]:text-[9px] sm:rounded-[7px] sm:px-2 sm:py-[4px] sm:text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
-                >
-                  <Coffee
-                    className="h-[9.5px] w-[9.5px] shrink-0 text-[#F5C563] min-[390px]:h-[10.5px] min-[390px]:w-[10.5px] sm:h-[11.5px] sm:w-[11.5px]"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                  <span>Buy Me a Coffee</span>
-                </button>
               </div>
             </div>
           </div>

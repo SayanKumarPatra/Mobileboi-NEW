@@ -9,6 +9,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  createGlassLensDisplacementMap,
+  createGlassLensSpecularMap,
+} from '../../utils/glassSurface.ts';
 
 export type LiquidCustomIcon = 'home' | 'search' | 'library' | 'download' | 'profile';
 
@@ -39,49 +43,9 @@ const SPRING_STIFFNESS = 380;
 const SPRING_DAMPING = 30;
 const SPRING_MASS = 0.8;
 
-/** Generates a smooth radial super-ellipse convex lens displacement map (PNG data URL). */
-function createLensDisplacementMap(size = 128): string {
-  if (typeof document === 'undefined') return '';
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-
-  const img = ctx.createImageData(size, size);
-  const data = img.data;
-  const half = size / 2;
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const nx = (x - half + 0.5) / half;
-      const ny = (y - half + 0.5) / half;
-      // Slightly rounded stadium/oval distance field
-      const d = Math.pow(Math.pow(Math.abs(nx), 2.4) + Math.pow(Math.abs(ny), 2.4), 1 / 2.4);
-
-      let rx = 0;
-      let ry = 0;
-
-      if (d > 0.001 && d < 1.0) {
-        // Keep center crystal clear; curve smoothly near the rounded glass rim
-        const edgeStart = 0.44;
-        const rimT = d <= edgeStart ? 0 : Math.min(1, (d - edgeStart) / (1 - edgeStart));
-        // Outward dome bend with smooth taper right at outer boundary
-        const strength = Math.pow(rimT, 2.0) * (1 - Math.pow(rimT, 6.0) * 0.28);
-        rx = (nx / d) * strength;
-        ry = (ny / d) * strength;
-      }
-
-      const idx = (y * size + x) * 4;
-      data[idx] = Math.max(0, Math.min(255, Math.round(128 - rx * 124)));
-      data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - ry * 124)));
-      data[idx + 2] = 128;
-      data[idx + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL('image/png');
+/** Generates a squircle continuous-curvature displacement map using GlassSurface's roundBox + bendAt math. */
+function createLensDisplacementMap(): string {
+  return createGlassLensDisplacementMap(160, 104, 24, 1);
 }
 
 /** Builds one seamless SVG path for a full-width flush-bottom bar + rising liquid center wave. */
@@ -276,6 +240,9 @@ interface SpringState {
   opacity: number;
   vOpacity: number;
   targetOpacity: number;
+  lift: number;
+  vLift: number;
+  targetLift: number;
 }
 
 export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBottomNavProps) {
@@ -291,13 +258,19 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   const mirrorScaleRef = useRef<HTMLDivElement>(null);
   const blueBounceRef = useRef<HTMLDivElement>(null);
   const rimHighlightRef = useRef<HTMLDivElement>(null);
+  const pointerGlowRef = useRef<HTMLDivElement>(null);
+  const lensShellRef = useRef<HTMLDivElement>(null);
+  const lensSpecImgRef = useRef<HTMLImageElement>(null);
 
   const [barWidth, setBarWidth] = useState(366);
   const [dispMapUrl, setDispMapUrl] = useState('');
+  const [specLightUrl, setSpecLightUrl] = useState('');
+  const [specDarkUrl, setSpecDarkUrl] = useState('');
   const [useSvgRefraction, setUseSvgRefraction] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isDraggingState, setIsDraggingState] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);
 
   // Measure actual rendered floating pill width cleanly
   useEffect(() => {
@@ -313,7 +286,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     return () => ro.disconnect();
   }, []);
 
-  // Build displacement map + detect browser reliability for SVG HTML filter refraction
+  // Build GlassSurface squircle displacement & specular gleam textures + track theme
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -321,18 +294,32 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mq.addEventListener?.('change', onChange);
 
+    const checkDark = () =>
+      setIsDarkMode(document.documentElement.classList.contains('dark'));
+    checkDark();
+    const themeObserver = new MutationObserver(checkDark);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    setSpecLightUrl(createGlassLensSpecularMap(180, 116, -18, false));
+    setSpecDarkUrl(createGlassLensSpecularMap(180, 116, -18, true));
+
     const ua = navigator.userAgent;
     const isSafariOnly = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua);
-    const isLowMemory = typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number'
-      && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) <= 2;
+    const isLowMemory =
+      typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
+      ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) <= 2;
 
     if (!isSafariOnly && !isLowMemory && !mq.matches) {
-      setDispMapUrl(createLensDisplacementMap(128));
+      setDispMapUrl(createLensDisplacementMap());
       setUseSvgRefraction(true);
     }
 
     return () => {
       mq.removeEventListener?.('change', onChange);
+      themeObserver.disconnect();
     };
   }, []);
 
@@ -409,6 +396,9 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     opacity: isCenterActive ? 0 : 1,
     vOpacity: 0,
     targetOpacity: isCenterActive ? 0 : 1,
+    lift: 0,
+    vLift: 0,
+    targetLift: 0,
   });
 
   const rafRef = useRef<number | null>(null);
@@ -442,8 +432,12 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     const mirrorScale = mirrorScaleRef.current;
     const bounce = blueBounceRef.current;
     const rim = rimHighlightRef.current;
+    const shell = lensShellRef.current;
+    const specImg = lensSpecImgRef.current;
     if (!lens || !mirror || !mirrorScale) return;
 
+    const lift = Math.max(0, Math.min(1.25, s.lift));
+    const liftClamped = Math.min(1, lift);
     const left = s.x - s.w / 2;
     const top = s.y;
 
@@ -455,34 +449,45 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       Math.min(1, (distFromCenter - tabWidth * 0.34) / (tabWidth * 0.42)),
     );
     const effectiveOpacity = Math.max(0, Math.min(1, s.opacity * centerClearMask));
-    const popScale = 0.88 + 0.12 * Math.max(0, Math.min(1, s.opacity));
+    // Subtle elastic squash & stretch driven by horizontal drag velocity (GlassSurface elasticity)
+    const speedNorm = Math.min(1, Math.abs(s.vx) / 850);
+    const stretchX = 1 + speedNorm * 0.065;
+    const stretchY = 1 - speedNorm * 0.04;
+    const popScale = (0.9 + 0.1 * Math.max(0, Math.min(1, s.opacity))) * (1 + liftClamped * 0.035);
 
     lens.style.width = `${s.w.toFixed(2)}px`;
     lens.style.height = `${s.h.toFixed(2)}px`;
     lens.style.opacity = effectiveOpacity.toFixed(3);
-    lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0) scale(${popScale.toFixed(3)})`;
+    lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0) scale(${(popScale * stretchX).toFixed(3)}, ${(popScale * stretchY).toFixed(3)})`;
+    lens.style.setProperty('--glass-lift', liftClamped.toFixed(3));
 
     // Keep cloned mirror locked pixel-for-pixel directly over the real nav strip beneath
     mirror.style.transform = `translate3d(${(-left).toFixed(2)}px, ${(-top).toFixed(2)}px, 0)`;
-    // Subtle convex optical magnification centered directly inside the moving lens
-    const mag = 1.055;
+    // Optical dome magnification deepens slightly while lifted (GlassLens uWarp.w feel)
+    const mag = 1.05 + liftClamped * 0.065;
     mirrorScale.style.transformOrigin = `${s.x.toFixed(2)}px ${(top + s.h / 2).toFixed(2)}px`;
-    mirrorScale.style.transform = `scale(${mag})`;
+    mirrorScale.style.transform = `scale(${mag.toFixed(3)})`;
 
     // Directional royal-blue bounce light caught inside the curved glass edge facing the center button
     if (bounce) {
-      const barCenter = barWidth / 2;
-      const dx = barCenter - s.x; // negative means center button is to the LEFT of the lens
+      const dx = barMid - s.x;
       const absDx = Math.abs(dx);
       const proximity = Math.max(0, 1 - absDx / (tabWidth * 1.9));
       const sideX = dx < 0 ? 12 : dx > 0 ? 88 : 50;
-      const alpha = (0.08 + proximity * 0.24).toFixed(3);
+      const alpha = (0.06 + proximity * 0.2 + liftClamped * 0.08).toFixed(3);
       bounce.style.background = `radial-gradient(ellipse 56% 72% at ${sideX}% 42%, rgba(45, 92, 255, ${alpha}) 0%, rgba(75, 128, 255, ${(Number(alpha) * 0.35).toFixed(3)}) 48%, rgba(255, 255, 255, 0) 100%)`;
     }
 
     if (rim) {
-      const speedNorm = Math.min(1, Math.abs(s.vx) / 650);
-      rim.style.opacity = (pointerStateRef.current.active ? 0.96 : 0.78 + speedNorm * 0.18).toFixed(2);
+      rim.style.opacity = (0.62 + liftClamped * 0.36 + speedNorm * 0.14).toFixed(2);
+    }
+
+    if (shell) {
+      shell.dataset.lifted = liftClamped > 0.12 ? '1' : '0';
+    }
+
+    if (specImg) {
+      specImg.style.opacity = (0.58 + liftClamped * 0.42).toFixed(2);
     }
   }, [barWidth, tabWidth]);
 
@@ -507,6 +512,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         s.vy = 0;
         s.opacity = s.targetOpacity;
         s.vOpacity = 0;
+        s.lift = s.targetLift;
+        s.vLift = 0;
         applyLensDOM();
         rafRef.current = null;
         return;
@@ -529,6 +536,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       [s.h, s.vh] = integrate(s.h, s.vh, s.targetH, 420, 32);
       [s.y, s.vy] = integrate(s.y, s.vy, s.targetY, 390, 30);
       [s.opacity, s.vOpacity] = integrate(s.opacity, s.vOpacity, s.targetOpacity, 460, 34);
+      [s.lift, s.vLift] = integrate(s.lift, s.vLift, s.targetLift, 360, 26);
 
       applyLensDOM();
 
@@ -538,7 +546,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         Math.abs(s.w - s.targetW) < 0.15 &&
         Math.abs(s.h - s.targetH) < 0.15 &&
         Math.abs(s.y - s.targetY) < 0.15 &&
-        Math.abs(s.opacity - s.targetOpacity) < 0.008;
+        Math.abs(s.opacity - s.targetOpacity) < 0.008 &&
+        Math.abs(s.lift - s.targetLift) < 0.008;
 
       if (settled && !isDrag) {
         s.x = s.targetX;
@@ -551,6 +560,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         s.vy = 0;
         s.opacity = s.targetOpacity;
         s.vOpacity = 0;
+        s.lift = s.targetLift;
+        s.vLift = 0;
         applyLensDOM();
         rafRef.current = null;
         return;
@@ -626,7 +637,14 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       ps.dragging = false;
       ps.suppressClick = false;
 
-      // Subtle tactile expansion on initial touch (skip if center tab is pressed)
+      // Update pointer-following interactive glass surface highlight
+      if (pointerGlowRef.current) {
+        const localY = Math.max(0, Math.min(CONTAINER_H, e.clientY - rect.top));
+        pointerGlowRef.current.style.opacity = '1';
+        pointerGlowRef.current.style.background = `radial-gradient(120px 64px at ${localX.toFixed(1)}px ${localY.toFixed(1)}px, rgba(255, 255, 255, 0.34) 0%, rgba(165, 205, 255, 0.12) 45%, rgba(255, 255, 255, 0) 100%)`;
+      }
+
+      // Subtle tactile lift & expansion on initial touch (GlassLens hold state)
       const touchedIdx = Math.max(0, Math.min(itemCount - 1, Math.floor(localX / tabWidth)));
       if (!items[touchedIdx]?.isCenter) {
         const s = springRef.current;
@@ -636,8 +654,9 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
           s.targetX = s.x;
         }
         s.targetW = restLensW * 1.1;
-        s.targetH = restLensH + 3;
+        s.targetH = restLensH + 4;
         s.targetOpacity = 1;
+        s.targetLift = 1;
         startSpringLoop();
       }
     },
@@ -708,6 +727,13 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       s.targetH = dynamicH;
       s.targetY = getLensTopForState(true);
       s.targetOpacity = 1;
+      s.targetLift = 1;
+
+      if (pointerGlowRef.current) {
+        const localY = Math.max(0, Math.min(CONTAINER_H, e.clientY - rect.top));
+        pointerGlowRef.current.style.opacity = '1';
+        pointerGlowRef.current.style.background = `radial-gradient(128px 68px at ${clampedX.toFixed(1)}px ${localY.toFixed(1)}px, rgba(255, 255, 255, 0.36) 0%, rgba(165, 205, 255, 0.14) 45%, rgba(255, 255, 255, 0) 100%)`;
+      }
 
       // Only highlight the 4 side tabs; never place the glass indicator on the center button
       const nearestSide = findNearestSideIndex(clampedX);
@@ -750,6 +776,10 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       setHoveredIndex(null);
 
       const s = springRef.current;
+      s.targetLift = 0;
+      if (pointerGlowRef.current) {
+        pointerGlowRef.current.style.opacity = '0';
+      }
 
       if (wasDragging && !cancelled) {
         // Snap strictly to the nearest of the 4 outer side tabs (never onto center Library)
@@ -999,32 +1029,50 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
             </radialGradient>
           </defs>
 
-          {/* Soft inner fill fallback + gentle milky edge sheen */}
+          {/* Soft translucent glass fill allowing live page colors to glow through */}
           <path
             d={barPath.full}
-            className="fill-white/78 dark:fill-[#13223A]/82"
+            className="fill-white/58 dark:fill-[#0F1E36]/62"
           />
 
           {/* Delicate royal-blue bounce glow hugging the concave liquid wave neck */}
           <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-l)`} />
           <path d={barPath.full} fill={`url(#${idPrefix}-wave-glow-r)`} />
 
+          {/* Subtle inner concave edge dip shadow matching GlassSurface depth */}
+          <path
+            d={barPath.topRim}
+            className="stroke-[#112440]/10 dark:stroke-black/35"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            transform="translate(0, 1.5)"
+          />
+
           {/* Crisp outer edge stroke along top and sides only (bottom edge sits flush on screen) */}
           <path
             d={barPath.topRim}
-            className="stroke-white/75 dark:stroke-white/18"
-            strokeWidth="1.2"
+            className="stroke-white/85 dark:stroke-white/22"
+            strokeWidth="1.25"
             strokeLinecap="round"
           />
 
-          {/* Bright top specular highlight riding smoothly over the wave crest */}
+          {/* Bright top specular gleam highlight riding smoothly over the wave crest */}
           <path
             d={barPath.topRim}
-            className="stroke-white/95 dark:stroke-white/35"
-            strokeWidth="1.6"
+            className="stroke-white/95 dark:stroke-white/42"
+            strokeWidth="1.75"
             strokeLinecap="round"
           />
         </svg>
+
+        {/* Interactive pointer-following specular wash on press/drag (base bar only) */}
+        {!isMirror && (
+          <div
+            ref={pointerGlowRef}
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200"
+            style={{ clipPath: `path('${barPath.full}')` }}
+          />
+        )}
       </div>
     );
   };
@@ -1174,8 +1222,21 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
             />
           </div>
 
-          {/* Convex Glass Dome Outer Shell, Shadows, Specular Arc & Thin-Film Chromatic Rim */}
-          <div className="mb-liquid-lens-shell pointer-events-none absolute inset-0 rounded-full" />
+          {/* Convex Glass Dome Outer Shell, Shadows, Specular Gleam & Thin-Film Chromatic Rim */}
+          <div
+            ref={lensShellRef}
+            className="mb-liquid-lens-shell pointer-events-none absolute inset-0 rounded-full"
+          />
+          {(isDarkMode ? specDarkUrl : specLightUrl) && (
+            <img
+              ref={lensSpecImgRef}
+              src={isDarkMode ? specDarkUrl : specLightUrl}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute inset-0 h-full w-full rounded-full object-fill opacity-60 transition-opacity duration-150"
+            />
+          )}
           <div
             ref={rimHighlightRef}
             className="mb-liquid-lens-rim pointer-events-none absolute inset-0 rounded-full transition-opacity duration-150"
@@ -1188,7 +1249,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       {/* Seamless frosted safe-area filler locked flush to bottom screen edge (zero gap) */}
       <div
         aria-hidden="true"
-        className="mb-liquid-pill-glass pointer-events-none -mt-px w-full bg-white/82 dark:bg-[#13223A]/85"
+        className="mb-liquid-pill-glass pointer-events-none -mt-px w-full bg-white/58 dark:bg-[#0F1E36]/64"
         style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 1px)' }}
       />
     </nav>

@@ -1,0 +1,1731 @@
+## Integrate the <GlassSurface /> component from React Bits
+
+You are helping integrate an open-source React component into an existing application.
+
+### Component: GlassSurface
+### Variant: JavaScript + CSS
+
+
+---
+
+### Usage Example
+```jsx
+import { useState } from 'react';
+import GlassSurface, { GlassGroup, GlassLens } from './GlassSurface';
+
+<GlassSurface
+  width={320}
+  height={72}
+  borderRadius={36}
+  tint="auto"
+  tintOpacity={0.7}
+  frost={10}
+  refraction={1}
+  depth={20}
+  zoom={1}
+  dispersion={0}
+  shine={1}
+  lightAngle={0}
+  shadow={0.5}
+  saturation={1}
+  brightness={1}
+  elasticity={1}
+  followPointer={false}
+>
+  <span>Your content</span>
+</GlassSurface>
+
+<GlassSurface shape="/logo.svg" width={280} height={280} />
+
+<GlassGroup
+  merge={16}
+  style={{ display: 'flex', gap: 12 }}
+>
+  <GlassSurface width={240} height={64}>Tabs</GlassSurface>
+  <GlassSurface width={64} height={64}>Search</GlassSurface>
+</GlassGroup>
+
+const [tab, setTab] = useState(0);
+
+<GlassSurface width={300} height={62} borderRadius={31}>
+  <nav style={{ display: 'flex', width: '100%', height: 54, padding: '0 4px' }}>
+    {['Home', 'Listen', 'Profile'].map((name, i) => (
+      <button
+        key={name}
+        style={{ flex: 1, background: 'none', border: 0, color: 'inherit', font: 'inherit' }}
+        onClick={() => setTab(i)}
+      >
+        {name}
+      </button>
+    ))}
+  </nav>
+  <GlassLens value={tab} onChange={setTab} />
+</GlassSurface>
+```
+
+### Props
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| children | ReactNode | - | Content shown on the glass. In a GlassLens, a copy of the items in their selected look, which only shows inside the lens. |
+| width | number | string | 200 | Width in px, or any CSS value like '100%'. On a GlassLens it is a number, and tabs and segments take the size of their items. |
+| height | number | string | 80 | Height in px, or any CSS value like 'auto'. A number on a GlassLens. |
+| borderRadius | number | 28 | Corner radius in px. Not used with a shape. |
+| shape | string | - | URL of an SVG or transparent PNG that gives the glass its outline, fitted inside the width and height. Files from another origin need CORS headers. Not available inside a GlassGroup. |
+| refraction | number | 1 | How strongly the curved edge bends what is behind it. 1 is the natural amount, 0 turns it off. |
+| depth | number | 20 | How wide the curved edge can get, in px. Small pieces get a thinner edge. Inside a GlassGroup, set it on the group. |
+| zoom | number | 1 | Magnifies what is seen through the glass. Values below 1 show more of it. |
+| dispersion | number | 0 | Splits the bent light into colored fringes, from 0 to 1. Strong frost hides them. Inside a GlassGroup, set it on the group. |
+| frost | number | 10 | How strongly the glass blurs what is behind it. 0 is clear and 10 is the natural amount, which blurs large tinted pieces and leaves small or clear ones sharp. Above 10 everything blurs more. |
+| tint | string | 'auto' | Color mixed into the glass. 'auto' picks light or dark glass to suit what is behind it. With adaptive off it follows the text color around the glass instead. On a GlassLens, the color of the lens at rest. |
+| tintOpacity | number | 0.7 | Strength of the tint, from 0 to 1. Around 0.1 looks like clear glass, 0.7 keeps text readable over anything. |
+| saturation | number | 1 | Color strength of what is seen through the glass. 1 is the natural amount. |
+| brightness | number | 1 | Brightness of what is seen through the glass. |
+| shine | number | 1 | Brightness of the light along the rim and just inside it. Above 1 only the glow inside keeps growing. |
+| lightAngle | number | 0 | Direction of the light in degrees clockwise from the top. The opposite edge lights up too, so 0 and 180 look the same. |
+| shadow | number | 0.5 | Strength of the shadow under the glass, from 0 to 1. At 0.5 small and clear pieces have almost none, higher values give every piece one. |
+| elasticity | number | 1 | How much the glass stretches when it is pressed, pulled or moved. 1 is the natural amount, 0 turns it off. |
+| interactive | boolean | true | Lets the glass light up and stretch while it is pressed. The content gets --glass-press, from 0 to 1, to react to it. |
+| followPointer | boolean | false | Turns the light on the rim toward a nearby cursor. |
+| adaptive | boolean | true | Switches the content between dark and light text to suit what is behind the glass. |
+| intro | boolean | true | Eases the glass and its content in on mount. Turn it off to show the content before the glass is ready. |
+| introDelay | number | 0 | Seconds to wait before the intro starts. |
+| backdrop | RefObject<HTMLElement> | - | Limits what the glass bends to one container. Without it, the glass sees the whole page. Inside a GlassGroup, set it on the group. A WebGL canvas that draws only once needs preserveDrawingBuffer to show through. |
+| cutout | boolean | false | For glass inside other glass, like the pill in a tab bar. Looks straight through the outer glass to the page behind it. Has no effect inside a GlassGroup. |
+| bare | boolean | false | Draws no glass of its own. For a control that sits on another surface and only needs a GlassLens. |
+| merge | number | 16 | For GlassGroup, a wrapper that draws up to 16 glass pieces as one and melts them together as they get close. Sets how far apart they start to join, in px. Inside a group, set refraction, frost, zoom, light and color props on the group, and size, tint and elasticity on each piece. |
+| showFps | boolean | false | Shows the page's live frame rate in the top left corner of the backdrop, or of the page without one. Inside a GlassGroup, set it on the group. Useful while you build, best left off on a live site. |
+| control | 'tabs' | 'segments' | 'slider' | 'switch' | 'tabs' | For GlassLens, the selection that turns into clear glass while you hold or drag it. Place it inside a GlassSurface, after the items it moves over. Sets which iOS control it behaves like. |
+| value | number | - | For GlassLens. The selected item in tabs and segments, 0 or 1 in a switch, and anything from 0 to 1 in a slider. A slider also sets --glass-fill on its content, the length of the filled track. |
+| onChange | (value: number) => void | - | For GlassLens. Called with the new value when an item is picked and while a slider moves. |
+| inset | number | 0 | For GlassLens. Space between a knob and the ends of its track, in px. |
+| vibrant | boolean | false | For GlassLens. Blends its children with the glass behind them, like the tinted tab on iOS. |
+| className | string | '' | Extra class names for the glass. |
+| style | CSSProperties | - | Inline styles for the glass. |
+
+### Full Component Source
+```jsx
+'use client';
+
+import {
+  Children,
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import './GlassSurface.css';
+const MAX_PIECES = 16;
+const MAX_ITEMS = 8;
+const MAX_PIXELS = 8.4e6;
+const UNIT = [1, 0, 0, 1];
+const PACES = [1, 2, 3, 4];
+
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const mix = (a, b, t) => a + (b - a) * t;
+
+const times = (m, n) => [
+  m[0] * n[0] + m[2] * n[1],
+  m[1] * n[0] + m[3] * n[1],
+  m[0] * n[2] + m[2] * n[3],
+  m[1] * n[2] + m[3] * n[3]
+];
+
+const isUnit = m => m.every((value, i) => Math.abs(value - UNIT[i]) < 1e-5);
+
+const inverse = m => {
+  const det = m[0] * m[3] - m[1] * m[2] || 1;
+  return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det];
+};
+
+const turned = angle => [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle)];
+
+const grow = (box, by) => ({ x: box.x - by, y: box.y - by, w: box.w + by * 2, h: box.h + by * 2 });
+
+const overlap = (a, b) => {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
+};
+
+const join = (a, b) => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+const meets = (a, b) => a.x < b.x + b.w && a.y < b.y + b.h && a.x + a.w > b.x && a.y + a.h > b.y;
+
+const holds = (a, b) =>
+  a.x <= b.x + 0.5 && a.y <= b.y + 0.5 && a.x + a.w >= b.x + b.w - 0.5 && a.y + a.h >= b.y + b.h - 0.5;
+
+const isSameBox = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 0.1;
+
+const spring = (value = 0) => ({ value, speed: 0, target: value });
+
+const settle = (s, stiffness, damping, dt) => {
+  const steps = Math.max(1, Math.ceil(dt / 0.004));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    s.speed += (stiffness * (s.target - s.value) - damping * s.speed) * h;
+    s.value += s.speed * h;
+  }
+  if (Math.abs(s.speed) > 0.002 || Math.abs(s.target - s.value) > 0.0004) return true;
+  s.value = s.target;
+  s.speed = 0;
+  return false;
+};
+
+const glide = (now, next, dt) => {
+  const values = now;
+  let busy = false;
+  for (const [name, to] of Object.entries(next)) {
+    const gap = typeof to === 'number' ? to - Number(values[name] ?? to) : 0;
+    const done = Math.abs(gap) < 0.0015;
+    values[name] = done ? to : Number(to) - gap * Math.exp(-dt * 15);
+    busy = busy || !done;
+  }
+  return busy;
+};
+
+const gainOf = m => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+
+const newCanvas = (width = 1, height = 1) => Object.assign(document.createElement('canvas'), { width, height });
+
+let honest = null;
+
+const canRead = () => {
+  if (honest !== null) return honest;
+  const ctx = newCanvas(4, 4).getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = 'rgb(60 143 90)';
+  ctx.fillRect(0, 0, 4, 4);
+  honest = ctx.getImageData(0, 0, 4, 4).data.every((value, i) => value === [60, 143, 90, 255][i % 4]);
+  return honest;
+};
+
+const tuckCanvas = home => {
+  const canvas = newCanvas();
+  canvas.style.display = 'none';
+  home.append(canvas);
+  return canvas;
+};
+
+const resizeCanvas = (canvas, width, height) => {
+  if (canvas.width === width && canvas.height === height) return false;
+  Object.assign(canvas, { width, height });
+  return true;
+};
+const QUAD = `#version 300 es
+in vec2 aPosition;
+uniform vec2 uSize;
+out vec2 vPos;
+void main() {
+  vPos = (aPosition * 0.5 + 0.5) * uSize;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}`;
+
+const FROST = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform sampler2D uSource;
+uniform vec2 uAxis;
+uniform float uSigma;
+uniform float uLod;
+out vec4 outColor;
+void main() {
+  float size = dot(vec2(textureSize(uSource, int(uLod))), uAxis);
+  float at = dot(vPos, uAxis) * size - 0.5;
+  float first = floor(at);
+  float sigma = max(uSigma, 0.3);
+  float ease = -0.5 / (sigma * sigma);
+  int reach = int(ceil(sigma * 1.6));
+  float off = first - at - float(reach * 2);
+  float a = exp(ease * off * off);
+  float rise = exp(ease * (2.0 * off + 1.0));
+  float curve = exp(2.0 * ease);
+  vec4 color = vec4(0.0);
+  float total = 0.0;
+  for (int i = -reach; i <= reach; i++) {
+    float texel = first + float(i * 2);
+    float b = a * rise;
+    rise *= curve;
+    float weight = a + b;
+    float spot = (texel + b / weight + 0.5) / size;
+    color += textureLod(uSource, mix(vPos, vec2(spot), uAxis), uLod) * weight;
+    total += weight;
+    a = b * rise;
+    rise *= curve;
+  }
+  outColor = color / total;
+}`;
+
+const TONE = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform sampler2D uSource;
+uniform mat3 uTone;
+uniform float uShift;
+uniform float uAlpha;
+out vec4 outColor;
+void main() {
+  vec4 color = texture(uSource, vec2(vPos.x, 1.0 - vPos.y));
+  outColor = vec4(clamp(uTone * color.rgb + uShift * color.a, 0.0, color.a), color.a) * uAlpha;
+}`;
+
+const BLEND = `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+uniform sampler2D uOther;
+uniform float uAlpha;
+out vec4 outColor;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  outColor = mix(texelFetch(uSource, at, 0), texelFetch(uOther, at, 0), uAlpha);
+}`;
+
+const SEEN = `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+out vec4 outColor;
+void main() {
+  ivec2 size = textureSize(uSource, 0);
+  vec4 most = vec4(0.0);
+  float least = 1.0;
+  for (int y = 0; y < size.y; y++) {
+    for (int x = 0; x < size.x; x++) {
+      vec4 color = texelFetch(uSource, ivec2(x, y), 0);
+      most = max(most, color);
+      least = min(least, color.a);
+    }
+  }
+  bool blank = most.a < 0.001 || (most.r + most.g + most.b < 0.001 && least > 0.5);
+  outColor = vec4(blank ? 0.0 : 1.0);
+}`;
+
+const PROBE = `#version 300 es
+precision highp float;
+uniform sampler2D uPlate;
+uniform vec4 uSpot[${MAX_PIECES}];
+uniform float uLod;
+out vec4 outColor;
+void main() {
+  vec4 spot = uSpot[int(gl_FragCoord.x)];
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    vec2 at = (vec2(i % 4, i / 4) + 0.5) / 4.0;
+    sum += pow(textureLod(uPlate, spot.xy + spot.zw * at, uLod).rgb, vec3(2.2));
+  }
+  outColor = vec4(pow(sum / 16.0, vec3(1.0 / 2.2)), 1.0);
+}`;
+
+const SHAPE = `
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+float swell(float s) {
+  float up = clamp((s + 0.615) / 0.708, 0.0, 1.0);
+  float down = clamp((s - 0.093) / 0.635, 0.0, 1.0);
+  float fall = 1.0 - down * down;
+  return up * up * fall * fall * fall * fall;
+}
+
+vec3 roundBox(vec2 p, vec2 halfSize, float radius) {
+  float limit = min(halfSize.x, halfSize.y);
+  float r = min(radius, limit);
+  vec2 side = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+  vec2 q = abs(p) - halfSize + r;
+  vec2 room = clamp((halfSize - r) / max(r * 0.528, 0.001), 0.0, 1.0);
+  float dent = r * 0.018;
+  if (q.x > 0.0 && q.y > 0.0) {
+    float l = length(q);
+    vec2 g = q / l;
+    vec2 s = g * (1.0 + g * g / 6.0);
+    return vec3(l - r + dent * (swell(s.x) * room.x + swell(s.y) * room.y), g * side);
+  }
+  float a = max(q.x, q.y);
+  float k = clamp(-a, 0.001, limit * 0.6);
+  float t = max(k - abs(q.x - q.y), 0.0) / k;
+  float w = 0.5 * t * t;
+  vec2 g = q.x > q.y ? vec2(1.0 - w, w) : vec2(w, 1.0 - w);
+  float bulge = q.x > q.y ? swell(q.y / max(r, 0.001)) * room.y : swell(q.x / max(r, 0.001)) * room.x;
+  return vec3(a + t * t * t * k / 6.0 - r + dent * bulge, normalize(g) * side);
+}
+
+float bendAt(float inside, float bevel, float amount) {
+  float u = 1.0 - clamp(inside / bevel, 0.0, 1.0);
+  return amount * (1.0 - sqrt(max(1.0 - u * u, 0.0)));
+}
+
+vec3 vivid(vec3 color, float amount) {
+  return mix(vec3(dot(color, LUMA)), color, amount);
+}
+
+float below(float x) {
+  return 1.0 / (1.0 + exp(-1.7 * x));
+}
+
+vec3 glint(vec3 color, float clear) {
+  return clamp(mix(vivid(color, 1.176) * 0.9116 + 0.1471, vivid(color, 1.052) * 1.2665 + 0.2, clear), 0.0, 1.0);
+}
+
+float gleam(float depth, float along, float scale) {
+  float a = degrees(acos(min(abs(along), 1.0)));
+  float near = max(1.0 - a / 80.0, 0.0);
+  float far = max(1.0 - a / 52.0, 0.0);
+  float sharp = 1.57 * exp(-1.35 * depth) * clamp((1.0 - depth) * scale + 0.5, 0.0, 1.0);
+  float soft = 0.4 * pow(max(1.0 - depth / 8.0, 0.0), 2.6);
+  return sharp * near * (0.82 + 0.18 * near * near * near) + soft * far;
+}
+
+vec3 lamp(vec3 color, float wash, float spot) {
+  return mix(mix(color, vivid(color, 1.2) + 0.05, wash), vec3(1.0), spot);
+}
+`;
+
+const SPLINE = `
+vec4 spline(sampler2D map, vec2 uv, float lod) {
+  vec2 size = vec2(textureSize(map, int(lod)));
+  vec2 p = uv * size - 0.5;
+  vec2 f = fract(p);
+  p -= f;
+  vec2 f2 = f * f;
+  vec2 f3 = f2 * f;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 a = w0 + w1;
+  vec2 b = w2 + w3;
+  vec2 u = (p - 0.5 + w1 / a) / size;
+  vec2 v = (p + 1.5 + w3 / b) / size;
+  return (textureLod(map, vec2(u.x, u.y), lod) * a.x + textureLod(map, vec2(v.x, u.y), lod) * b.x) * a.y +
+    (textureLod(map, vec2(u.x, v.y), lod) * a.x + textureLod(map, vec2(v.x, v.y), lod) * b.x) * b.y;
+}
+`;
+
+const GLASS = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform vec2 uSize;
+uniform float uScale;
+uniform float uLive;
+uniform sampler2D uPlate;
+uniform sampler2D uFrosted;
+uniform sampler2D uHalf;
+uniform sampler2D uFill;
+uniform sampler2D uShape;
+uniform vec4 uPlateRect;
+uniform mat2 uPage;
+uniform vec2 uPageOrigin;
+uniform vec4 uShapeRect;
+uniform int uCount;
+uniform int uNear[${MAX_PIECES}];
+uniform float uPlain;
+uniform vec4 uBox[${MAX_PIECES}];
+uniform vec4 uFlex[${MAX_PIECES}];
+uniform vec4 uForm[${MAX_PIECES}];
+uniform vec4 uMood[${MAX_PIECES}];
+uniform vec4 uTint[${MAX_PIECES}];
+uniform vec4 uDeep[${MAX_PIECES}];
+uniform vec4 uTouch[${MAX_PIECES}];
+uniform vec4 uEcho[${MAX_PIECES}];
+uniform vec4 uLamp[${MAX_PIECES}];
+uniform float uMerge;
+uniform float uDensity;
+uniform float uZoom;
+uniform float uDispersion;
+uniform float uHaze;
+uniform vec2 uFrost;
+uniform float uSaturation;
+uniform float uBrightness;
+uniform float uShine;
+uniform float uShadow;
+uniform vec2 uLight;
+out vec4 outColor;
+${SHAPE}${SPLINE}
+float traced(vec2 q, vec2 halfSize) {
+  return spline(uShape, q / (2.0 * halfSize * uShapeRect.xy) + 0.5, 0.0).r * 2.0 * halfSize.x;
+}
+
+vec3 pieceField(int i, vec2 p) {
+  vec4 box = uBox[i];
+  vec4 flex = uFlex[i];
+  vec2 d = p - box.xy;
+  vec2 q = vec2(flex.x * d.x + flex.z * d.y, flex.y * d.x + flex.w * d.y);
+  if (uShapeRect.z > 0.0) {
+    vec2 e = vec2(1.0, 0.0);
+    vec2 g = vec2(traced(q + e.xy, box.zw) - traced(q - e.xy, box.zw), traced(q + e.yx, box.zw) - traced(q - e.yx, box.zw)) * -0.5;
+    return vec3(-traced(q, box.zw), flex.x * g.x + flex.y * g.y, flex.z * g.x + flex.w * g.y) / sqrt(max(abs(flex.x * flex.w - flex.y * flex.z), 0.0001));
+  }
+  vec3 f = roundBox(q, box.zw, uForm[i].x);
+  vec2 g = vec2(flex.x * f.y + flex.y * f.z, flex.z * f.y + flex.w * f.z);
+  float k = max(length(g), 0.001);
+  return vec3(f.x / k, g / k);
+}
+
+float spotAt(vec2 at, vec4 touch) {
+  vec2 away = at - touch.xy;
+  return touch.w * exp(-dot(away, away) / (2.5 * touch.z * touch.z));
+}
+
+vec2 localAt(int i, vec2 p) {
+  vec4 flex = uFlex[i];
+  vec2 d = p - uBox[i].xy;
+  return vec2(flex.x * d.x + flex.z * d.y, flex.y * d.x + flex.w * d.y);
+}
+
+float outside(vec2 q, vec2 halfSize) {
+  vec2 off = abs(q) - halfSize;
+  return max(off.x, off.y);
+}
+
+float fallAt(vec2 p) {
+  float fall = 1e4;
+  for (int n = 0; n < uCount; n++) {
+    int i = uNear[n];
+    vec2 halfSize = uBox[i].zw;
+    vec2 q = localAt(i, p);
+    if (outside(q, halfSize) > 72.0) continue;
+    float gap = roundBox(q, halfSize, uForm[i].x).x;
+    if (uShapeRect.z > 0.0) {
+      gap = 0.0;
+      for (int k = 0; k < 12; k++) {
+        vec2 at = q + vec2(cos(float(k) * 2.4), sin(float(k) * 2.4)) * sqrt(float(k) + 0.5) * 3.2;
+        gap -= textureLod(uShape, at / (2.0 * halfSize * uShapeRect.xy) + 0.5, 0.0).r * halfSize.x / 6.0;
+      }
+    }
+    fall = min(fall, gap);
+  }
+  return fall;
+}
+
+vec2 toPlate(vec2 p) {
+  return (uPage * p + uPageOrigin - uPlateRect.xy) / uPlateRect.zw;
+}
+
+vec3 haloAt(vec2 p, float radius) {
+  float lod = clamp(floor(log2(max(radius * uDensity, 1.0))), 0.0, 7.0);
+  return spline(uPlate, clamp(toPlate(p), 0.0, 1.0), lod).rgb;
+}
+
+vec3 stain(vec3 color, vec3 light, vec4 deep) {
+  return clamp(mix(deep.rgb, light, mix(vec3(dot(color, LUMA)), color, deep.a)), 0.0, 1.0);
+}
+
+float grain(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+void main() {
+  vec2 p = vec2(vPos.x, uSize.y - vPos.y);
+  vec3 field = vec3(1e4, 0.0, 0.0);
+  vec2 center = vec2(0.0);
+  vec4 tint = vec4(0.0);
+  vec4 deep = vec4(0.0);
+  vec3 form = vec3(0.0);
+  vec4 mood = vec4(0.0);
+  float wash = 0.0;
+  float spot = 0.0;
+  float mass = 0.0;
+  float reach = max(uMerge * 3.0, 0.001);
+  float beyond = 1e4;
+  int nearest = uNear[0];
+  for (int n = 0; n < uCount; n++) {
+    int i = uNear[n];
+    float apart = outside(localAt(i, p), uBox[i].zw);
+    if (apart > max(uMerge * 6.0, 16.0)) {
+      if (apart < beyond) nearest = i;
+      beyond = min(beyond, apart);
+      continue;
+    }
+    vec3 f = pieceField(i, p);
+    float gap = max(reach - abs(field.x - f.x), 0.0) / reach;
+    float w = 0.5 * gap * gap;
+    bool first = f.x < field.x;
+    float d = min(f.x, field.x) - gap * gap * gap * reach / 6.0;
+    vec2 g = first ? mix(f.yz, field.yz, w) : mix(field.yz, f.yz, w);
+    field = vec3(d, g);
+    float share = exp(-max(f.x, 0.0) / max(uMerge * 0.5, 1.0)) * smoothstep(0.0, 0.05, uForm[i].y) + 1e-5;
+    if (uLamp[i].x + uTouch[i].w + uEcho[i].w > 0.0) {
+      vec2 d = p - uBox[i].xy;
+      vec2 at = vec2(uFlex[i].x * d.x + uFlex[i].z * d.y, uFlex[i].y * d.x + uFlex[i].w * d.y);
+      float own = clamp(1.0 - f.x * uScale, 0.0, 1.0);
+      if (uLamp[i].z > 0.0) {
+        vec2 lit = vec2(uLamp[i].y, uBox[i].w);
+        float past = roundBox(at + vec2(uBox[i].z - lit.x, 0.0), lit, uForm[i].x).x;
+        own *= 1.0 - smoothstep(-0.5, 0.5, past / uLamp[i].z);
+      }
+      wash = max(wash, uLamp[i].x * own);
+      spot = max(spot, min(spotAt(at, uTouch[i]) + spotAt(at, uEcho[i]), 1.0) * own);
+    }
+    center += uBox[i].xy * share;
+    tint += vec4(uTint[i].rgb * uTint[i].a, uTint[i].a) * share;
+    deep += uDeep[i] * uTint[i].a * share;
+    form += uForm[i].yzw * share;
+    mood += uMood[i] * share;
+    mass += share;
+  }
+  if (mass == 0.0) {
+    mass = 1.0;
+    form = uForm[nearest].yzw;
+    mood = uMood[nearest];
+  }
+  center /= mass;
+  tint /= mass;
+  deep /= mass;
+  form /= mass;
+  mood /= mass;
+  if (tint.a > 0.0) {
+    tint.rgb /= tint.a;
+    deep /= tint.a;
+  }
+
+  float presence = form.x;
+  float veil = mood.x * presence;
+  float shade = mood.y;
+  float bulk = clamp((mood.z - 64.0) / 96.0, 0.0, 1.0);
+  float edge = field.x * uScale;
+  float cover = clamp(0.5 - edge, 0.0, 1.0);
+  float side = field.y * uLight.y - field.z * uLight.x;
+  side *= side;
+
+  vec4 ground = vec4(0.0);
+  if (cover < 1.0) {
+    if (uShadow > 0.0) {
+      float weight = 0.6 * uShadow * veil * mix(0.04, mix(0.4, 0.6, shade), bulk);
+      float dropped = max(uShadow * 2.0 - 1.0, 0.0) * mix(0.3, 0.45, shade) * presence;
+      float fall = fallAt(p - vec2(0.0, 8.0));
+      ground.a = weight * (1.0 - below(fall / mix(2.83, 17.0, bulk))) + dropped * (1.0 - below(fall / mix(9.0, 17.0, bulk)));
+      ground.a = min(ground.a, 1.0);
+    }
+    float rim = clamp(0.5 - edge + 0.5333 * uScale, 0.0, 1.0);
+    if (rim > 0.0) {
+      float dark = side * smoothstep(0.04, 0.22, side);
+      float light = 0.312 + 0.688 * side * (1.1 - 0.1 * side);
+      float weight = 0.9 * mix(light, dark, max(shade, 1.0 - mood.x)) * min(uShine, 1.0);
+      vec3 page = uLive > 0.5 ? textureLod(uPlate, toPlate(p), 0.0).rgb : vec3(0.5);
+      vec3 line = page * (0.0943 + 0.6077 * page) * (1.0 - ground.a);
+      float soak = tint.a * (1.0 - shade);
+      line = mix(line, stain(mix(page, line, weight), tint.rgb, deep), soak);
+      weight = rim * mix(weight, 1.0, soak) * presence;
+      ground = vec4(line, 1.0) * weight + ground * (1.0 - weight);
+    }
+  }
+
+  if (cover <= 0.0) {
+    outColor = ground;
+    return;
+  }
+
+  float inside = max(-field.x, 0.0);
+  float lip = clamp(1.0 - inside, 0.0, 1.0);
+  float zoom = mix(1.0, uZoom, presence);
+  float amount = form.z * presence;
+  float shifted = bendAt(inside, form.y, amount);
+  float change = bendAt(inside + 1.0 / uScale, form.y, amount) - shifted;
+  vec2 shift = -field.yz * shifted;
+  vec2 from = center + (p - center) / zoom;
+  vec2 uv = toPlate(from);
+  vec2 bend = uPage * shift / zoom / uPlateRect.zw;
+  float mist = 4.75 * uFrost.x;
+  float blur = 1.0 + lip * mist * 0.6 * uScale;
+  vec2 dx = uPage * (vec2(1.0 / uScale, 0.0) + field.yz * field.y * change) * blur / zoom / uPlateRect.zw;
+  vec2 dy = uPage * (vec2(0.0, -1.0 / uScale) - field.yz * field.z * change) * blur / zoom / uPlateRect.zw;
+  vec4 glass = vec4(mix(vec3(0.94), vec3(0.1), shade), 0.0);
+
+  if (uLive > 0.5) {
+    vec3 body = vec3(0.0);
+    float haze = 0.0;
+    if (uHaze > 0.0) {
+      float deep = clamp((inside - 1.0) / max(mood.z * 0.5 - 1.0, 1.0), 0.0, 1.0);
+      float level = mix(1.43, 7.6 * bulk, veil) * uFrost.x * mix(0.5, 1.0, deep);
+      haze = clamp((level * level + uFrost.y * uFrost.y) / (uHaze * uHaze), 0.0, 1.0) * presence;
+    }
+    if (haze < 0.25 && uPlain > 0.5 && shifted == 0.0 && change == 0.0 && lip == 0.0) {
+      body = textureLod(uPlate, uv, 0.0).rgb;
+    } else if (haze < 0.25) {
+      int taps = uDispersion > 0.0 ? 7 : 1;
+      vec3 total = vec3(0.0);
+      for (int i = 0; i < taps; i++) {
+        float k = taps > 1 ? float(i) - 3.0 : 0.0;
+        vec3 weight = taps > 1 ? vec3(max(-k, 0.0) / 6.0, (3.0 - abs(k)) / 9.0, max(k, 0.0) / 6.0) : vec3(1.0);
+        body += textureGrad(uPlate, uv + bend * (1.0 + k * 0.08 * uDispersion), dx, dy).rgb * weight;
+        total += weight;
+      }
+      body /= total;
+    }
+    if (haze > 0.0) {
+      float split = 0.24 * uDispersion;
+      vec3 mild = vec3(0.0);
+      if (haze < 1.0) mild = spline(uHalf, uv + bend, 0.0).rgb;
+      if (split > 0.0 && haze < 1.0) {
+        mild.r = spline(uHalf, uv + bend * (1.0 - split), 0.0).r;
+        mild.b = spline(uHalf, uv + bend * (1.0 + split), 0.0).b;
+      }
+      if (haze < 0.25) body = mix(body, mild, haze * 4.0);
+      else body = mix(mild, spline(uFrosted, uv + bend, 0.0).rgb, (haze - 0.25) / 0.75);
+    }
+    if (lip > 0.0 && veil > 0.0) {
+      float far = bendAt(inside, 16.0 + 16.0 * bulk, 16.0 + 24.0 * bulk);
+      body = mix(body, haloAt(p + field.yz * far, mist), 0.6 * lip * veil);
+    }
+    float fog = uFrost.x * veil;
+    if (fog > 0.0) {
+      vec3 fill = spline(uFill, uv, 0.0).rgb;
+      body = mix(body, fill, 0.5 * fog);
+      body = mix(body, mix(max(body, fill), min(body, fill), shade), 0.9 * fog);
+    }
+    float luma = dot(body, LUMA);
+    float cap = mix(1.0, mix(0.94, mix(0.6, 0.35, clamp(bulk * 2.4, 0.0, 1.0)), shade), veil);
+    float dim = 1.0 - (1.0 - cap) * luma;
+    body = vec3(dim * luma) + pow(dim, 0.77) * (body - luma);
+    luma *= dim;
+    float white = mix(1.08, mix(1.03, 1.125, shade), veil);
+    float black = mix(0.125, mix(0.4, 0.125, shade), veil);
+    float keen = mix(1.06, mix(1.2, 1.3, shade), veil) * uSaturation;
+    body = clamp(vec3(mix(black, white, luma)) + keen * (body - luma), 0.0, 1.0);
+    body = mix(body, vec3(1.0), 0.2 * veil * (1.0 - shade));
+    if (bulk > 0.0 && veil > 0.0) {
+      float spread = 0.35 * mood.z;
+      vec3 wide = haloAt(p + field.yz * bendAt(inside, spread, spread), 1.95 * spread);
+      float glow = dot(wide, LUMA);
+      vec3 bleed = vec3(mix(mix(0.9, 0.125, shade), mix(1.0, 0.5, shade), glow)) + mix(1.2, 1.0, shade) * (wide - glow);
+      float drift = mix(dot(body, LUMA), 1.0 - dot(body, LUMA), shade);
+      drift *= drift;
+      body = mix(body, bleed, mix(0.5, 0.8, shade) * bulk * veil * drift * drift);
+    }
+    glass = vec4(body * uBrightness, 1.0);
+  } else glass = vec4(glass.rgb, 1.0) * mix(0.16, 0.5, veil);
+
+  float dip = inside + 8.0 * field.z;
+  if (dip < 30.0) glass.rgb *= 1.0 - 0.06 * veil * (below(dip / 5.0) - below((dip - 4.0) / 5.0));
+  if (tint.a > 0.0) glass = mix(glass, vec4(stain(glass.rgb, tint.rgb, deep), 1.0), tint.a * presence);
+  glass = mix(glass, vec4(mix(vec3(0.97), vec3(0.11), shade), 1.0), mood.w * presence);
+  glass.rgb = min(glass.rgb, 1.0);
+  if (inside < 8.0) {
+    float lit = gleam(inside, dot(field.yz, uLight), uScale) * uShine * presence;
+    glass.rgb = clamp(glass.rgb + lit * (glint(glass.rgb, 1.0 - veil) - glass.rgb), 0.0, 1.0);
+  }
+  if (wash + spot > 0.0) glass.rgb = clamp(lamp(glass.rgb, wash, spot), 0.0, 1.0);
+  glass.rgb += (grain(gl_FragCoord.xy) - 0.5) / 255.0 * glass.a;
+
+  glass = vec4(clamp(glass.rgb, 0.0, 1.0), glass.a) * cover * smoothstep(0.0, 0.35, presence);
+  outColor = glass + ground * (1.0 - glass.a);
+}`;
+
+const LENS = `#version 300 es
+precision highp float;
+in vec2 vPos;
+uniform vec2 uSize;
+uniform float uScale;
+uniform float uLive;
+uniform vec2 uOrigin;
+uniform sampler2D uPlate;
+uniform sampler2D uPrint;
+uniform sampler2D uInk;
+uniform vec4 uPlateRect;
+uniform mat2 uPage;
+uniform vec2 uPageOrigin;
+uniform vec4 uPrintRect;
+uniform vec4 uInkRect;
+uniform vec2 uHalf;
+uniform vec2 uCenter;
+uniform vec4 uBack;
+uniform vec2 uHome;
+uniform vec4 uTurn;
+uniform vec4 uGrid;
+uniform vec4 uItems[${MAX_ITEMS}];
+uniform int uCount;
+uniform vec4 uWarp;
+uniform vec4 uBody;
+uniform vec4 uReach;
+uniform vec2 uSlant;
+uniform vec4 uShell;
+uniform vec4 uPill;
+uniform vec4 uRest;
+uniform vec4 uDrop;
+uniform float uInkRow;
+uniform float uFine;
+uniform float uShine;
+uniform vec2 uRim;
+uniform vec2 uLight;
+out vec4 outColor;
+${SHAPE}
+vec2 turn(vec4 m, vec2 v) {
+  return vec2(m.x * v.x + m.z * v.y, m.y * v.x + m.w * v.y);
+}
+
+vec4 printAt(vec2 h) {
+  vec2 uv = (h - uPrintRect.xy) / uPrintRect.zw;
+  vec2 gap = abs(uv - 0.5);
+  if (max(gap.x, gap.y) > 0.5) return vec4(0.0);
+  return textureLod(uPrint, vec2(uv.x, 1.0 - uv.y), 0.0);
+}
+
+vec4 inkAt(vec2 b, float row) {
+  vec2 uv = (b - uInkRect.xy) / uInkRect.zw;
+  vec2 gap = abs(uv - 0.5);
+  if (max(gap.x, gap.y) > 0.5) return vec4(0.0);
+  return textureLod(uInk, vec2(uv.x, (uv.y + row) * uInkRow), 0.0);
+}
+
+vec3 behind(vec2 q, float bare) {
+  vec2 h = uHome + turn(uTurn, q);
+  vec4 glass = printAt(h);
+  vec3 page = vec3(0.0);
+  if (glass.a < 0.999 && uLive > 0.5) {
+    vec2 uv = (uPage * h + uPageOrigin - uPlateRect.xy) / uPlateRect.zw;
+    page = textureLod(uPlate, uv, 0.0).rgb;
+  }
+  vec3 color = glass.rgb + page * (1.0 - glass.a);
+  if (bare <= 0.0) return color;
+  vec4 ink = inkAt(uGrid.xy + uGrid.zw * q, uReach.w) * bare;
+  return ink.rgb + color * (1.0 - ink.a);
+}
+
+vec4 copyAt(vec2 q) {
+  vec2 b = uGrid.xy + uGrid.zw * q;
+  vec4 item = vec4(b, 1e4, 1e4);
+  float least = 1e9;
+  for (int i = 0; i < uCount; i++) {
+    float gap = distance(b, uItems[i].xy);
+    if (gap >= least) continue;
+    least = gap;
+    item = uItems[i];
+  }
+  vec2 off = (b - item.xy) / uWarp.w;
+  if (abs(off.x) > item.z || abs(off.y) > item.w) return vec4(0.0);
+  return inkAt(item.xy + off, 0.0);
+}
+
+vec3 pillOf(vec3 color) {
+  vec3 light = vec3(
+    dot(color, vec3(1.185, -0.0502, -0.005)),
+    dot(color, vec3(-0.0149, 1.15, -0.0051)),
+    dot(color, vec3(-0.0149, -0.05, 1.195))
+  ) - 0.2;
+  vec3 dark = vec3(
+    dot(color, vec3(1.13, -0.2361, -0.0237)),
+    dot(color, vec3(-0.0701, 0.964, -0.0238)),
+    dot(color, vec3(-0.0702, -0.236, 1.176))
+  ) - 0.07;
+  return clamp(mix(light, dark, uShell.w), 0.0, 1.0);
+}
+
+vec3 restAt(vec2 q) {
+  if (uRest.y < 0.5) return uPill.rgb;
+  vec3 sum = behind(q, uShell.z) * 0.2;
+  for (int i = 0; i < 12; i++) {
+    float reach = sqrt((float(i) + 0.5) / 12.0);
+    float a = float(i) * 2.39996;
+    vec2 at = q + vec2(cos(a), sin(a)) * reach * uRest.z * 2.0;
+    sum += behind(clamp(at, -uHalf, uHalf), uShell.z) * 0.8 / 12.0;
+  }
+  return pillOf(sum);
+}
+
+vec3 alive(vec3 tone, vec3 under) {
+  float high = max(max(tone.r, tone.g), max(tone.b, 0.001));
+  float low = min(min(tone.r, tone.g), tone.b);
+  float range = high - low;
+  float middle = dot(tone, vec3(1.0)) - high - low;
+  float turnOf = range > 0.001 ? (middle - low) / range : 0.0;
+  float own = 0.5 * low / high;
+  vec3 gone = 1.0 - under;
+  vec3 rest = 1.0 - tone;
+  float still = 1.0 - turnOf;
+  float dim = (0.188 - 0.036 * still * still) * dot(gone, rest) / max(dot(rest, vec3(1.0)), 0.001);
+  float lift = (0.682 - 0.16 * turnOf) * range / (high * high) * dot(under, tone) / max(dot(tone, vec3(1.0)), 0.001);
+  return clamp(mix(tone - dim * (1.0 + tone) - own * gone, tone + lift + own * under, uShell.w), 0.0, 1.0);
+}
+
+vec2 leaning(vec3 f, vec2 q) {
+  vec2 out2 = q / uHalf;
+  return normalize(mix(f.yz, out2 / max(length(out2), 0.001), 0.5));
+}
+
+float ringAt(vec2 q) {
+  float lift = uBody.w;
+  float blur = 1.0 + 2.0 * lift;
+  float dip = -roundBox(q - vec2(0.0, 8.0 * lift), uHalf, uHalf.y).x;
+  return uShell.x * lift * (below(dip / blur) - below((dip - 4.0 * lift) / blur));
+}
+
+float fallAt(vec2 q) {
+  float lift = uBody.w;
+  if (lift <= 0.0) return 0.0;
+  float dip = -roundBox(q - vec2(0.0, 7.0 * lift), uHalf, uHalf.y).x;
+  return 0.06 * lift * (1.0 - below(dip / (3.0 * lift)));
+}
+
+float outline(float edge) {
+  float gap = uRim.x * uBody.w - edge;
+  float band = clamp(0.5 + edge * uFine, 0.0, 1.0) - clamp(0.5 - gap * uFine, 0.0, 1.0);
+  return band * (1.0 - uRim.y * clamp(gap / max(uBody.w, 0.01), 0.0, 1.0));
+}
+
+vec3 shade(vec3 color, vec2 n) {
+  float side = sqrt(max(1.0 - pow(dot(n, uLight), 2.0), 0.0));
+  float weight = min(uShine, 1.0) * (0.8 + 0.2 * uBody.w) * (1.0 + 1.06 * max(side - 0.5, 0.0));
+  return color * (1.0 - weight * (0.6 - 0.4 * color));
+}
+
+vec3 whole(vec2 q, vec3 rest) {
+  vec3 f = roundBox(q, uHalf, uHalf.y);
+  float inside = max(-f.x, 0.0);
+  float within = clamp(0.5 - f.x * uFine, 0.0, 1.0);
+  vec3 color = rest;
+  if (within > 0.0) {
+    vec2 a = q - f.yz * bendAt(inside, uBody.y, uBody.x);
+    vec3 g = roundBox(a, uHalf, uHalf.y);
+    vec2 b = a + leaning(g, a) * bendAt(max(-g.x, 0.0), uWarp.y, uWarp.x);
+    color = behind(b, max(uShell.z, clamp(0.5 + roundBox(b, uHalf, uHalf.y).x * uFine, 0.0, 1.0)));
+    if (uRest.y > 0.5) color = mix(color, pillOf(color), uRest.x);
+    color = mix(color, rest, uRest.x * mix(uPill.a, 1.0, uRest.y));
+    color = mix(color, vec3(1.0), uShell.y);
+  }
+  float solid = max(within, uRest.x * uPill.a * (1.0 - uRest.y));
+  if (solid < 1.0) color = mix(behind(q, 1.0), color, solid);
+  color *= 1.0 - ringAt(q);
+  color = mix(color, shade(color, f.yz), outline(f.x));
+  if (within <= 0.0) return color;
+  vec2 b = q - f.yz * bendAt(inside, uReach.y, uReach.x);
+  float fall = fallAt(b) * within;
+  if (uShell.z > 0.5) return color * (1.0 - fall);
+  vec3 h = roundBox(b, uHalf, uHalf.y);
+  vec4 ink = copyAt(b - leaning(h, b) * bendAt(max(-h.x, 0.0), uReach.z, uWarp.z)) * within;
+  if (ink.a > 0.0) {
+    if (uRest.w > 0.5) ink.rgb = alive(min(ink.rgb / ink.a, 1.0), color) * ink.a;
+    color = ink.rgb + color * (1.0 - ink.a);
+  }
+  return color * (1.0 - fall);
+}
+
+void main() {
+  vec2 p = uOrigin + vec2(vPos.x, uSize.y - vPos.y);
+  vec2 q = turn(uBack, p - uCenter);
+  vec3 f = roundBox(q, uHalf, uHalf.y);
+  float cover = clamp(0.5 - f.x * uFine, 0.0, 1.0);
+  float lift = uBody.w;
+  vec4 ground = vec4(0.0);
+  if (cover < 1.0 && uDrop.x > 0.0) {
+    ground.a = uDrop.x * below(-roundBox(q - vec2(0.0, uDrop.z), uHalf, uHalf.y).x / uDrop.y);
+  }
+  if (cover < 1.0 && lift > 0.0) {
+    ground.a = max(ground.a, ringAt(q));
+    float weight = outline(f.x);
+    if (weight > 0.0) {
+      ground = vec4(shade(behind(q, 1.0) * (1.0 - ground.a), f.yz), 1.0) * weight + ground * (1.0 - weight);
+    }
+  }
+  if (cover <= 0.0) {
+    outColor = ground;
+    return;
+  }
+
+  float inside = max(-f.x, 0.0);
+  vec3 rest = uRest.x > 0.0 ? restAt(q) : vec3(0.0);
+  vec3 color = whole(q, rest);
+  float split = lift * clamp(1.0 - inside / (uReach.x + 0.45), 0.0, 1.0);
+  if (split > 0.0 && uBody.z > 0.0) {
+    vec2 slide = vec2(1.1415 * dot(f.zy, uSlant), dot(f.yz, vec2(uSlant.x, -uSlant.y)) / 1.1415) * uBody.z;
+    vec3 fan = vec3(0.0, color.g / 3.0, 0.0);
+    for (int i = -3; i <= 3; i++) {
+      if (i == 0) continue;
+      float k = float(i);
+      fan += whole(q + slide * k / 3.0, rest) * vec3(max(k, 0.0) / 6.0, (3.0 - abs(k)) / 9.0, max(-k, 0.0) / 6.0);
+    }
+    color = mix(color, fan, split);
+  }
+
+  float shine = gleam(inside, dot(f.yz, uLight), uFine) * uShine * lift * lift;
+  color = min(color, 1.0);
+  color = clamp(color + shine * (glint(color, 0.0) - color), 0.0, 1.0);
+  outColor = vec4(color, 1.0) * cover + ground * (1.0 - cover);
+}`;
+const LENGTH = /^-?[\d.]+px$/;
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
+const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'];
+const VECTOR_STYLES = [
+  'color',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'opacity',
+  'fill-opacity',
+  'stroke-opacity',
+  'fill-rule',
+  'stop-color',
+  'stop-opacity',
+  'display'
+];
+
+const SPOTS = { left: '0%', top: '0%', center: '50%', right: '100%', bottom: '100%' };
+
+const px = value => parseFloat(value || '') || 0;
+const lengthOf = (value, full) => {
+  if (!value.startsWith('calc')) return value.endsWith('%') ? (px(value) / 100) * full : px(value);
+  let sum = 0;
+  for (const [, sign, size, unit] of value.matchAll(/([-+]?)\s*([\d.]+)(px|%)/g)) {
+    sum += Number(sign + size) * (unit === '%' ? full / 100 : 1);
+  }
+  return sum;
+};
+const isClear = color => !color || color === 'transparent' || /^rgba\(.*, 0\)$/.test(color) || /\/ 0\)$/.test(color);
+const vendor = (style, name) => style.getPropertyValue(name) || style.getPropertyValue(`-webkit-${name}`);
+const clipsText = style => (style.webkitBackgroundClip || style.backgroundClip) === 'text';
+
+const splitTop = (text, mark = ',') => {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      do i = text.indexOf('"', i + 1);
+      while (text[i - 1] === '\\');
+      if (i < 0) break;
+    } else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === mark && !depth) {
+      parts.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts.filter(Boolean);
+};
+
+const spotOf = text => {
+  const parts = splitTop(text, ' ');
+  while (parts.length < 2) parts.push('50%');
+  if (/top|bottom/.test(parts[0]) || /left|right/.test(parts[1])) parts.reverse();
+  return parts.map(part => SPOTS[part] || part);
+};
+
+const photos = new Map();
+
+const isLocal = url => {
+  try {
+    return new URL(url, location.href).origin === location.origin;
+  } catch {
+    return true;
+  }
+};
+
+const loadPhoto = (url, owner) => {
+  const photo = { image: new Image(), ready: false, failed: false };
+  const { image } = photo;
+  const finish = state => () => {
+    photo[state] = true;
+    misses.loads++;
+    engine.pages.forEach(page => (!owner || page.root.contains(owner)) && notice(page, [owner || page.root]));
+  };
+  if (/^https?:/.test(url) && !isLocal(url)) image.crossOrigin = 'anonymous';
+  image.onload = finish('ready');
+  image.onerror = finish('failed');
+  image.src = url;
+  return photo;
+};
+
+const fetchPhoto = url => {
+  const photo = photos.get(url) || loadPhoto(url);
+  photos.delete(url);
+  photos.set(url, photo);
+  if (photos.size > 80) photos.delete(photos.keys().next().value);
+  return photo;
+};
+
+const isReadable = node => {
+  const url = node.currentSrc || node.src;
+  return !url || /^(data|blob):/.test(url) || node.crossOrigin !== null || isLocal(url);
+};
+
+const films = new WeakMap();
+const glances = new Map();
+
+const glanceAt = (source, readable) => {
+  const ctx = glances.get(readable) || newCanvas(128, 128).getContext('2d', { willReadFrequently: readable });
+  glances.set(readable, ctx);
+  ctx.globalCompositeOperation = 'copy';
+  ctx.imageSmoothingQuality = 'medium';
+  ctx.drawImage(source, 0, 0, 128, 128);
+  return ctx;
+};
+
+const hasPixels = source => {
+  const { data } = glanceAt(source, true).getImageData(0, 0, 128, 128);
+  const isInk = (value, i) => i % 4 < 3 && value > 0;
+  const isClear = (value, i) => i % 4 === 3 && value < 128;
+  return data.some(isInk) || (data.some(isClear) && data.some(value => value > 0));
+};
+
+const readsFast = () => 'mozInnerScreenX' in window;
+
+const isLasting = node => {
+  if (node.getContext('2d')) return true;
+  const gl = node.getContext('webgl2') || node.getContext('webgl');
+  return Boolean(gl?.getContextAttributes()?.preserveDrawingBuffer);
+};
+
+const newFilm = () => {
+  const [kept, fresh] = [0, 1].map(() => newCanvas().getContext('2d'));
+  return { kept, fresh, known: false, lasting: false, turn: 0, due: 0 };
+};
+
+const keepFrame = (node, stage) => {
+  const film = films.get(node) || newFilm();
+  films.set(node, film);
+  if (film.lasting || film.turn === engine.turn) return;
+  film.turn = engine.turn;
+  const fit = Math.min(1, Math.sqrt(MAX_PIXELS / (node.width * node.height)));
+  const w = Math.max(1, Math.round(node.width * fit));
+  const h = Math.max(1, Math.round(node.height * fit));
+  const swap = () => Object.assign(film, { kept: film.fresh, fresh: film.kept });
+  if (resizeCanvas(film.fresh.canvas, w, h)) {
+    film.fresh.drawImage(film.kept.canvas, 0, 0, w, h);
+    swap();
+    resizeCanvas(film.fresh.canvas, w, h);
+  }
+  try {
+    Object.assign(film.fresh, { globalCompositeOperation: 'copy', imageSmoothingEnabled: true });
+    film.fresh.drawImage(node, 0, 0, w, h);
+    if (stage && !readsFast()) stage.develop(film, glanceAt(film.fresh.canvas, false).canvas);
+    else if (hasPixels(film.fresh.canvas)) swap();
+    if (film.known || performance.now() < film.due) return;
+    film.due = performance.now() + 250;
+    if (!hasPixels(film.kept.canvas)) return;
+    Object.assign(film, { known: true, lasting: isLasting(node) });
+  } catch {
+    film.lasting = true;
+  }
+  if (film.lasting) [film.kept, film.fresh].forEach(({ canvas }) => resizeCanvas(canvas, 1, 1));
+};
+
+const lastFrame = node => {
+  if (!node.width || !node.height) return null;
+  if (!inStage(node)) keepFrame(node, engine.stage);
+  const film = films.get(node);
+  return film && !film.lasting ? film.kept.canvas : node;
+};
+
+const misses = { count: 0, loads: 0, lost: 0 };
+
+const FACE = [
+  'backgroundColor',
+  'backgroundImage',
+  'backgroundPosition',
+  'backgroundSize',
+  'borderColor',
+  'borderRadius',
+  'borderWidth',
+  'boxShadow',
+  'clipPath',
+  'color',
+  'filter',
+  'mixBlendMode',
+  'objectFit',
+  'objectPosition',
+  'outline',
+  'visibility'
+];
+
+const prints = new WeakMap();
+
+const shelf = new Map();
+
+const developed = url => {
+  const print =
+    shelf.get(url) ||
+    fetch(url, { cache: 'force-cache' })
+      .then(reply => reply.blob())
+      .then(blob => createImageBitmap(blob));
+  shelf.delete(url);
+  shelf.set(url, print);
+  if (shelf.size > 4) shelf.delete(shelf.keys().next().value);
+  return print;
+};
+
+const printOf = (node, alpha) => {
+  const { naturalWidth: w, naturalHeight: h } = node;
+  const url = node.currentSrc || node.src;
+  const known = prints.get(node);
+  if (known?.url === url) return known.source || (alpha < 0.25 ? null : node);
+  if ((alpha > 0.1 && !shelf.has(url)) || w * h < 2.5e5) return node;
+  const print = { url, source: null };
+  const finish = source => {
+    print.source = source;
+    engine.pages.forEach(page => page.root.contains(node) && notice(page, [node]));
+  };
+  prints.set(node, print);
+  developed(url).then(
+    bitmap => finish(bitmap.width === w && bitmap.height === h ? bitmap : node),
+    () => finish(node)
+  );
+  return null;
+};
+
+const mediaSource = (node, alpha = 1) => {
+  if (node instanceof HTMLImageElement) {
+    if (!node.complete || !node.naturalWidth) return null;
+    if (isReadable(node)) return printOf(node, alpha);
+    const photo = fetchPhoto(node.currentSrc || node.src);
+    return photo.ready ? photo.image : null;
+  }
+  if (node instanceof HTMLVideoElement) return node.readyState > 1 && isReadable(node) ? node : null;
+  return node instanceof HTMLCanvasElement ? lastFrame(node) : null;
+};
+
+const naturalSize = source => {
+  if (source instanceof HTMLImageElement) return [source.naturalWidth, source.naturalHeight];
+  if (source instanceof HTMLVideoElement) return [source.videoWidth, source.videoHeight];
+  return [source.width, source.height];
+};
+
+const drawFitted = (ctx, source, style, { x, y, w, h }) => {
+  const [nw, nh] = naturalSize(source);
+  const fit = style.objectFit || 'fill';
+  if (fit === 'fill' || !nw || !nh) {
+    ctx.drawImage(source, x, y, w, h);
+    return;
+  }
+  const contain = Math.min(w / nw, h / nh);
+  let scale = contain;
+  if (fit === 'cover') scale = Math.max(w / nw, h / nh);
+  else if (fit !== 'contain') scale = fit === 'none' ? 1 : Math.min(1, contain);
+  const [across, down] = spotOf(style.objectPosition);
+  const left = lengthOf(across, w - nw * scale);
+  const top = lengthOf(down, h - nh * scale);
+  const sx = Math.max(0, -left / scale);
+  const sy = Math.max(0, -top / scale);
+  const sw = Math.min(nw - sx, w / scale);
+  const sh = Math.min(nh - sy, h / scale);
+  ctx.drawImage(source, sx, sy, sw, sh, x + Math.max(0, left), y + Math.max(0, top), sw * scale, sh * scale);
+};
+
+const readStops = (parts, size) => {
+  const stops = [];
+  for (const part of parts) {
+    const [color, ...places] = splitTop(part, ' ');
+    if (/^[\d.-]+(%|px|deg)?$/.test(color)) continue;
+    if (!places.length) stops.push({ color, at: NaN });
+    for (const place of places) {
+      stops.push({ color, at: place.endsWith('deg') ? px(place) / 360 : lengthOf(place, size) / size });
+    }
+  }
+  if (!stops.length) return stops;
+  stops[0].at ||= 0;
+  const end = stops[stops.length - 1];
+  if (Number.isNaN(end.at)) end.at = 1;
+  for (let i = 1, last = 0; i < stops.length; i++) {
+    const to = stops[i].at;
+    if (Number.isNaN(to)) continue;
+    const from = stops[last].at;
+    for (let j = last + 1; j < i; j++) stops[j].at = from + ((to - from) * (j - last)) / (i - last);
+    last = i;
+  }
+  return stops;
+};
+
+const repeatStops = stops => {
+  const first = stops[0].at;
+  const last = stops[stops.length - 1].at;
+  const span = last - first;
+  if (span < 0.002) return stops;
+  const start = Math.floor(-first / span);
+  const turns = Array.from({ length: Math.ceil((1 - last) / span) - start + 1 }, (_, i) => (start + i) * span);
+  return turns.flatMap(by => stops.map(({ color, at }) => ({ color, at: at + by })));
+};
+
+const addStops = (gradient, stops, space) => {
+  let from = 0;
+  stops.forEach(({ color, at }, i) => {
+    const to = Math.max(from, clamp(at));
+    for (let k = 1; k < 8 && space && i; k++) {
+      const blend = `color-mix(in ${space}, ${stops[i - 1].color} ${100 - k * 12.5}%, ${color})`;
+      gradient.addColorStop(mix(from, to, k / 8), blend);
+    }
+    let paint = color;
+    if (isClear(color)) {
+      const near = [stops[i - 1], stops[i + 1]].find(other => other && !isClear(other.color));
+      const channels = near?.color
+        .match(/^rgba?\(([^)]+)\)/)?.[1]
+        .split(',')
+        .slice(0, 3);
+      if (channels) paint = `rgba(${channels.join(',')},0)`;
+    }
+    gradient.addColorStop(to, paint);
+    from = to;
+  });
+  return gradient;
+};
+
+const linearFill = (ctx, parts, { x, y, w, h }, space, density) => {
+  const [head] = parts;
+  let dx = 0;
+  let dy = 1;
+  if (/^(to |[\d.-]+(deg|rad|turn))/.test(head)) {
+    parts.shift();
+    if (head.startsWith('to ')) {
+      const across = Number(head.includes('right')) - Number(head.includes('left'));
+      const down = Number(head.includes('bottom')) - Number(head.includes('top'));
+      dx = across && down ? across * h : across;
+      dy = across && down ? down * w : down;
+    } else {
+      let angle = (px(head) * Math.PI) / 180;
+      if (head.endsWith('turn')) angle = px(head) * Math.PI * 2;
+      else if (head.endsWith('rad')) angle = px(head);
+      dx = Math.sin(angle);
+      dy = -Math.cos(angle);
+    }
+  }
+  const norm = Math.hypot(dx, dy) || 1;
+  dx /= norm;
+  dy /= norm;
+  const reach = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const stops = readStops(parts, reach * 2);
+  const start = { x: cx - dx * reach, y: cy - dy * reach };
+  if (!density) {
+    const gradient = ctx.createLinearGradient(start.x, start.y, cx + dx * reach, cy + dy * reach);
+    return { paint: addStops(gradient, stops, space) };
+  }
+  const first = stops[0].at;
+  const span = Math.max(stops[stops.length - 1].at - first, 1e-4);
+  const wide = Math.ceil(clamp(span * reach * 2 * density, 1, 4096));
+  const tile = newCanvas(wide, 1).getContext('2d');
+  const once = stops.map(({ color, at }) => ({ color, at: (at - first) / span }));
+  tile.fillStyle = addStops(tile.createLinearGradient(0, 0, wide, 0), once, space);
+  tile.fillRect(0, 0, wide, 1);
+  const paint = ctx.createPattern(tile.canvas, 'repeat');
+  const k = (span * reach * 2) / wide;
+  const from = first * reach * 2;
+  paint.setTransform(new DOMMatrix([dx * k, dy * k, -dy * k, dx * k, start.x + dx * from, start.y + dy * from]));
+  return { paint };
+};
+
+const radialFill = (ctx, parts, center, { x, y, w, h }, space, repeats) => {
+  const shape = /^(circle|ellipse|closest|farthest|at |[\d.]+(px|%))/.test(parts[0]) ? parts.shift() || '' : '';
+  const size = shape
+    .replace(/at .*$/, '')
+    .replace(/circle|ellipse/g, '')
+    .trim();
+  const near = size.startsWith('closest');
+  const pick = near ? Math.min : Math.max;
+  let rx = pick(Math.abs(center.x - x), Math.abs(x + w - center.x));
+  let ry = pick(Math.abs(center.y - y), Math.abs(y + h - center.y));
+  if (/^[\d.]/.test(size)) {
+    const [across, down = across] = size.split(' ');
+    rx = lengthOf(across, w);
+    ry = lengthOf(down, h);
+  } else if (shape.startsWith('circle')) {
+    rx = ry = size.endsWith('side') ? pick(rx, ry) : Math.hypot(rx, ry);
+  } else if (!size.endsWith('side')) {
+    rx *= Math.SQRT2;
+    ry *= Math.SQRT2;
+  }
+  rx = Math.max(rx, 0.01);
+  const squash = Math.max(ry, 0.01) / rx;
+  let stops = readStops(parts, rx);
+  if (repeats) {
+    const far = Math.max(rx, Math.hypot(w, h / squash));
+    stops = repeatStops(stops.map(({ color, at }) => ({ color, at: (at * rx) / far })));
+    rx = far;
+  }
+  return { paint: addStops(ctx.createRadialGradient(0, 0, 0, 0, 0, rx), stops, space), center, squash };
+};
+
+const readGradient = (ctx, text, box, scale) => {
+  const kind = text.slice(0, text.indexOf('('));
+  const body = text.slice(text.indexOf('(') + 1, -1);
+  const [method = '', , named] = body.match(/^([^,(]*?)\bin ([\w-]+( \w+ hue)?)/) || [];
+  const space = named || (/\b(ok)?(lab|lch)\(|\bcolor\(/.test(body) ? 'oklab' : '');
+  const parts = splitTop(body.slice(method.length));
+  if (method) parts.unshift(...[method.replace(/\bin [\w-]+( \w+ hue)?/, '').trim()].filter(Boolean));
+  const [head] = parts;
+  const repeats = kind.includes('repeating');
+  if (kind.endsWith('linear-gradient')) return linearFill(ctx, parts, box, space, repeats ? scale : 0);
+  const [across, down] = spotOf(head.match(/at ([^,]+)$/)?.[1] || '');
+  const center = { x: box.x + lengthOf(across, box.w), y: box.y + lengthOf(down, box.h) };
+  if (!kind.endsWith('conic-gradient')) return radialFill(ctx, parts, center, box, space, repeats);
+  if (/^(from|at) /.test(head)) parts.shift();
+  const from = px(head.match(/from ([\d.-]+)deg/)?.[1]);
+  const gradient = ctx.createConicGradient(((from - 90) * Math.PI) / 180, center.x, center.y);
+  const stops = readStops(parts, 1);
+  return { paint: addStops(gradient, repeats ? repeatStops(stops) : stops, space) };
+};
+
+const gradientFill = (ctx, text, box, scale) => {
+  try {
+    return readGradient(ctx, text, box, scale);
+  } catch {
+    return null;
+  }
+};
+
+const fillGradient = (ctx, text, box, scale) => {
+  const fill = gradientFill(ctx, text, box, scale);
+  if (!fill) return;
+  const { paint, center = { x: 0, y: 0 }, squash = 1 } = fill;
+  const { x, y, w, h } = box;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.translate(center.x, center.y);
+  ctx.scale(1, squash);
+  ctx.fillStyle = paint;
+  ctx.fillRect(x - center.x, (y - center.y) / squash, w, h / squash);
+  ctx.restore();
+};
+
+const layerSize = (size, photo, w, h) => {
+  const { naturalWidth: nw = 0, naturalHeight: nh = 0 } = photo?.image || {};
+  const ratio = nw && nh ? nw / nh : w / h;
+  if (size === 'cover' || size === 'contain') {
+    if (!photo) return [w, h];
+    const wide = w / h > ratio === (size === 'cover') ? w : h * ratio;
+    return [wide, wide / ratio];
+  }
+  const [across, down = 'auto'] = splitTop(size, ' ');
+  const wide = across === 'auto' ? w : lengthOf(across, w);
+  const tall = down === 'auto' ? h : lengthOf(down, h);
+  if (!photo || (across !== 'auto' && down !== 'auto')) return [wide, tall];
+  if (across === 'auto' && down === 'auto') return [nw || w, nh || h];
+  return across === 'auto' ? [tall * ratio, tall] : [wide, wide / ratio];
+};
+
+const paintLayers = (ctx, style, home, area, scale, view) => {
+  const layers = splitTop(style.backgroundImage);
+  const pick = (value, i) => {
+    const list = splitTop(value || '');
+    return list[i % list.length] || '';
+  };
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const layer = layers[i];
+    const url = layer.match(/^url\("?([\s\S]*?)"?\)$/)?.[1].replace(/\\(.)/g, '$1');
+    if (!url && !layer.includes('gradient(')) continue;
+    const photo = url ? fetchPhoto(url) : null;
+    if (photo && !photo.ready) continue;
+    const frame = view && pick(style.backgroundAttachment, i) === 'fixed' ? view : home;
+    const [tw, th] = layerSize(pick(style.backgroundSize, i), photo, frame.w, frame.h);
+    if (tw < 0.5 || th < 0.5) continue;
+    const [across, down] = spotOf(pick(style.backgroundPosition, i));
+    const x = frame.x + lengthOf(across, frame.w - tw);
+    const y = frame.y + lengthOf(down, frame.h - th);
+    const draw = (to, left, top) => {
+      if (photo) to.drawImage(photo.image, left, top, tw, th);
+      else fillGradient(to, layer, { x: left, y: top, w: tw, h: th }, scale);
+    };
+    const repeat = pick(style.backgroundRepeat, i);
+    if (repeat === 'no-repeat' || holds({ x, y, w: tw, h: th }, area)) {
+      draw(ctx, x, y);
+      continue;
+    }
+    const row = repeat === 'repeat-x';
+    const column = repeat === 'repeat-y';
+    const tile = newCanvas(Math.max(1, Math.round(tw * scale)), Math.max(1, Math.round(th * scale)));
+    const tiled = tile.getContext('2d');
+    tiled.scale(tile.width / tw, tile.height / th);
+    draw(tiled, 0, 0);
+    const pattern = ctx.createPattern(tile, 'repeat');
+    pattern.setTransform(new DOMMatrix([tw / tile.width, 0, 0, th / tile.height, x, y]));
+    ctx.fillStyle = pattern;
+    ctx.fillRect(column ? x : area.x, row ? y : area.y, column ? tw : area.w, row ? th : area.h);
+  }
+};
+
+const cornersOf = (style, w, h, inset = 0) =>
+  CORNERS.map(name => {
+    const [across, down = across] = (style[name] || '0px').split(' ');
+    return { x: Math.max(0, lengthOf(across, w) - inset), y: Math.max(0, lengthOf(down, h) - inset) };
+  });
+
+const roundPath = (to, x, y, w, h, radii) => {
+  if ('roundRect' in to && radii.some(radius => radius.x > 0)) to.roundRect(x, y, w, h, radii);
+  else to.rect(x, y, w, h);
+};
+
+const borderOf = style =>
+  SIDES.map(side => (style[`border${side}Style`] === 'none' ? 0 : px(style[`border${side}Width`])));
+
+const innerPath = (style, w, h) => {
+  const [top, right, bottom, left] = borderOf(style);
+  const path = new Path2D();
+  roundPath(path, left, top, w - left - right, h - top - bottom, cornersOf(style, w, h, Math.max(top, left)));
+  return path;
+};
+
+const ringPath = (style, w, h) => {
+  const [top, right, bottom, left] = SIDES.map(side => px(style[`border${side}Width`]) + px(style[`padding${side}`]));
+  const path = new Path2D();
+  path.rect(0, 0, w, h);
+  roundPath(path, left, top, w - left - right, h - top - bottom, cornersOf(style, w, h, Math.max(top, left)));
+  return path;
+};
+
+const clipPathOf = (value, w, h) => {
+  const kind = value.slice(0, value.indexOf('('));
+  const body = value.slice(value.indexOf('(') + 1, value.lastIndexOf(')'));
+  const rule = /^\s*evenodd/.test(body) ? 'evenodd' : 'nonzero';
+  if (kind === 'path') return { path: new Path2D(body.slice(body.indexOf('"') + 1, body.lastIndexOf('"'))), rule };
+  const path = new Path2D();
+  if (kind === 'polygon') {
+    for (const point of splitTop(body)) {
+      const [x, y] = splitTop(point, ' ');
+      if (y) path.lineTo(lengthOf(x, w), lengthOf(y, h));
+    }
+    path.closePath();
+  } else if (kind === 'inset') {
+    const [edges, round = '0px'] = body.split(' round ');
+    const [top, right = top, bottom = top, left = right] = splitTop(edges, ' ');
+    const x = lengthOf(left, w);
+    const y = lengthOf(top, h);
+    const radius = lengthOf(splitTop(round, ' ')[0], Math.min(w, h));
+    const wide = Math.max(0, w - x - lengthOf(right, w));
+    const tall = Math.max(0, h - y - lengthOf(bottom, h));
+    roundPath(path, x, y, wide, tall, Array(4).fill({ x: radius, y: radius }));
+  } else {
+    const [size, at = ''] = body.split('at ');
+    const [across, down] = spotOf(at);
+    const cx = lengthOf(across, w);
+    const cy = lengthOf(down, h);
+    const near = [Math.min(cx, w - cx), Math.min(cy, h - cy)];
+    const sizes = splitTop(size, ' ');
+    const [rx, ry = rx] = (sizes.length ? sizes : ['']).map((part, i) => {
+      const given = /^(calc|[\d.])/.test(part);
+      if (kind === 'circle') return given ? lengthOf(part, Math.hypot(w, h) / Math.SQRT2) : Math.min(...near);
+      return given ? lengthOf(part, i ? h : w) : near[i];
+    });
+    path.ellipse(cx, cy, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2);
+  }
+  return { path, rule };
+};
+
+const SAME = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const GRAY = [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722];
+const SEPIA = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131];
+const SPIN = [-0.213, -0.715, 0.928, 0.143, 0.14, -0.283, -0.787, 0.715, 0.072];
+
+const TONES = {
+  brightness: value => [SAME.map(k => k * value)],
+  contrast: value => [SAME.map(k => k * value), (1 - value) / 2],
+  invert: value => [SAME.map(k => k * (1 - 2 * value)), value],
+  saturate: value => [SAME.map((k, i) => mix(GRAY[i], k, value))],
+  grayscale: value => [SAME.map((k, i) => mix(k, GRAY[i], value))],
+  sepia: value => [SAME.map((k, i) => mix(k, SEPIA[i], value))],
+  'hue-rotate': value => {
+    const angle = (value * Math.PI) / 180;
+    return [GRAY.map((k, i) => k + Math.cos(angle) * (SAME[i] - k) + Math.sin(angle) * SPIN[i])];
+  }
+};
+
+const readTone = filter => {
+  const tone = { blur: 0, matrix: SAME, shift: 0, alpha: 1, shadows: [] };
+  for (const part of splitTop(filter, ' ')) {
+    const name = part.slice(0, part.indexOf('('));
+    const body = part.slice(part.indexOf('(') + 1, -1);
+    const value = lengthOf(body, 1);
+    if (name === 'blur') tone.blur = Math.hypot(tone.blur, value);
+    else if (name === 'drop-shadow') tone.shadows.push(body);
+    else if (name === 'opacity') tone.alpha *= value;
+    const [m, shift = 0] = TONES[name]?.(value) || [];
+    if (!m) continue;
+    const before = tone.matrix;
+    tone.matrix = m.map((_, i) => {
+      const row = i - (i % 3);
+      return m[row] * before[i % 3] + m[row + 1] * before[(i % 3) + 3] + m[row + 2] * before[(i % 3) + 6];
+    });
+    tone.shift = tone.shift * (m[0] + m[1] + m[2]) + shift;
+  }
+  return tone;
+};
+
+const shadowsOf = value =>
+  splitTop(value).map(shadow => {
+    const parts = splitTop(shadow, ' ');
+    const [x = 0, y = 0, blur = 0, spread = 0] = parts.filter(part => LENGTH.test(part)).map(px);
+    const color = parts.find(part => !LENGTH.test(part) && part !== 'inset');
+    return { x, y, blur, spread, color: color || '', inset: parts.includes('inset') };
+  });
+
+const shadowReach = style => {
+  if (style.boxShadow === 'none') return 1;
+  return Math.max(
+    1,
+    ...shadowsOf(style.boxShadow).map(({ x, y, blur, spread }) => Math.abs(x) + Math.abs(y) + blur + Math.abs(spread))
+  );
+};
+
+const castShadow = (ctx, color, blur, x, y) => {
+  const { a, b, c, d } = ctx.getTransform();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur * Math.sqrt(Math.abs(a * d - b * c));
+  ctx.shadowOffsetX = a * x + c * y;
+  ctx.shadowOffsetY = b * x + d * y;
+};
+
+const traceShadows = (ctx, style, w, h, radii) => {
+  for (const { x, y, blur, spread, color, inset } of shadowsOf(style.boxShadow).reverse()) {
+    if (inset || isClear(color) || (!blur && !spread && !x && !y)) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-4000, -4000, w + 8000, h + 8000);
+    roundPath(ctx, 0, 0, w, h, radii);
+    ctx.clip('evenodd');
+    castShadow(ctx, color, blur, x + 12000, y);
+    const wider = radii.map(radius => ({
+      x: radius.x && Math.max(0, radius.x + spread),
+      y: radius.y && Math.max(0, radius.y + spread)
+    }));
+    ctx.beginPath();
+    roundPath(ctx, -12000 - spread, -spread, w + spread * 2, h + spread * 2, wider);
+    ctx.fill();
+    ctx.restore();
+  }
+};
+
+const paintInsets = (ctx, style, w, h) => {
+  const [top, right, bottom, left] = borderOf(style);
+  const radii = cornersOf(style, w, h, Math.max(top, left));
+  for (const { x, y, blur, spread, color, inset } of shadowsOf(style.boxShadow).reverse()) {
+    if (!inset || isClear(color)) continue;
+    const thin = radii.map(radius => ({ x: Math.max(0, radius.x - spread), y: Math.max(0, radius.y - spread) }));
+    const [wide, tall] = [w - left - right - spread * 2, h - top - bottom - spread * 2];
+    ctx.save();
+    ctx.clip(innerPath(style, w, h));
+    castShadow(ctx, color, blur, x + 12000, y);
+    ctx.beginPath();
+    ctx.rect(-16000, -4000, w + 8000, h + 8000);
+    if (wide > 0 && tall > 0) roundPath(ctx, left + spread - 12000, top + spread, wide, tall, thin);
+    ctx.fill('evenodd');
+    ctx.restore();
+  }
+};
+
+const casts = new Map();
+
+const castOf = (key, w, h, scale, paint) => {
+  const known = casts.get(key);
+  const wide = Math.ceil(w * scale);
+  const tall = Math.ceil(h * scale);
+  if (known === undefined && wide * tall < 6e5) casts.set(key, null);
+  if (casts.size > 16) casts.delete(casts.keys().next().value);
+  if (known !== null) return known;
+  const ctx = newCanvas(wide, tall).getContext('2d');
+  ctx.scale(scale, scale);
+  paint(ctx);
+  casts.set(key, ctx.canvas);
+  return ctx.canvas;
+};
+
+const paintShadows = (ctx, style, w, h, radii) => {
+  if (shadowsOf(style.boxShadow).every(({ inset, color }) => inset || isClear(color))) return;
+  const { a, b, c, d } = ctx.getTransform();
+  const scale = Math.sqrt(Math.abs(a * d - b * c));
+  const pad = Math.ceil(shadowReach(style));
+  const corners = radii.map(({ x, y }) => `${x} ${y}`).join();
+  const key = [style.boxShadow, corners, w.toFixed(2), h.toFixed(2), scale.toFixed(3)].join('|');
+  const cast = castOf(key, w + pad * 2, h + pad * 2, scale, to => {
+    to.translate(pad, pad);
+    traceShadows(to, style, w, h, radii);
+  });
+  if (cast) ctx.drawImage(cast, -pad, -pad, cast.width / scale, cast.height / scale);
+  else traceShadows(ctx, style, w, h, radii);
+};
+
+const paintBorder = (ctx, style, w, h, radii) => {
+  const [top, right, bottom, left] = borderOf(style);
+  if (!(top || right || bottom || left)) return;
+  if (top === right && top === bottom && top === left && style.borderTopColor === style.borderBottomColor) {
+    if (isClear(style.borderTopColor)) return;
+    ctx.beginPath();
+    if (/dashed|dotted/.test(style.borderTopStyle)) {
+      const dot = style.borderTopStyle === 'dotted';
+      ctx.save();
+      Object.assign(ctx, { lineWidth: top, lineCap: dot ? 'round' : 'butt', strokeStyle: style.borderTopColor });
+      ctx.setLineDash(dot ? [0.01, top * 2] : [top * 2, top * 2]);
+      roundPath(ctx, top / 2, top / 2, w - top, h - top, cornersOf(style, w, h, top / 2));
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    roundPath(ctx, 0, 0, w, h, radii);
+    roundPath(ctx, top, top, w - top * 2, h - top * 2, cornersOf(style, w, h, top));
+    ctx.fillStyle = style.borderTopColor;
+    ctx.fill('evenodd');
+    return;
+  }
+  const edge = (color, x, y, wide, tall) => {
+    if (!wide || !tall || isClear(color)) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, wide, tall);
+  };
+  edge(style.borderTopColor, 0, 0, w, top);
+  edge(style.borderBottomColor, 0, h - bottom, w, bottom);
+  edge(style.borderLeftColor, 0, 0, left, h);
+  edge(style.borderRightColor, w - right, 0, right, h);
+};
+
+const ringOf = ({ outlineStyle, outlineWidth }) => (/^(none|auto)?$/.test(outlineStyle || '') ? 0 : px(outlineWidth));
+
+const paintOutline = (ctx, style, w, h, radii) => {
+  const width = ringOf(style);
+  if (!width || isClear(style.outlineColor)) return;
+  const gap = px(style.outlineOffset);
+  const trace = by => {
+    const wider = radii.map(({ x, y }) => ({ x: x && Math.max(0, x + by), y: y && Math.max(0, y + by) }));
+    roundPath(ctx, -by, -by, w + by * 2, h + by * 2, wider);
+  };
+  ctx.beginPath();
+  trace(gap + width);
+  trace(gap);
+  ctx.fillStyle = style.outlineColor;
+  ctx.fill('evenodd');
+};
+
+const paintBox = (ctx, style, w, h, scale, { source = null, view = undefined, bare = clipsText(style) } = {}) => {
+  const radii = cornersOf(style, w, h);
+  const image = style.backgroundImage !== 'none' && !bare;
+  if (style.boxShadow !== 'none') paintShadows(ctx, style, w, h, radii);
+  if (!isClear(style.backgroundColor) && !bare) {
+    ctx.beginPath();
+    roundPath(ctx, 0, 0, w, h, radii);
+    ctx.fillStyle = style.backgroundColor;
+    ctx.fill();
+  }
+  if (image || source) {
+    const [top, right, bottom, left] = borderOf(style);
+    ctx.save();
+    ctx.beginPath();
+    roundPath(ctx, 0, 0, w, h, radii);
+    ctx.clip();
+    if (image) {
+      const home = { x: left, y: top, w: w - left - right, h: h - top - bottom };
+      paintLayers(ctx, style, home, { x: 0, y: 0, w, h }, scale, view);
+    }
+    if (source) {
+      const x = left + px(style.paddingLeft);
+      const y = top + px(style.paddingTop);
+      const wide = w - x - right - px(style.paddingRight);
+      const tall = h - y - bottom - px(style.paddingBottom);
+      drawFitted(ctx, source, style, { x, y, w: wide, h: tall });
+    }
+    ctx.restore();
+  }
+  if (style.boxShadow.includes('inset')) paintInsets(ctx, style, w, h);
+  paintBorder(ctx, style, w, h, radii);
+  paintOutline(ctx, style, w, h, radii);
+};
+
+const applyTone = (ctx, tone, scale) => {
+  if (!tone.blur && tone.alpha === 1 && tone.matrix === SAME) return;
+  const { width, height } = ctx.canvas;
+  const done = engine.stage.tone(ctx.canvas,

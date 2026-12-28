@@ -1126,42 +1126,52 @@ h4 {
 .mb-liquid-pill-glass {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(246, 249, 255, 0.56) 52%,
-    rgba(240, 245, 255, 0.66) 100%
+    rgba(96, 126, 162, 0.80) 0%,
+    rgba(72, 104, 142, 0.82) 52%,
+    rgba(62, 92, 128, 0.86) 100%
   );
-  backdrop-filter: blur(20px) saturate(185%) brightness(1.04);
-  -webkit-backdrop-filter: blur(20px) saturate(185%) brightness(1.04);
+  backdrop-filter: blur(22px) saturate(150%) brightness(0.98);
+  -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(0.98);
 }
 
 .dark .mb-liquid-pill-glass {
   background: linear-gradient(
     180deg,
-    rgba(22, 38, 66, 0.74) 0%,
-    rgba(13, 25, 45, 0.62) 52%,
-    rgba(11, 21, 40, 0.76) 100%
+    rgba(74, 104, 140, 0.78) 0%,
+    rgba(50, 78, 112, 0.80) 52%,
+    rgba(40, 66, 98, 0.86) 100%
   );
-  backdrop-filter: blur(22px) saturate(175%) brightness(1.02);
-  -webkit-backdrop-filter: blur(22px) saturate(175%) brightness(1.02);
+  backdrop-filter: blur(22px) saturate(150%) brightness(0.98);
+  -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(0.98);
+}
+
+/* Calm flat active pill at rest — exact match to reference screenshot (#2B5182) */
+.mb-liquid-rest-pill {
+  background: rgba(43, 81, 130, 0.90);
+}
+
+.dark .mb-liquid-rest-pill {
+  background: rgba(38, 74, 122, 0.92);
 }
 
 .mb-liquid-lens-shell {
   background:
     radial-gradient(
-      ellipse 80% 60% at 50% 44%,
-      rgba(17, 36, 64, 0.055) 0%,
-      rgba(225, 238, 255, 0.14) 70%,
-      rgba(255, 255, 255, 0.42) 100%
+      ellipse 78% 58% at 50% 42%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(218, 234, 255, 0.16) 72%,
+      rgba(255, 255, 255, 0.44) 100%
     );
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.94),
-    inset 0 -2px 4px rgba(108, 148, 240, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
-    0 3px 10px rgba(20, 40, 90, 0.10),
-    0 1px 2px rgba(20, 40, 90, 0.06);
-  backdrop-filter: blur(1.4px) saturate(135%);
-  -webkit-backdrop-filter: blur(1.4px) saturate(135%);
-  transition: background 180ms ease-out, box-shadow 180ms ease-out;
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2.5px 6px rgba(69, 175, 255, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.82),
+    0 10px 22px rgba(15, 32, 68, 0.24),
+    0 2px 5px rgba(15, 32, 68, 0.14);
+  backdrop-filter: blur(1.4px) saturate(145%);
+  -webkit-backdrop-filter: blur(1.4px) saturate(145%);
+  opacity: var(--glass-lift, 0);
+  transition: opacity 140ms ease-out;
 }
 
 .mb-liquid-lens-shell[data-lifted='1'] {
@@ -1169,30 +1179,30 @@ h4 {
     radial-gradient(
       ellipse 78% 58% at 50% 42%,
       rgba(255, 255, 255, 0.02) 0%,
-      rgba(218, 234, 255, 0.16) 72%,
-      rgba(255, 255, 255, 0.48) 100%
+      rgba(218, 234, 255, 0.18) 72%,
+      rgba(255, 255, 255, 0.50) 100%
     );
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.98),
-    inset 0 -2.5px 6px rgba(90, 140, 255, 0.32),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.85),
-    0 10px 22px rgba(20, 40, 100, 0.18),
-    0 2px 5px rgba(20, 40, 100, 0.10);
+    inset 0 -2.5px 6px rgba(69, 190, 255, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.88),
+    0 12px 24px rgba(14, 30, 68, 0.28),
+    0 2px 6px rgba(14, 30, 68, 0.16);
 }
 
 .dark .mb-liquid-lens-shell {
   background:
     radial-gradient(
-      ellipse 80% 60% at 50% 44%,
-      rgba(255, 255, 255, 0.06) 0%,
-      rgba(120, 165, 255, 0.12) 72%,
-      rgba(220, 236, 255, 0.24) 100%
+      ellipse 78% 58% at 50% 42%,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(130, 185, 255, 0.16) 72%,
+      rgba(230, 242, 255, 0.30) 100%
     );
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.46),
-    inset 0 -2px 5px rgba(72, 128, 255, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
-    0 6px 14px rgba(0, 0, 0, 0.34);
+    inset 0 2px 3px rgba(255, 255, 255, 0.64),
+    inset 0 -2.5px 7px rgba(69, 190, 255, 0.30),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    0 12px 24px rgba(0, 0, 0, 0.48);
 }
 
 .dark .mb-liquid-lens-shell[data-lifted='1'] {
@@ -1200,14 +1210,14 @@ h4 {
     radial-gradient(
       ellipse 78% 58% at 50% 42%,
       rgba(255, 255, 255, 0.02) 0%,
-      rgba(130, 175, 255, 0.16) 72%,
-      rgba(230, 242, 255, 0.32) 100%
+      rgba(135, 195, 255, 0.18) 72%,
+      rgba(235, 246, 255, 0.36) 100%
     );
   box-shadow:
-    inset 0 2px 3px rgba(255, 255, 255, 0.62),
-    inset 0 -2.5px 7px rgba(85, 145, 255, 0.30),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.38),
-    0 12px 24px rgba(0, 0, 0, 0.48);
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -2.5px 7px rgba(72, 198, 255, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.48),
+    0 14px 26px rgba(0, 0, 0, 0.54);
 }
 
 /* Prismatic thin-film outer rim strictly confined to the curved edge */
@@ -1231,6 +1241,7 @@ h4 {
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   padding: 1.5px;
+  opacity: var(--glass-lift, 0);
 }
 
 /* Frosted optical rim ring leaving the center crystal clear */
@@ -1249,6 +1260,7 @@ h4 {
     rgba(0, 0, 0, 0.35) 72%,
     rgba(0, 0, 0, 0.95) 100%
   );
+  opacity: var(--glass-lift, 0);
 }
 
 /* Curved glossy top specular crescent reflection */
@@ -1259,13 +1271,14 @@ h4 {
     rgba(255, 255, 255, 0.34) 48%,
     rgba(255, 255, 255, 0) 100%
   );
+  opacity: var(--glass-lift, 0);
 }
 
 .dark .mb-liquid-lens-specular {
   background: radial-gradient(
     ellipse 74% 38% at 50% 10%,
-    rgba(255, 255, 255, 0.42) 0%,
-    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0.14) 48%,
     rgba(255, 255, 255, 0) 100%
   );
 }
@@ -1274,10 +1287,11 @@ h4 {
 .mb-liquid-lens-caustic {
   background: radial-gradient(
     ellipse 64% 28% at 50% 94%,
-    rgba(190, 222, 255, 0.56) 0%,
-    rgba(255, 240, 210, 0.20) 52%,
+    rgba(110, 215, 255, 0.56) 0%,
+    rgba(255, 240, 210, 0.18) 52%,
     rgba(255, 255, 255, 0) 100%
   );
+  opacity: var(--glass-lift, 0);
 }
 
 .mb-liquid-center-btn {

@@ -178,24 +178,23 @@ export function PublicFooter() {
               </ul>
             </nav>
 
-            {/* Column 3: সহযোগিতা করুন (QR Code + Buy Me a Coffee clipboard copy button) */}
-            <div className="flex min-w-0 items-center justify-between gap-1.5 pl-[6px] sm:gap-3 sm:pl-4">
-              <div className="min-w-0 flex-1">
-                <h3 className="flex items-center gap-1 text-[10px] font-semibold leading-[1.2] text-white min-[390px]:text-[11px] sm:gap-1.5 sm:text-[12.5px]">
-                  <Heart
-                    className="h-[11px] w-[11px] shrink-0 text-[#F87171] min-[390px]:h-[12px] min-[390px]:w-[12px] sm:h-[13.5px] sm:w-[13.5px]"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">সহযোগিতা করুন</span>
-                </h3>
-                <p className="mt-[2px] text-[9px] leading-[1.25] text-[#CBD5E1] min-[390px]:text-[9.5px] sm:mt-1 sm:max-w-[26ch] sm:text-[11px] sm:leading-[1.35]">
-                  মোবাইল বই ভালো লাগলে, পাঠাগারটি সচল রাখতে পাশে থাকুন।
-                </p>
-              </div>
+            {/* Column 3: সহযোগিতা করুন (Heading aligned level with adjacent columns, stacked compactly) */}
+            <div className="flex min-w-0 flex-col items-start pl-[6px] sm:pl-4">
+              <h3 className="flex items-center gap-1 text-[11.5px] font-semibold leading-[16px] text-white min-[390px]:text-[12.5px] sm:gap-1.5 sm:text-[13px]">
+                <Heart
+                  className="h-[11.5px] w-[11.5px] shrink-0 text-[#F87171] min-[390px]:h-[12.5px] min-[390px]:w-[12.5px] sm:h-[13.5px] sm:w-[13.5px]"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <span className="truncate">সহযোগিতা করুন</span>
+              </h3>
 
-              <div className="flex shrink-0 flex-col items-center gap-[3px] sm:gap-1">
-                <div className="flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[3px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[62px] min-[390px]:w-[62px] sm:h-[64px] sm:w-[64px] sm:rounded-[5px]">
+              <p className="mt-[2px] text-[8.5px] leading-[1.24] text-[#CBD5E1] min-[390px]:text-[9px] sm:max-w-[44ch] sm:text-[9.5px] sm:leading-[1.28]">
+                প্রিয় পাঠক, মোবাইল বইয়ের কোনো বই আপনাকে আনন্দ দিলে বা উপকারে এলে, চাইলে অনুদান দিতে পারেন। আপনাদের সহযোগিতা এই সাইট সচল রাখতে সহায়তা করবে।
+              </p>
+
+              <div className="mt-[4px] flex flex-col items-center gap-[3px] sm:mt-[5px]">
+                <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[2.5px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[56px] min-[390px]:w-[56px] sm:h-[58px] sm:w-[58px] sm:rounded-[5px] sm:p-[3px]">
                   <img
                     src={DONATION_QR_SRC}
                     alt="মোবাইল বই সহযোগিতা UPI QR কোড"
@@ -212,10 +211,10 @@ export function PublicFooter() {
                   type="button"
                   onClick={() => void handleCopyUpi()}
                   aria-label="Buy Me a Coffee — UPI ID কপি করুন"
-                  className="inline-flex items-center gap-[3px] rounded-[6px] border border-[#F5C563]/85 bg-[#172C47]/90 px-[5px] py-[3px] text-[8.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.96] min-[390px]:gap-1 min-[390px]:px-1.5 min-[390px]:text-[9px] sm:rounded-[7px] sm:px-2 sm:py-[4px] sm:text-[10.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
+                  className="inline-flex items-center gap-[3px] rounded-[6px] border border-[#F5C563]/85 bg-[#172C47]/90 px-[5px] py-[3px] text-[8.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] transition-all duration-150 hover:border-[#F5C563] hover:bg-[#F5C563]/15 active:scale-[0.96] min-[390px]:gap-1 min-[390px]:px-1.5 min-[390px]:text-[9px] sm:rounded-[7px] sm:px-2 sm:py-[4px] sm:text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
                 >
                   <Coffee
-                    className="h-[9.5px] w-[9.5px] shrink-0 text-[#F5C563] min-[390px]:h-[10.5px] min-[390px]:w-[10.5px] sm:h-[12px] sm:w-[12px]"
+                    className="h-[9.5px] w-[9.5px] shrink-0 text-[#F5C563] min-[390px]:h-[10.5px] min-[390px]:w-[10.5px] sm:h-[11.5px] sm:w-[11.5px]"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />
@@ -316,7 +315,7 @@ export function PublicFooter() {
                   UPI ID কপি হয়েছে!
                 </p>
                 <p className="mt-0.5 text-[11px] leading-[1.38] text-[#CBD5E1]">
-                  আপনার পছন্দের UPI অ্যাপ খুলে UPI ID পেস্ট করে মোবাইল বইকে সহযোগিতা করুন।
+                  আপনার পছন্দের UPI অ্যাপ থেকে অনুদান দিয়ে আমাদের সহযোগিতা করুন।
                 </p>
               </div>
             </>

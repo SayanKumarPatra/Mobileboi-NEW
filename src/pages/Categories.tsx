@@ -147,34 +147,8 @@ export function Categories() {
           </h1>
         </div>
 
-        {/* Slim Official Banner — 65:12 (390×72 on 390px viewport), rounded top corners only, seamless 12px bottom fade */}
-        <div className="relative m-0 aspect-[65/12] w-full overflow-hidden rounded-t-[16px] rounded-b-none bg-[#002855]">
-          <picture className="block h-full w-full">
-            <source
-              srcSet="/assets/aistudio/categories-banner-780.webp 780w, /assets/aistudio/categories-banner.webp 1170w"
-              sizes="(max-width: 680px) 100vw, 680px"
-              type="image/webp"
-            />
-            <img
-              src="/assets/aistudio/categories-banner.webp"
-              alt="বিষয়ভিত্তিক বই — আপনার পছন্দের বিষয় বেছে বই পড়ুন"
-              width={1170}
-              height={216}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              draggable={false}
-              className="block h-full w-full select-none object-cover object-right"
-            />
-          </picture>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-[#F5F7FA] to-transparent dark:from-[#0B1526]"
-          />
-        </div>
-
         {/* Clean Category Search Bar (no filter icon or filter button) */}
-        <div className="mx-4 mt-3">
+        <div className="mx-4 mt-2">
           <div className="flex h-[46px] items-center rounded-[24px] border border-[#E2E8F0] bg-[#FFFFFF] px-[14px] focus-within:border-[#12263D]/35 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#F4C542]/50">
             <Search
               className="h-5 w-5 shrink-0 text-[#64748B] dark:text-[#94A3B8]"

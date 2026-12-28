@@ -37,6 +37,7 @@ import {
   isValidPdfSource,
   RTDB_PDF_POINTER_PREFIX,
 } from '../utils/mediaUpload.ts';
+import { bookMatchesAuthor } from '../utils/authors.ts';
 import { classifyBookCategory, getSubjectCategoryById } from '../utils/categories.ts';
 import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
 import { recordBookDownload } from './analytics.ts';
@@ -211,7 +212,25 @@ function normalizeBook(key: string, data: Record<string, unknown>): Book {
     slug,
     title: typeof data.title === 'string' ? data.title : 'শিরোনামহীন বই',
     author: typeof data.author === 'string' ? data.author : 'অজ্ঞাত লেখক',
+    ...(typeof data.authorId === 'string' && data.authorId.trim()
+      ? { authorId: data.authorId.trim() }
+      : {}),
+    ...(() => {
+      const candidate =
+        (typeof data.authorImage === 'string' && data.authorImage.trim()) ||
+        (typeof data.authorPhoto === 'string' && data.authorPhoto.trim()) ||
+        (typeof data.authorAvatar === 'string' && data.authorAvatar.trim()) ||
+        '';
+      return candidate ? { authorImage: candidate } : {};
+    })(),
     authorBio: typeof data.authorBio === 'string' ? data.authorBio : '',
+    ...(Array.isArray(data.authorAliases)
+      ? {
+          authorAliases: data.authorAliases.filter(
+            (a): a is string => typeof a === 'string' && Boolean(a.trim())
+          ),
+        }
+      : {}),
     description: typeof data.description === 'string' ? data.description : '',
     ...(typeof data.category === 'string' && data.category.trim()
       ? { category: data.category.trim() }
@@ -660,6 +679,8 @@ export function subscribePublishedBooks(
 export async function fetchPublicBooks(params: {
   q?: string;
   category?: string;
+  author?: string;
+  authorId?: string;
   sort?: SortOrder;
   featured?: boolean;
   popular?: boolean;
@@ -669,6 +690,8 @@ export async function fetchPublicBooks(params: {
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, params.limit ?? 12));
   const search = (params.q ?? '').trim().toLowerCase();
+  const authorName = (params.author ?? '').trim();
+  const authorId = (params.authorId ?? '').trim() || undefined;
   const categoryDef = getSubjectCategoryById(params.category);
   const sort = params.sort ?? 'latest';
 
@@ -691,6 +714,9 @@ export async function fetchPublicBooks(params: {
   if (params.popular) items = items.filter((b) => b.isPopular || b.isFeatured);
   if (categoryDef) {
     items = items.filter((b) => classifyBookCategory(b) === categoryDef.id);
+  }
+  if (authorName || authorId) {
+    items = items.filter((b) => bookMatchesAuthor(b, authorName, authorId));
   }
 
   if (search) {

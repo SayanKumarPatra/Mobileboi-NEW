@@ -8,7 +8,10 @@ export interface Book {
   slug: string;
   title: string;
   author: string;
+  authorId?: string;
+  authorImage?: string;
   authorBio?: string;
+  authorAliases?: string[];
   description: string;
   category?: string;
   coverKey: string;

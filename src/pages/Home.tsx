@@ -12,8 +12,6 @@ import {
   MoreHorizontal,
   RefreshCw,
   TrendingUp,
-  UsersRound,
-  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -132,7 +130,6 @@ export function Home() {
   const [homeData, setHomeData] = useState<HomeDataResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [authorsOpen, setAuthorsOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -188,6 +185,15 @@ export function Home() {
       // ignore storage errors
     }
     navigate('/categories');
+  };
+
+  const navigateToAuthors = () => {
+    try {
+      sessionStorage.setItem(HOME_SCROLL_STORAGE_KEY, String(Math.round(window.scrollY)));
+    } catch {
+      // ignore storage errors
+    }
+    navigate('/authors');
   };
 
   const handleSearch = (query: string) => {
@@ -295,7 +301,7 @@ export function Home() {
         label: 'লেখক',
         iconSrc: '/assets/aistudio/Glossy_Blue_Author_Quill_Icon_23416037.png',
         iconWebpSrc: '/assets/aistudio/icon-authors.webp',
-        onClick: () => setAuthorsOpen(true),
+        onClick: navigateToAuthors,
       });
     }
     if (homeData.popularBooks.length > 0) {
@@ -720,54 +726,6 @@ export function Home() {
           )}
         </div>
       </div>
-
-      {/* Real Authors Bottom Sheet / Dialog (derived exclusively from loaded DB books) */}
-      {authorsOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="লেখক তালিকা"
-          onClick={() => setAuthorsOpen(false)}
-        >
-          <div
-            className="animate-sheet-up max-h-[75vh] w-full max-w-md overflow-y-auto rounded-t-[20px] border border-[#E2E8F0] bg-white p-5 pb-7 text-[#101828] shadow-2xl sm:rounded-[18px] sm:pb-5 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#CBD5E1] sm:hidden dark:bg-[#334E73]" />
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3 dark:border-[#24395A]">
-              <h2 className="flex items-center gap-2 text-[17px] font-bold">
-                <UsersRound className="h-[19px] w-[19px] text-[#112440] dark:text-[#F4C542]" strokeWidth={1.9} />
-                <span>লেখক তালিকা</span>
-              </h2>
-              <button
-                type="button"
-                onClick={() => setAuthorsOpen(false)}
-                aria-label="বন্ধ করুন"
-                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[12px] text-[#64748B] transition-colors hover:bg-[#F5F7FA] hover:text-[#101828] active:scale-[0.97] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <X className="h-5 w-5" strokeWidth={1.9} />
-              </button>
-            </div>
-            <ul className="mt-3 divide-y divide-[#E2E8F0] dark:divide-[#24395A]">
-              {uniqueAuthors.map((author) => (
-                <li key={author.name}>
-                  <Link
-                    to={`/explore?q=${encodeURIComponent(author.name)}`}
-                    onClick={() => setAuthorsOpen(false)}
-                    className="flex min-h-[48px] items-center justify-between gap-3 px-1.5 py-2.5 text-[14px] font-medium text-[#101828] transition-colors hover:text-[#233C5E] dark:text-white dark:hover:text-[#F4C542]"
-                  >
-                    <span className="truncate">{author.name}</span>
-                    <span className="shrink-0 text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                      {toBengaliNumber(author.count)}টি বই
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

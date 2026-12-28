@@ -16,6 +16,7 @@ const AllBooks = lazy(() => import('./pages/AllBooks.tsx').then((m) => ({ defaul
 const Categories = lazy(() =>
   import('./pages/Categories.tsx').then((m) => ({ default: m.Categories }))
 );
+const Authors = lazy(() => import('./pages/Authors.tsx').then((m) => ({ default: m.Authors })));
 const BookDetails = lazy(() =>
   import('./pages/BookDetails.tsx').then((m) => ({ default: m.BookDetails }))
 );
@@ -120,6 +121,7 @@ function AppRouter() {
               <Route path="/" element={<HomeEntry />} />
               <Route path="/explore" element={<AllBooks />} />
               <Route path="/categories" element={<Categories />} />
+              <Route path="/authors" element={<Authors />} />
               <Route path="/books" element={<AllBooks />} />
               <Route path="/book/:slug" element={<BookDetails />} />
               <Route path="/library" element={<Library />} />

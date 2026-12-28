@@ -18,6 +18,8 @@ export function AllBooks() {
 
   const initialQuery = searchParams.get('q') ?? '';
   const initialCategory = searchParams.get('category') ?? '';
+  const initialAuthor = searchParams.get('author') ?? '';
+  const initialAuthorId = searchParams.get('authorId') ?? '';
   const rawSort = searchParams.get('sort');
   const initialSort: SortOrder =
     rawSort === 'oldest' ? 'oldest' : rawSort === 'popular' ? 'popular' : 'latest';
@@ -25,6 +27,8 @@ export function AllBooks() {
   const [inputQuery, setInputQuery] = useState(initialQuery);
   const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const [activeAuthor, setActiveAuthor] = useState(initialAuthor);
+  const [activeAuthorId, setActiveAuthorId] = useState(initialAuthorId);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const [books, setBooks] = useState<Book[]>([]);
   const [total, setTotal] = useState(0);
@@ -46,6 +50,8 @@ export function AllBooks() {
     async (
       query: string,
       category: string,
+      author: string,
+      authorId: string,
       sort: SortOrder,
       targetPage: number,
       append: boolean
@@ -57,6 +63,8 @@ export function AllBooks() {
         const res = await fetchPublicBooks({
           q: query,
           category: category || undefined,
+          author: author || undefined,
+          authorId: authorId || undefined,
           sort,
           page: targetPage,
           limit: PAGE_SIZE,
@@ -78,39 +86,57 @@ export function AllBooks() {
   useEffect(() => {
     const qParam = searchParams.get('q') ?? '';
     const catParam = searchParams.get('category') ?? '';
+    const authorParam = searchParams.get('author') ?? '';
+    const authorIdParam = searchParams.get('authorId') ?? '';
     const sRaw = searchParams.get('sort');
     const sParam: SortOrder =
       sRaw === 'oldest' ? 'oldest' : sRaw === 'popular' ? 'popular' : 'latest';
     setInputQuery(qParam);
     setActiveQuery(qParam);
     setActiveCategory(catParam);
+    setActiveAuthor(authorParam);
+    setActiveAuthorId(authorIdParam);
     setSortOrder(sParam);
-    void fetchBooksPage(qParam, catParam, sParam, 1, false);
+    void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false);
     if (searchParams.get('search') === '1') {
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
     }
   }, [searchParams, fetchBooksPage]);
 
-  const applyParams = (q: string, sort: SortOrder, category = activeCategory) => {
+  const applyParams = (
+    q: string,
+    sort: SortOrder,
+    category = activeCategory,
+    author = activeAuthor,
+    authorId = activeAuthorId
+  ) => {
     const next = new URLSearchParams();
     if (category.trim()) next.set('category', category.trim());
+    if (author.trim()) next.set('author', author.trim());
+    if (authorId.trim()) next.set('authorId', authorId.trim());
     if (q.trim()) next.set('q', q.trim());
     if (sort !== 'latest') next.set('sort', sort);
     setSearchParams(next);
   };
 
   const handleSearchSubmit = (query: string) => {
-    applyParams(query, sortOrder, activeCategory);
+    applyParams(query, sortOrder, activeCategory, activeAuthor, activeAuthorId);
   };
 
   const handleClearSearch = () => {
     setInputQuery('');
-    applyParams('', sortOrder, activeCategory);
+    applyParams('', sortOrder, activeCategory, activeAuthor, activeAuthorId);
   };
 
   const handleClearCategory = () => {
     setActiveCategory('');
-    applyParams(activeQuery, sortOrder, '');
+    applyParams(activeQuery, sortOrder, '', activeAuthor, activeAuthorId);
+  };
+
+  const handleClearAuthor = () => {
+    setActiveAuthor('');
+    setActiveAuthorId('');
+    applyParams(activeQuery, sortOrder, activeCategory, '', '');
   };
 
   const suggestions = useMemo<SearchSuggestion[]>(
@@ -132,16 +158,18 @@ export function AllBooks() {
       <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-            {activeCategoryDef ? activeCategoryDef.label : 'বই খুঁজুন'}
+            {activeAuthor ? activeAuthor : activeCategoryDef ? activeCategoryDef.label : 'বই খুঁজুন'}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
               ? 'বইয়ের তালিকা সংগ্রহ করা হচ্ছে...'
               : activeQuery
                 ? `“${activeQuery}” এর জন্য ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
-                : activeCategoryDef
-                  ? `এই বিষয়ে ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
-                  : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
+                : activeAuthor
+                  ? `এই লেখকের ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                  : activeCategoryDef
+                    ? `এই বিষয়ে ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                    : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
           </p>
         </div>
       </div>
@@ -179,8 +207,18 @@ export function AllBooks() {
       </div>
 
       {/* Active filter / query summary row */}
-      {(activeCategoryDef || activeQuery || sortOrder !== 'latest') && (
+      {(activeAuthor || activeCategoryDef || activeQuery || sortOrder !== 'latest') && (
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          {activeAuthor && (
+            <button
+              type="button"
+              onClick={handleClearAuthor}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#E8EEF7] px-2.5 py-1 font-medium text-[#102447] hover:bg-[#DCE6F4] dark:bg-[#13223A] dark:text-[#E2E8F0]"
+            >
+              <span className="max-w-[180px] truncate">{activeAuthor}</span>
+              <X className="h-3 w-3 shrink-0" />
+            </button>
+          )}
           {activeCategoryDef && (
             <button
               type="button"
@@ -234,7 +272,17 @@ export function AllBooks() {
           <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
           <button
             type="button"
-            onClick={() => void fetchBooksPage(activeQuery, activeCategory, sortOrder, 1, false)}
+            onClick={() =>
+              void fetchBooksPage(
+                activeQuery,
+                activeCategory,
+                activeAuthor,
+                activeAuthorId,
+                sortOrder,
+                1,
+                false
+              )
+            }
             className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
           >
             <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
@@ -250,14 +298,22 @@ export function AllBooks() {
             {activeQuery ? 'কোনো অনুসন্ধান ফলাফল পাওয়া যায়নি।' : 'কোনো বই পাওয়া যায়নি।'}
           </h2>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            {activeCategoryDef && !activeQuery
-              ? 'এই বিষয়ে বর্তমানে কোনো বই যুক্ত হয়নি।'
-              : 'অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।'}
+            {activeAuthor && !activeQuery
+              ? 'এই লেখকের বর্তমানে কোনো বই উপলব্ধ নেই।'
+              : activeCategoryDef && !activeQuery
+                ? 'এই বিষয়ে বর্তমানে কোনো বই যুক্ত হয়নি।'
+                : 'অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।'}
           </p>
-          {(activeQuery || activeCategoryDef) && (
+          {(activeQuery || activeCategoryDef || activeAuthor) && (
             <button
               type="button"
-              onClick={activeQuery ? handleClearSearch : handleClearCategory}
+              onClick={
+                activeQuery
+                  ? handleClearSearch
+                  : activeAuthor
+                    ? handleClearAuthor
+                    : handleClearCategory
+              }
               className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
             >
               সব বই দেখুন
@@ -280,7 +336,15 @@ export function AllBooks() {
                 type="button"
                 disabled={loadingMore}
                 onClick={() =>
-                  void fetchBooksPage(activeQuery, activeCategory, sortOrder, page + 1, true)
+                  void fetchBooksPage(
+                    activeQuery,
+                    activeCategory,
+                    activeAuthor,
+                    activeAuthorId,
+                    sortOrder,
+                    page + 1,
+                    true
+                  )
                 }
                 className="min-h-[44px] w-full max-w-xs rounded-[12px] border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#112440] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
               >

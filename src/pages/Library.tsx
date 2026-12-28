@@ -9,10 +9,10 @@ import type { Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
-type LibraryTab = 'saved' | 'reading' | 'history';
+type LibraryTab = 'saved' | 'reading';
 
 function parseTab(raw: string | null): LibraryTab {
-  if (raw === 'reading' || raw === 'history') return raw;
+  if (raw === 'reading') return 'reading';
   return 'saved';
 }
 
@@ -32,7 +32,7 @@ export function Library() {
 
   useEffect(() => {
     let active = true;
-    fetchPublicBooks({ limit: 50 })
+    fetchPublicBooks({ limit: 200 })
       .then((res) => {
         if (active) setAllBooks(res.books);
       })
@@ -44,7 +44,9 @@ export function Library() {
     };
   }, []);
 
-  const savedBooks = allBooks.filter((b) => savedSlugs.includes(b.slug));
+  const savedBooks = savedSlugs
+    .map((slug) => allBooks.find((b) => b.slug === slug))
+    .filter((b): b is Book => Boolean(b));
 
   const renderProgressList = () => {
     if (readingHistory.length === 0) {
@@ -54,7 +56,7 @@ export function Library() {
             <BookOpen className="h-7 w-7" strokeWidth={1.8} />
           </div>
           <p className="mt-3.5 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            এখনো কোনো বই পড়ার ইতিহাস নেই।
+            এখনো কোনো বই পড়া শুরু করা হয়নি।
           </p>
           <Link
             to="/explore"
@@ -144,7 +146,6 @@ export function Library() {
           options={[
             { value: 'saved', label: 'সংরক্ষিত' },
             { value: 'reading', label: 'পড়া চলছে' },
-            { value: 'history', label: 'ইতিহাস' },
           ]}
         />
       </div>

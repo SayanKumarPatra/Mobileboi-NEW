@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Download, FileText, Share2, User } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpen, Download, FileText, Share2, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
@@ -22,7 +22,7 @@ function formatFileSize(bytes?: number): string {
 export function BookDetails() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user, recordDownload, showToast } = useAppState();
+  const { user, savedSlugs, toggleSaved, recordDownload, showToast } = useAppState();
 
   const [book, setBook] = useState<Book | null>(null);
   const [related, setRelated] = useState<Book[]>([]);
@@ -267,6 +267,29 @@ export function BookDetails() {
                 <span>ডাউনলোড করুন</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => toggleSaved(book.slug)}
+              aria-pressed={savedSlugs.includes(book.slug)}
+              aria-label={
+                savedSlugs.includes(book.slug)
+                  ? 'সংরক্ষিত থেকে সরান'
+                  : 'সংরক্ষিত তালিকায় যোগ করুন'
+              }
+              title={savedSlugs.includes(book.slug) ? 'সংরক্ষিত থেকে সরান' : 'সংরক্ষিত করুন'}
+              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] border transition-all duration-150 active:scale-[0.98] sm:h-[46px] sm:w-[46px] ${
+                savedSlugs.includes(book.slug)
+                  ? 'border-[#112440] bg-[#112440] text-[#F4C542] dark:border-[#F4C542] dark:bg-[#F4C542] dark:text-[#0B192C]'
+                  : 'border-[#CBD5E1] bg-white text-[#101828] hover:bg-[#F5F7FA] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5'
+              }`}
+            >
+              <Bookmark
+                className="h-[17px] w-[17px]"
+                strokeWidth={1.9}
+                fill={savedSlugs.includes(book.slug) ? 'currentColor' : 'none'}
+              />
+            </button>
 
             <button
               type="button"

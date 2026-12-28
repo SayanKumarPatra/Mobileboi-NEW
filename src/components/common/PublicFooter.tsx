@@ -23,10 +23,10 @@ export function PublicFooter() {
 
   return (
     <>
-      <footer className="w-full bg-[#10243B] pt-[8px] pb-[calc(70px+env(safe-area-inset-bottom))] text-white md:pb-[6px]">
-        <div className="mx-auto max-w-[1280px] px-[10px] sm:px-3">
-          {/* Row 1: Original Logo (left) & Install Button (right) */}
-          <div className="flex items-center justify-between gap-2">
+      <footer className="w-full bg-[#10243B] pt-4 pb-[calc(70px+env(safe-area-inset-bottom))] text-white sm:pt-5 md:pb-3">
+        <div className="mx-auto max-w-[1280px] px-[12px] sm:px-4">
+          {/* Row 1: Larger Logo (left) & Install Button (right) */}
+          <div className="flex items-center justify-between gap-3">
             <Link
               to="/"
               aria-label="মোবাইল বই হোম পেজ"
@@ -43,7 +43,7 @@ export function PublicFooter() {
                   decoding="async"
                   draggable={false}
                   referrerPolicy="no-referrer"
-                  className="h-auto w-[108px] object-contain sm:w-[114px]"
+                  className="h-auto w-[144px] object-contain sm:w-[168px]"
                 />
               </picture>
             </Link>
@@ -51,8 +51,8 @@ export function PublicFooter() {
             <FooterAppDownloadBadge />
           </div>
 
-          {/* Row 2: Compact Bengali description */}
-          <p className="mt-[3px] mb-[5px] text-[12px] leading-[16px] text-[#CBD5E1]">
+          {/* Row 2: Description beneath logo with comfortable gap before links */}
+          <p className="mt-2 mb-5 max-w-[46ch] text-[12.5px] leading-[1.5] text-[#CBD5E1] sm:mb-6 sm:text-[13px]">
             বিনামূল্যে বাংলা বই, ই-বুক ও PDF ডাউনলোডের একটি নির্ভরযোগ্য ডিজিটাল পাঠাগার।
           </p>
 

@@ -1,6 +1,7 @@
-import { BookOpen, Download } from 'lucide-react';
+import { Bookmark, BookOpen, Download } from 'lucide-react';
 import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppState } from '../../hooks/useAppState.tsx';
 import type { Book } from '../../types/index.ts';
 import { toBengaliNumber } from '../../utils/format.ts';
 
@@ -10,8 +11,16 @@ interface BookCardProps {
 }
 
 export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookCardProps) {
+  const { savedSlugs, toggleSaved } = useAppState();
   const cardRef = useRef<HTMLDivElement>(null);
   const [imgFailed, setImgFailed] = useState(false);
+  const isSaved = savedSlugs.includes(book.slug);
+
+  const handleBookmarkClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleSaved(book.slug);
+  };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse') return;
@@ -64,6 +73,27 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
     </div>
   );
 
+  const bookmarkButton = (extraClass: string) => (
+    <button
+      type="button"
+      onClick={handleBookmarkClick}
+      aria-pressed={isSaved}
+      aria-label={isSaved ? `${book.title} সংরক্ষিত থেকে সরান` : `${book.title} সংরক্ষিত করুন`}
+      title={isSaved ? 'সংরক্ষিত থেকে সরান' : 'সংরক্ষিত করুন'}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] ${
+        isSaved
+          ? 'bg-[#112440] text-[#F4C542] shadow-[0_2px_6px_rgba(17,36,64,0.28)] dark:bg-[#F4C542] dark:text-[#0B192C]'
+          : 'border border-[#E2E8F0]/90 bg-white/90 text-[#334155] shadow-[0_2px_6px_rgba(15,23,42,0.12)] backdrop-blur-sm hover:bg-white hover:text-[#112440] dark:border-white/15 dark:bg-[#0F1D32]/85 dark:text-[#E2E8F0] dark:hover:bg-[#162B49]'
+      } ${extraClass}`}
+    >
+      <Bookmark
+        className="h-[13.5px] w-[13.5px] sm:h-[15px] sm:w-[15px]"
+        strokeWidth={2}
+        fill={isSaved ? 'currentColor' : 'none'}
+      />
+    </button>
+  );
+
   if (variant === 'horizontal') {
     return (
       <article className="mb-card group flex min-w-0 items-start gap-2.5 rounded-[13px] p-2.5 sm:items-center sm:gap-4 sm:rounded-[16px] sm:p-4">
@@ -76,11 +106,14 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="line-clamp-2 text-[13.5px] font-bold leading-[1.35] text-[#101828] sm:text-[16.5px] dark:text-white">
-            <Link to={detailUrl} className="hover:text-[#233C5E] dark:hover:text-[#F4C542]">
-              {book.title}
-            </Link>
-          </h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="line-clamp-2 min-w-0 flex-1 text-[13.5px] font-bold leading-[1.35] text-[#101828] sm:text-[16.5px] dark:text-white">
+              <Link to={detailUrl} className="hover:text-[#233C5E] dark:hover:text-[#F4C542]">
+                {book.title}
+              </Link>
+            </h3>
+            {bookmarkButton('h-7 w-7 sm:h-8 sm:w-8')}
+          </div>
           <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-[#64748B] sm:text-[13.5px] dark:text-[#94A3B8]">
             {book.author}
           </p>
@@ -129,13 +162,16 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
         ref={cardRef}
         className="mb-card tilt-inner group flex h-full min-w-0 flex-col rounded-[11px] p-1.5 active:scale-[0.98] sm:rounded-[14px] sm:p-2.5"
       >
-        <Link
-          to={detailUrl}
-          className="block rounded-[8px] sm:rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440]"
-          aria-label={book.title}
-        >
-          {cover('aspect-[3/4] w-full sm:aspect-[2/3]')}
-        </Link>
+        <div className="relative">
+          <Link
+            to={detailUrl}
+            className="block rounded-[8px] sm:rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440]"
+            aria-label={book.title}
+          >
+            {cover('aspect-[3/4] w-full sm:aspect-[2/3]')}
+          </Link>
+          {bookmarkButton('absolute top-1.5 right-1.5 z-10 h-[26px] w-[26px] sm:top-2 sm:right-2 sm:h-[30px] sm:w-[30px]')}
+        </div>
 
         <div className="mt-1.5 flex flex-1 flex-col px-0.5 pb-0.5 sm:mt-2.5">
           <h3 className="line-clamp-2 text-[11.5px] font-semibold leading-[1.3] text-[#101828] sm:text-[15px] sm:leading-[1.42] dark:text-white">

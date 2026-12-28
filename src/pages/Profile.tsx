@@ -7,7 +7,6 @@ import {
   FileText,
   Globe,
   HelpCircle,
-  History,
   Info,
   LibraryBig,
   LogOut,
@@ -115,7 +114,7 @@ export function Profile() {
       value: toBengaliNumber(stats.totalBooksRead),
       icon: BookOpen,
       accent: 'sky',
-      to: '/library?tab=history',
+      to: '/library?tab=reading',
     },
     {
       label: 'বর্তমানে পড়ছেন',
@@ -129,14 +128,14 @@ export function Profile() {
       value: toBengaliNumber(stats.completedBooks),
       icon: BookOpenCheck,
       accent: 'mint',
-      to: '/library?tab=history',
+      to: '/library?tab=reading',
     },
     {
       label: 'মোট পড়া পৃষ্ঠা',
       value: toBengaliNumber(stats.totalPagesRead),
       icon: FileText,
       accent: 'lavender',
-      to: '/library?tab=history',
+      to: '/library?tab=reading',
     },
     {
       label: 'মোট ভিজিট',
@@ -175,13 +174,6 @@ export function Profile() {
       iconColorClass: 'text-[#059669] dark:text-[#34D399]',
       to: '/downloads',
       meta: `${toBengaliNumber(downloads.length)}টি`,
-    },
-    {
-      label: 'পড়ার ইতিহাস',
-      icon: History,
-      iconColorClass: 'text-[#0891B2] dark:text-[#22D3EE]',
-      to: '/library?tab=history',
-      meta: `${toBengaliNumber(stats.totalBooksRead)}টি`,
     },
   ];
 

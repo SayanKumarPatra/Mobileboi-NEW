@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../../utils/format.ts';
 import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
-import { ContactModal } from './ContactModal.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
@@ -21,7 +20,6 @@ const LIBRARY_LINKS = [
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
-  const [contactOpen, setContactOpen] = useState(false);
   const [snackbarState, setSnackbarState] = useState<'hidden' | 'copied' | 'error'>('hidden');
   const snackbarTimerRef = useRef<number | null>(null);
   const currentYear = toBengaliNumber(new Date().getFullYear());
@@ -152,7 +150,7 @@ export function PublicFooter() {
                 </li>
                 <li>
                   <Link
-                    to="/about#privacy"
+                    to="/privacy-policy"
                     className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     গোপনীয়তা নীতি
@@ -160,20 +158,19 @@ export function PublicFooter() {
                 </li>
                 <li>
                   <Link
-                    to="/about#copyright"
+                    to="/terms-and-conditions"
                     className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     ব্যবহারের শর্তাবলি
                   </Link>
                 </li>
                 <li>
-                  <button
-                    type="button"
-                    onClick={() => setContactOpen(true)}
-                    className="block w-full truncate text-left text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
+                  <Link
+                    to="/contact"
+                    className="block truncate text-[10.5px] leading-[18px] text-[#CBD5E1] transition-colors duration-150 hover:text-white min-[360px]:text-[11px] min-[390px]:text-[11.5px] sm:text-[12px] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     যোগাযোগ করুন
-                  </button>
+                  </Link>
                 </li>
               </ul>
             </nav>
@@ -297,8 +294,6 @@ export function PublicFooter() {
           </div>
         </div>
       </footer>
-
-      <ContactModal open={contactOpen} onClose={() => setContactOpen(false)} />
 
       {/* Bottom Snackbar Notification on UPI ID Copy */}
       {snackbarState !== 'hidden' && (

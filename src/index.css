@@ -1124,25 +1124,11 @@ h4 {
 }
 
 .mb-liquid-pill-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(246, 249, 255, 0.56) 52%,
-    rgba(240, 245, 255, 0.66) 100%
-  );
-  backdrop-filter: blur(20px) saturate(185%) brightness(1.04);
-  -webkit-backdrop-filter: blur(20px) saturate(185%) brightness(1.04);
+  background: #ffffff;
 }
 
 .dark .mb-liquid-pill-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(22, 38, 66, 0.74) 0%,
-    rgba(13, 25, 45, 0.62) 52%,
-    rgba(11, 21, 40, 0.76) 100%
-  );
-  backdrop-filter: blur(22px) saturate(175%) brightness(1.02);
-  -webkit-backdrop-filter: blur(22px) saturate(175%) brightness(1.02);
+  background: #0f1e36;
 }
 
 /* Calm flat active pill at rest — matches reference screenshot (#2B5182) */

@@ -39,7 +39,12 @@ const PUBLIC_MOBILE_NAV: FloatingNavItem[] = [
     label: 'প্রোফাইল',
     icon: User,
     customIcon: 'profile',
-    isActive: (pathname) => pathname === '/profile' || pathname === '/about' || pathname === '/contact',
+    isActive: (pathname) =>
+      pathname === '/profile' ||
+      pathname === '/about' ||
+      pathname === '/privacy-policy' ||
+      pathname === '/terms-and-conditions' ||
+      pathname === '/contact',
   },
 ];
 

@@ -1035,7 +1035,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       >
         {/* Real-time frosted translucent glass clipped seamlessly to the unified pill+wave path */}
         <div
-          className={`mb-liquid-pill-glass absolute inset-0 ${isMirror ? 'opacity-95' : ''}`}
+          className="mb-liquid-pill-glass absolute inset-0"
           style={{ clipPath: `path('${barPath.full}')` }}
         />
 
@@ -1072,10 +1072,10 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
             </radialGradient>
           </defs>
 
-          {/* Soft translucent white glass fill matching the original clean white bar */}
+          {/* Solid opaque bar fill so scrolling content never shows through behind the navigation bar */}
           <path
             d={barPath.full}
-            className="fill-white/58 dark:fill-[#0F1E36]/62"
+            className="fill-white dark:fill-[#0F1E36]"
           />
 
           {/* Delicate royal-blue bounce glow hugging the concave liquid wave neck */}
@@ -1308,10 +1308,10 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         </div>
       </div>
 
-      {/* Seamless frosted white safe-area filler locked flush to bottom screen edge (zero gap) */}
+      {/* Solid opaque safe-area filler locked flush to bottom screen edge (zero gap) */}
       <div
         aria-hidden="true"
-        className="mb-liquid-pill-glass pointer-events-none -mt-px w-full bg-white/58 dark:bg-[#0F1E36]/64"
+        className="pointer-events-none -mt-px w-full bg-white dark:bg-[#0F1E36]"
         style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 1px)' }}
       />
     </nav>

@@ -26,6 +26,12 @@ const Downloads = lazy(() =>
 );
 const Profile = lazy(() => import('./pages/Profile.tsx').then((m) => ({ default: m.Profile })));
 const About = lazy(() => import('./pages/About.tsx').then((m) => ({ default: m.About })));
+const PrivacyPolicy = lazy(() =>
+  import('./pages/PrivacyPolicy.tsx').then((m) => ({ default: m.PrivacyPolicy }))
+);
+const TermsAndConditions = lazy(() =>
+  import('./pages/TermsAndConditions.tsx').then((m) => ({ default: m.TermsAndConditions }))
+);
 const Contact = lazy(() => import('./pages/Contact.tsx').then((m) => ({ default: m.Contact })));
 const NotFound = lazy(() => import('./pages/NotFound.tsx').then((m) => ({ default: m.NotFound })));
 const ReaderPage = lazy(() =>
@@ -128,6 +134,8 @@ function AppRouter() {
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/about" element={<About />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="*" element={<NotFound />} />
             </Route>

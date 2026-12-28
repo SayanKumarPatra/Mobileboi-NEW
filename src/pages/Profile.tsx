@@ -27,6 +27,7 @@ import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
+import { getDefaultProfileAvatar, getProfileAvatarSrc } from '../utils/profileAvatar.ts';
 import {
   formatReadingDurationBn,
   getHonestProgressPercent,
@@ -134,24 +135,31 @@ export function Profile() {
       {/* A. Profile Card — Clean, Compact, Unified Default Avatar for Guest & Registered */}
       <section className="mt-2 rounded-[14px] border border-[#E2E8F0] bg-white px-3 py-3 shadow-[0_1px_4px_rgba(15,23,42,0.04)] sm:mt-2.5 sm:rounded-[16px] sm:px-4 sm:py-3.5 dark:border-[#24395A] dark:bg-[#13223A]">
         <div className="flex items-center gap-3 sm:gap-3.5">
-          {/* Shared Default Profile Avatar (identical size & position for guest & registered) */}
-          <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full bg-[#DCEAF8] ring-1 ring-[#CBD5E1]/60 sm:h-[80px] sm:w-[80px] dark:bg-[#1E3A5F] dark:ring-[#334E73]">
-            <img
-              src="/assets/aistudio/default-avatar.webp"
-              alt={user ? user.name : 'গেস্ট পাঠক'}
-              width={320}
-              height={320}
-              decoding="async"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.dataset.fallback) {
-                  img.dataset.fallback = '1';
-                  img.src = '/assets/aistudio/Screenshot_2026_1228_160538_4df756f3.png';
-                }
-              }}
-              className="h-full w-full object-cover object-top select-none"
-            />
-          </div>
+          {/* Profile Avatar (Guest / Registered default, prioritizing any uploaded user photo) */}
+          {(() => {
+            const avatarSrc = getProfileAvatarSrc(user);
+            const fallbackSrc = getDefaultProfileAvatar(user);
+            return (
+              <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full bg-[#FDF7EA] ring-1 ring-[#CBD5E1]/60 sm:h-[80px] sm:w-[80px] dark:ring-[#334E73]">
+                <img
+                  key={avatarSrc}
+                  src={avatarSrc}
+                  alt={user ? user.name : 'গেস্ট পাঠক'}
+                  width={320}
+                  height={320}
+                  decoding="async"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
+                      img.dataset.fallback = '1';
+                      img.src = fallbackSrc;
+                    }
+                  }}
+                  className="h-full w-full object-cover object-center select-none"
+                />
+              </div>
+            );
+          })()}
 
           {!user ? (
             /* Guest User State */

@@ -1,4 +1,4 @@
-import { Bell, CircleUserRound, X } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
@@ -6,6 +6,7 @@ import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
 import { fetchNotifications } from '../../services/api.ts';
 import type { AppNotification } from '../../types/index.ts';
 import { formatBengaliDate } from '../../utils/format.ts';
+import { getDefaultProfileAvatar, getProfileAvatarSrc } from '../../utils/profileAvatar.ts';
 import { PWAInstallButton } from '../pwa/PWAInstallButton.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 
@@ -138,9 +139,30 @@ export function PublicHeader() {
             <Link
               to={user ? '/profile' : '/auth'}
               aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
-              className="inline-flex h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-[10px] bg-white px-2 text-[#112440] shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:h-[42px] sm:min-w-[42px] sm:gap-2 sm:rounded-[13px] sm:px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
+              className="inline-flex h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-[10px] bg-white px-1.5 text-[#112440] shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:h-[42px] sm:min-w-[42px] sm:gap-2 sm:rounded-[13px] sm:pr-3.5 sm:pl-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
-              <CircleUserRound className="h-[19px] w-[19px] shrink-0 sm:h-[22px] sm:w-[22px]" strokeWidth={1.9} />
+              {(() => {
+                const avatarSrc = getProfileAvatarSrc(user);
+                const fallbackSrc = getDefaultProfileAvatar(user);
+                return (
+                  <img
+                    key={avatarSrc}
+                    src={avatarSrc}
+                    alt={user ? user.name : 'গেস্ট পাঠক'}
+                    width={64}
+                    height={64}
+                    decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
+                        img.dataset.fallback = '1';
+                        img.src = fallbackSrc;
+                      }
+                    }}
+                    className="h-[24px] w-[24px] shrink-0 rounded-full bg-[#FDF7EA] object-cover object-center ring-1 ring-[#112440]/10 select-none sm:h-[26px] sm:w-[26px]"
+                  />
+                );
+              })()}
               <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">
                 {user ? user.name.split(' ')[0] : 'লগইন'}
               </span>

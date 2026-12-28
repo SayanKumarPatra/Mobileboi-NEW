@@ -1,9 +1,17 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { auth } from '../lib/firebase.ts';
 import {
-  fetchReaderMe,
+  ensureReaderProfile,
   loginReader,
   loginReaderWithGoogle,
   logoutReader,
@@ -291,10 +299,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       activeUidRef.current = fbUser.uid;
 
       try {
-        const res = await fetchReaderMe();
+        // Attach live RTDB listener immediately (single initial + live read of userLibraries/{uid})
+        unsubLibrary = subscribeReaderLibrary(fbUser.uid, (remoteLib) => {
+          if (!active) return;
+          skipNextRemoteSyncRef.current = true;
+          setLibrary((prev) => ({
+            savedSlugs: Array.from(new Set([...remoteLib.savedSlugs, ...prev.savedSlugs])),
+            readingHistory: mergeReadingHistories(prev.readingHistory, remoteLib.readingHistory),
+            downloads: mergeDownloads(prev.downloads, remoteLib.downloads),
+          }));
+        });
+
+        const profile = await ensureReaderProfile();
         if (!active) return;
-        if (res.authenticated && res.user) {
-          setUser(res.user);
+        if (profile) {
+          setUser(profile);
           setIsGuest(false);
           setHasCompletedOnboarding(true);
           try {
@@ -303,25 +322,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // ignore
           }
-          skipNextRemoteSyncRef.current = true;
-          setLibrary((prev) => ({
-            savedSlugs: Array.from(new Set([...(res.savedSlugs ?? []), ...prev.savedSlugs])),
-            readingHistory: mergeReadingHistories(prev.readingHistory, res.readingHistory ?? []),
-            downloads: mergeDownloads(prev.downloads, res.downloads ?? []),
-          }));
-        }
-
-        // Attach live RTDB listener so Profile/Library/Reader stay synced in real time across tabs/devices
-        if (active) {
-          unsubLibrary = subscribeReaderLibrary(fbUser.uid, (remoteLib) => {
-            if (!active) return;
-            skipNextRemoteSyncRef.current = true;
-            setLibrary((prev) => ({
-              savedSlugs: Array.from(new Set([...remoteLib.savedSlugs, ...prev.savedSlugs])),
-              readingHistory: mergeReadingHistories(prev.readingHistory, remoteLib.readingHistory),
-              downloads: mergeDownloads(prev.downloads, remoteLib.downloads),
-            }));
-          });
         }
       } catch {
         // stay offline-safe
@@ -533,35 +533,63 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const contextValue = useMemo<AppContextValue>(
+    () => ({
+      hasCompletedOnboarding,
+      isGuest,
+      completeOnboardingAsGuest,
+      markOnboardingDone,
+      theme,
+      toggleTheme,
+      setTheme,
+      user,
+      authChecked,
+      login,
+      loginWithGoogle,
+      register,
+      logout,
+      updateName,
+      savedSlugs: library.savedSlugs,
+      readingHistory: library.readingHistory,
+      downloads: library.downloads,
+      toggleSaved,
+      recordReadingProgress,
+      flushLibrarySync,
+      recordDownload,
+      removeDownloadRecord,
+      toastMessage,
+      showToast,
+    }),
+    [
+      hasCompletedOnboarding,
+      isGuest,
+      completeOnboardingAsGuest,
+      markOnboardingDone,
+      theme,
+      toggleTheme,
+      setTheme,
+      user,
+      authChecked,
+      login,
+      loginWithGoogle,
+      register,
+      logout,
+      updateName,
+      library.savedSlugs,
+      library.readingHistory,
+      library.downloads,
+      toggleSaved,
+      recordReadingProgress,
+      flushLibrarySync,
+      recordDownload,
+      removeDownloadRecord,
+      toastMessage,
+      showToast,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        hasCompletedOnboarding,
-        isGuest,
-        completeOnboardingAsGuest,
-        markOnboardingDone,
-        theme,
-        toggleTheme,
-        setTheme,
-        user,
-        authChecked,
-        login,
-        loginWithGoogle,
-        register,
-        logout,
-        updateName,
-        savedSlugs: library.savedSlugs,
-        readingHistory: library.readingHistory,
-        downloads: library.downloads,
-        toggleSaved,
-        recordReadingProgress,
-        flushLibrarySync,
-        recordDownload,
-        removeDownloadRecord,
-        toastMessage,
-        showToast,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
       {toastMessage && (() => {
         const isErrorToast =

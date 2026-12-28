@@ -5,12 +5,33 @@ import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
-import { fetchHomeData, fetchPublicBooks } from '../services/api.ts';
+import { fetchPublicAds, fetchPublicBooks, getCachedAds } from '../services/api.ts';
 import type { AdSlotConfig, Book, SortOrder } from '../types/index.ts';
 import { getSubjectCategoryById } from '../utils/categories.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 
 const PAGE_SIZE = 12;
+const ALLBOOKS_SCROLL_KEY = 'mobileboi_allbooks_scroll_y';
+
+interface AllBooksQueryCacheEntry {
+  books: Book[];
+  total: number;
+  page: number;
+  hasMore: boolean;
+  cachedAt: number;
+}
+const allBooksQueryCache = new Map<string, AllBooksQueryCacheEntry>();
+const ALLBOOKS_CACHE_TTL_MS = 120_000;
+
+function makeQueryCacheKey(
+  q: string,
+  category: string,
+  author: string,
+  authorId: string,
+  sort: SortOrder
+): string {
+  return JSON.stringify([q.trim(), category.trim(), author.trim(), authorId.trim(), sort]);
+}
 
 export function AllBooks() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -23,6 +44,9 @@ export function AllBooks() {
   const rawSort = searchParams.get('sort');
   const initialSort: SortOrder =
     rawSort === 'oldest' ? 'oldest' : rawSort === 'popular' ? 'popular' : 'latest';
+  const initialCache = allBooksQueryCache.get(
+    makeQueryCacheKey(initialQuery, initialCategory, initialAuthor, initialAuthorId, initialSort)
+  );
 
   const [inputQuery, setInputQuery] = useState(initialQuery);
   const [activeQuery, setActiveQuery] = useState(initialQuery);
@@ -30,20 +54,33 @@ export function AllBooks() {
   const [activeAuthor, setActiveAuthor] = useState(initialAuthor);
   const [activeAuthorId, setActiveAuthorId] = useState(initialAuthorId);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
-  const [books, setBooks] = useState<Book[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [books, setBooks] = useState<Book[]>(() => initialCache?.books ?? []);
+  const [total, setTotal] = useState<number>(() => initialCache?.total ?? 0);
+  const [page, setPage] = useState<number>(() => initialCache?.page ?? 1);
+  const [hasMore, setHasMore] = useState<boolean>(() => initialCache?.hasMore ?? false);
+  const [loading, setLoading] = useState<boolean>(() => !initialCache);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [ads, setAds] = useState<AdSlotConfig | null>(null);
+  const [ads, setAds] = useState<AdSlotConfig | null>(() => getCachedAds());
 
   useEffect(() => {
-    void fetchHomeData()
-      .then((d) => setAds(d.ads))
+    void fetchPublicAds()
+      .then((nextAds) => setAds(nextAds))
       .catch(() => {});
+  }, []);
+
+  // Save scroll position on unmount so Back navigation returns cleanly to the same row
+  useEffect(() => {
+    return () => {
+      try {
+        if (window.scrollY > 0) {
+          sessionStorage.setItem(ALLBOOKS_SCROLL_KEY, String(Math.round(window.scrollY)));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
   }, []);
 
   const fetchBooksPage = useCallback(
@@ -54,10 +91,12 @@ export function AllBooks() {
       authorId: string,
       sort: SortOrder,
       targetPage: number,
-      append: boolean
+      append: boolean,
+      silent = false
     ) => {
+      const cacheKey = makeQueryCacheKey(query, category, author, authorId, sort);
       if (append) setLoadingMore(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
       setError('');
       try {
         const res = await fetchPublicBooks({
@@ -69,12 +108,24 @@ export function AllBooks() {
           page: targetPage,
           limit: PAGE_SIZE,
         });
-        setBooks((prev) => (append ? [...prev, ...res.books] : res.books));
+        setBooks((prev) => {
+          const next = append ? [...prev, ...res.books] : res.books;
+          allBooksQueryCache.set(cacheKey, {
+            books: next,
+            total: res.total,
+            page: res.page,
+            hasMore: res.hasMore,
+            cachedAt: Date.now(),
+          });
+          return next;
+        });
         setTotal(res.total);
         setHasMore(res.hasMore);
         setPage(res.page);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'বইয়ের তালিকা লোড করা যায়নি।');
+        if (!silent) {
+          setError(err instanceof Error ? err.message : 'বইয়ের তালিকা লোড করা যায়নি।');
+        }
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -97,7 +148,34 @@ export function AllBooks() {
     setActiveAuthor(authorParam);
     setActiveAuthorId(authorIdParam);
     setSortOrder(sParam);
-    void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false);
+
+    const cacheKey = makeQueryCacheKey(qParam, catParam, authorParam, authorIdParam, sParam);
+    const cached = allBooksQueryCache.get(cacheKey);
+    if (cached) {
+      setBooks(cached.books);
+      setTotal(cached.total);
+      setHasMore(cached.hasMore);
+      setPage(cached.page);
+      setLoading(false);
+      if (Date.now() - cached.cachedAt > ALLBOOKS_CACHE_TTL_MS) {
+        void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false, true);
+      }
+      try {
+        const savedY = sessionStorage.getItem(ALLBOOKS_SCROLL_KEY);
+        if (savedY !== null) {
+          sessionStorage.removeItem(ALLBOOKS_SCROLL_KEY);
+          const y = Number(savedY);
+          if (Number.isFinite(y) && y > 0) {
+            window.requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'auto' }));
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    } else {
+      void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false);
+    }
+
     if (searchParams.get('search') === '1') {
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
     }

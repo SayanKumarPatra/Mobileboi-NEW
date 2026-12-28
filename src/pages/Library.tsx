@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchPublicBooks } from '../services/api.ts';
+import { fetchPublicBooks, getCachedPublishedBooks } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
@@ -20,8 +20,8 @@ export function Library() {
   const { savedSlugs, readingHistory } = useAppState();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseTab(searchParams.get('tab'));
-  const [allBooks, setAllBooks] = useState<Book[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [allBooks, setAllBooks] = useState<Book[]>(() => getCachedPublishedBooks() ?? []);
+  const [loading, setLoading] = useState<boolean>(() => !getCachedPublishedBooks());
 
   const setTab = (next: LibraryTab) => {
     const params = new URLSearchParams(searchParams);

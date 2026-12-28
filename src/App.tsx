@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { PublicLayout } from './components/common/PublicLayout.tsx';
@@ -10,21 +10,26 @@ import { SiteSettingsProvider } from './hooks/useSiteSettings.tsx';
 import { Home } from './pages/Home.tsx';
 
 // Route-level code splitting: heavy PDF reader, secondary pages, and Admin load on demand
+const loadAllBooks = () => import('./pages/AllBooks.tsx').then((m) => ({ default: m.AllBooks }));
+const loadCategories = () =>
+  import('./pages/Categories.tsx').then((m) => ({ default: m.Categories }));
+const loadAuthors = () => import('./pages/Authors.tsx').then((m) => ({ default: m.Authors }));
+const loadBookDetails = () =>
+  import('./pages/BookDetails.tsx').then((m) => ({ default: m.BookDetails }));
+const loadLibrary = () => import('./pages/Library.tsx').then((m) => ({ default: m.Library }));
+const loadDownloads = () =>
+  import('./pages/Downloads.tsx').then((m) => ({ default: m.Downloads }));
+const loadProfile = () => import('./pages/Profile.tsx').then((m) => ({ default: m.Profile }));
+
 const Welcome = lazy(() => import('./pages/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const AuthPage = lazy(() => import('./pages/AuthPage.tsx').then((m) => ({ default: m.AuthPage })));
-const AllBooks = lazy(() => import('./pages/AllBooks.tsx').then((m) => ({ default: m.AllBooks })));
-const Categories = lazy(() =>
-  import('./pages/Categories.tsx').then((m) => ({ default: m.Categories }))
-);
-const Authors = lazy(() => import('./pages/Authors.tsx').then((m) => ({ default: m.Authors })));
-const BookDetails = lazy(() =>
-  import('./pages/BookDetails.tsx').then((m) => ({ default: m.BookDetails }))
-);
-const Library = lazy(() => import('./pages/Library.tsx').then((m) => ({ default: m.Library })));
-const Downloads = lazy(() =>
-  import('./pages/Downloads.tsx').then((m) => ({ default: m.Downloads }))
-);
-const Profile = lazy(() => import('./pages/Profile.tsx').then((m) => ({ default: m.Profile })));
+const AllBooks = lazy(loadAllBooks);
+const Categories = lazy(loadCategories);
+const Authors = lazy(loadAuthors);
+const BookDetails = lazy(loadBookDetails);
+const Library = lazy(loadLibrary);
+const Downloads = lazy(loadDownloads);
+const Profile = lazy(loadProfile);
 const About = lazy(() => import('./pages/About.tsx').then((m) => ({ default: m.About })));
 const PrivacyPolicy = lazy(() =>
   import('./pages/PrivacyPolicy.tsx').then((m) => ({ default: m.PrivacyPolicy }))
@@ -37,6 +42,31 @@ const NotFound = lazy(() => import('./pages/NotFound.tsx').then((m) => ({ defaul
 const ReaderPage = lazy(() =>
   import('./pages/ReaderPage.tsx').then((m) => ({ default: m.ReaderPage }))
 );
+
+let publicRoutesPrefetched = false;
+function prefetchPublicRoutes() {
+  if (publicRoutesPrefetched) return;
+  publicRoutesPrefetched = true;
+  // Avoid heavy prefetching when user is on Data Saver or very slow 2G connection
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+    return;
+  }
+  const loaders = [
+    loadAllBooks,
+    loadBookDetails,
+    loadLibrary,
+    loadDownloads,
+    loadProfile,
+    loadCategories,
+    loadAuthors,
+  ];
+  for (const loader of loaders) {
+    void loader().catch(() => {
+      // ignore prefetch errors
+    });
+  }
+}
 
 const AdminLayout = lazy(() =>
   import('./admin/AdminLayout.tsx').then((m) => ({ default: m.AdminLayout }))
@@ -78,6 +108,10 @@ function RouteFallback() {
 
 function HomeEntry() {
   const { hasCompletedOnboarding, user, isGuest, authChecked } = useAppState();
+  // Returning/guest users already confirmed locally can paint Home immediately
+  if (hasCompletedOnboarding || user || isGuest) {
+    return <Home />;
+  }
   if (!authChecked) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -85,14 +119,11 @@ function HomeEntry() {
       </div>
     );
   }
-  if (!hasCompletedOnboarding && !user && !isGuest) {
-    return <Navigate to="/welcome" replace />;
-  }
-  return <Home />;
+  return <Navigate to="/welcome" replace />;
 }
 
 function AppRouter() {
-  const { authChecked } = useAppState();
+  const { authChecked, hasCompletedOnboarding, isGuest } = useAppState();
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(SPLASH_SESSION_KEY) !== '1';
@@ -101,20 +132,37 @@ function AppRouter() {
     }
   });
 
-  const handleSplashFinish = () => {
+  const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
     try {
       sessionStorage.setItem(SPLASH_SESSION_KEY, '1');
     } catch {
       // ignore
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(prefetchPublicRoutes, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchPublicRoutes, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Returning/guest users shouldn't be stalled waiting on remote auth verification during splash
+  const splashReady = authChecked || hasCompletedOnboarding || isGuest;
 
   return (
     <>
       <OfflineBanner />
       <PWAUpdateBanner />
-      {showSplash && <SplashScreen onFinish={handleSplashFinish} isReady={authChecked} />}
+      {showSplash && <SplashScreen onFinish={handleSplashFinish} isReady={splashReady} />}
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>

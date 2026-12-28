@@ -58,32 +58,54 @@ export async function recordVisitSession(): Promise<void> {
   }
 }
 
+let cachedTotalVisits: number | null = null;
+const visitListeners = new Set<(count: number | null) => void>();
+let visitUnsub: (() => void) | null = null;
+
+export function getCachedTotalVisits(): number | null {
+  return cachedTotalVisits;
+}
+
 /**
- * Subscribes to realtime updates of siteStats/totalVisits.
+ * Subscribes to realtime updates of siteStats/totalVisits via a single shared listener.
  * Calls onValueChange(null) if unavailable or restricted by database rules.
  */
 export function subscribeTotalVisits(
   onValueChange: (count: number | null) => void
 ): () => void {
-  try {
-    const counterRef = ref(rtdb, TOTAL_VISITS_PATH);
-    const unsubscribe = onValue(
-      counterRef,
-      (snapshot) => {
-        const val = snapshot.val();
-        if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
-          onValueChange(Math.floor(val));
-        } else {
-          onValueChange(null);
-        }
-      },
-      () => {
-        onValueChange(null);
-      }
-    );
-    return unsubscribe;
-  } catch {
-    onValueChange(null);
-    return () => {};
+  if (cachedTotalVisits !== null) {
+    onValueChange(cachedTotalVisits);
   }
+  visitListeners.add(onValueChange);
+
+  if (!visitUnsub) {
+    try {
+      const counterRef = ref(rtdb, TOTAL_VISITS_PATH);
+      visitUnsub = onValue(
+        counterRef,
+        (snapshot) => {
+          const val = snapshot.val();
+          const next =
+            typeof val === 'number' && Number.isFinite(val) && val >= 0
+              ? Math.floor(val)
+              : null;
+          cachedTotalVisits = next;
+          for (const listener of visitListeners) {
+            listener(next);
+          }
+        },
+        () => {
+          for (const listener of visitListeners) {
+            listener(cachedTotalVisits);
+          }
+        }
+      );
+    } catch {
+      onValueChange(cachedTotalVisits);
+    }
+  }
+
+  return () => {
+    visitListeners.delete(onValueChange);
+  };
 }

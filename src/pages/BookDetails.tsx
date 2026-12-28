@@ -7,7 +7,14 @@ import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { recordBookView } from '../services/analytics.ts';
-import { fetchHomeData, fetchPublicBookDetail, trackBookDownloadCount } from '../services/api.ts';
+import {
+  fetchPublicAds,
+  fetchPublicBookDetail,
+  getCachedAds,
+  getCachedBookBySlug,
+  getCachedRelatedBooks,
+  trackBookDownloadCount,
+} from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
@@ -24,32 +31,45 @@ export function BookDetails() {
   const navigate = useNavigate();
   const { user, savedSlugs, toggleSaved, recordDownload, showToast } = useAppState();
 
-  const [book, setBook] = useState<Book | null>(null);
-  const [related, setRelated] = useState<Book[]>([]);
-  const [ads, setAds] = useState<AdSlotConfig | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialBook = slug ? getCachedBookBySlug(slug) : null;
+  const [book, setBook] = useState<Book | null>(initialBook);
+  const [related, setRelated] = useState<Book[]>(() =>
+    initialBook ? getCachedRelatedBooks(initialBook.slug, initialBook.author) : []
+  );
+  const [ads, setAds] = useState<AdSlotConfig | null>(() => getCachedAds());
+  const [loading, setLoading] = useState<boolean>(() => !initialBook);
   const [error, setError] = useState('');
   const [showAuthGate, setShowAuthGate] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    setLoading(true);
+    const cached = getCachedBookBySlug(slug);
+    if (cached) {
+      setBook(cached);
+      setRelated(getCachedRelatedBooks(cached.slug, cached.author));
+      setLoading(false);
+      document.title = `${cached.title} — MOBILE BOI`;
+    } else {
+      setLoading(true);
+    }
     setError('');
     Promise.all([
       fetchPublicBookDetail(slug),
-      fetchHomeData().catch(() => null),
+      fetchPublicAds().catch(() => null),
     ])
-      .then(([detail, home]) => {
+      .then(([detail, nextAds]) => {
         if (!active) return;
         setBook(detail.book);
         setRelated(detail.related);
-        if (home) setAds(home.ads);
+        if (nextAds) setAds(nextAds);
         document.title = `${detail.book.title} — MOBILE BOI`;
         void recordBookView(detail.book.slug);
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'বইয়ের তথ্য পাওয়া যায়নি।');
+        if (active && !cached) {
+          setError(err instanceof Error ? err.message : 'বইয়ের তথ্য পাওয়া যায়নি।');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

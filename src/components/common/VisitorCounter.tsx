@@ -1,6 +1,10 @@
 import { BarChart3 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { recordVisitSession, subscribeTotalVisits } from '../../services/visitorCounter.ts';
+import {
+  getCachedTotalVisits,
+  recordVisitSession,
+  subscribeTotalVisits,
+} from '../../services/visitorCounter.ts';
 import { toBengaliNumber } from '../../utils/format.ts';
 
 interface VisitorCounterProps {
@@ -9,7 +13,7 @@ interface VisitorCounterProps {
 }
 
 export function VisitorCounter({ tone = 'default', layout = 'inline' }: VisitorCounterProps) {
-  const [totalVisits, setTotalVisits] = useState<number | null>(null);
+  const [totalVisits, setTotalVisits] = useState<number | null>(() => getCachedTotalVisits());
 
   useEffect(() => {
     void recordVisitSession();

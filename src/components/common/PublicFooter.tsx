@@ -9,6 +9,11 @@ import { VisitorCounter } from './VisitorCounter.tsx';
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
 const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white-trimmed.webp';
 const DONATION_QR_SRC = '/assets/aistudio/Screenshot_2026_1228_190433_f661bb72.png';
+const DONATION_QR_WEBP = '/assets/aistudio/donation-qr.webp';
+const BADGE_HABAJABA_SRC = '/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg';
+const BADGE_HABAJABA_WEBP = '/assets/aistudio/badge-habajaba.webp';
+const BADGE_SAYAN_SRC = '/assets/aistudio/IMG_20261228_135901_b0ef0151.png';
+const BADGE_SAYAN_WEBP = '/assets/aistudio/badge-sayan.webp';
 const DONATION_UPI_ID = 'BHARATPE2D0I0H4R5P81095@unitype';
 
 const LIBRARY_LINKS = [
@@ -194,16 +199,19 @@ export function PublicFooter() {
                 <div className="mt-[2px] flow-root sm:mt-[3px]">
                   <div className="float-right ml-1.5 flex flex-col items-center gap-[3px] sm:ml-2.5 sm:gap-1">
                     <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-[4px] bg-white p-[2.5px] shadow-[0_1px_4px_rgba(0,0,0,0.22)] min-[390px]:h-[56px] min-[390px]:w-[56px] sm:h-[58px] sm:w-[58px] sm:rounded-[5px] sm:p-[3px]">
-                      <img
-                        src={DONATION_QR_SRC}
-                        alt="মোবাইল বই সহযোগিতা UPI QR কোড"
-                        width={635}
-                        height={635}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="h-full w-full object-contain"
-                      />
+                      <picture className="flex h-full w-full items-center justify-center">
+                        <source srcSet={DONATION_QR_WEBP} type="image/webp" />
+                        <img
+                          src={DONATION_QR_SRC}
+                          alt="মোবাইল বই সহযোগিতা UPI QR কোড"
+                          width={320}
+                          height={320}
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                          className="h-full w-full object-contain"
+                        />
+                      </picture>
                     </div>
 
                     <button
@@ -268,26 +276,36 @@ export function PublicFooter() {
 
                 {/* 2. Habajaba Tech Official Logo */}
                 <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-[linear-gradient(180deg,#080010_0%,#1E0139_52%,#45017A_100%)] sm:h-[30px] sm:w-[50px]">
-                  <img
-                    src="/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg"
-                    alt="হাবাজাবা টেক"
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    className="h-full w-full object-contain"
-                  />
+                  <picture className="flex h-full w-full items-center justify-center">
+                    <source srcSet={BADGE_HABAJABA_WEBP} type="image/webp" />
+                    <img
+                      src={BADGE_HABAJABA_SRC}
+                      alt="হাবাজাবা টেক"
+                      width={160}
+                      height={160}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="h-full w-full object-contain"
+                    />
+                  </picture>
                 </div>
 
                 {/* 3. Sayan Kumar Patra Official Personal Logo */}
                 <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-black p-[2px] sm:h-[30px] sm:w-[50px]">
-                  <img
-                    src="/assets/aistudio/IMG_20261228_135901_b0ef0151.png"
-                    alt="সায়ান কুমার পাত্র"
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    className="h-full w-full object-contain"
-                  />
+                  <picture className="flex h-full w-full items-center justify-center">
+                    <source srcSet={BADGE_SAYAN_WEBP} type="image/webp" />
+                    <img
+                      src={BADGE_SAYAN_SRC}
+                      alt="সায়ান কুমার পাত্র"
+                      width={160}
+                      height={160}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="h-full w-full object-contain"
+                    />
+                  </picture>
                 </div>
               </div>
             </div>

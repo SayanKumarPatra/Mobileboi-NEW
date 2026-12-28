@@ -3,10 +3,14 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
-import { fetchNotifications } from '../../services/api.ts';
+import { fetchNotifications, getCachedNotifications } from '../../services/api.ts';
 import type { AppNotification } from '../../types/index.ts';
 import { formatBengaliDate } from '../../utils/format.ts';
-import { getDefaultProfileAvatar, getProfileAvatarSrc } from '../../utils/profileAvatar.ts';
+import {
+  getDefaultProfileAvatar,
+  getProfileAvatarSrc,
+  getProfileAvatarWebpSrc,
+} from '../../utils/profileAvatar.ts';
 import { PWAInstallButton } from '../pwa/PWAInstallButton.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 
@@ -40,10 +44,17 @@ export function PublicHeader() {
   const { settings } = useSiteSettings();
   const { user } = useAppState();
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [hasUnread, setHasUnread] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>(
+    () => getCachedNotifications() ?? []
+  );
+  const [hasUnread, setHasUnread] = useState<boolean>(() => {
+    const cached = getCachedNotifications();
+    if (!cached || cached.length === 0) return false;
+    const newestKey = String(cached[0].id || cached[0].createdAt || '');
+    return Boolean(newestKey && newestKey !== getLastSeenNotifId());
+  });
 
-  // Check real active notifications once on mount to decide honest unread indicator
+  // Check real active notifications once on mount to decide honest unread indicator (served from cache when fresh)
   useEffect(() => {
     let active = true;
     void fetchNotifications().then((items) => {
@@ -143,24 +154,28 @@ export function PublicHeader() {
             >
               {(() => {
                 const avatarSrc = getProfileAvatarSrc(user);
+                const avatarWebp = getProfileAvatarWebpSrc(user);
                 const fallbackSrc = getDefaultProfileAvatar(user);
                 return (
-                  <img
-                    key={avatarSrc}
-                    src={avatarSrc}
-                    alt={user ? user.name : 'গেস্ট পাঠক'}
-                    width={64}
-                    height={64}
-                    decoding="async"
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
-                        img.dataset.fallback = '1';
-                        img.src = fallbackSrc;
-                      }
-                    }}
-                    className="h-[24px] w-[24px] shrink-0 rounded-full bg-[#FDF7EA] object-cover object-center ring-1 ring-[#112440]/10 select-none sm:h-[26px] sm:w-[26px]"
-                  />
+                  <picture className="block h-[24px] w-[24px] shrink-0 sm:h-[26px] sm:w-[26px]">
+                    {avatarWebp && <source srcSet={avatarWebp} type="image/webp" />}
+                    <img
+                      key={avatarSrc}
+                      src={avatarSrc}
+                      alt={user ? user.name : 'গেস্ট পাঠক'}
+                      width={26}
+                      height={26}
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
+                          img.dataset.fallback = '1';
+                          img.src = fallbackSrc;
+                        }
+                      }}
+                      className="h-full w-full rounded-full bg-[#FDF7EA] object-cover object-center ring-1 ring-[#112440]/10 select-none"
+                    />
+                  </picture>
                 );
               })()}
               <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">

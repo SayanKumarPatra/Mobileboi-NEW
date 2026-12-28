@@ -324,36 +324,36 @@ h4 {
 .mb-splash-page-left {
   transform-origin: right center;
   backface-visibility: hidden;
-  animation: mb-splash-book-left 760ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: mb-splash-book-left 480ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both;
 }
 
 .mb-splash-page-right {
   transform-origin: left center;
   backface-visibility: hidden;
-  animation: mb-splash-book-right 760ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: mb-splash-book-right 480ms cubic-bezier(0.22, 1, 0.36, 1) 20ms both;
 }
 
 .mb-splash-spine {
   transform-origin: center center;
-  animation: mb-splash-spine 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mb-splash-spine 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .mb-splash-logo {
-  animation: mb-splash-logo-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+  animation: mb-splash-logo-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
 .mb-splash-divider-line-l {
   transform-origin: right center;
-  animation: mb-splash-line-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 820ms both;
+  animation: mb-splash-line-draw 260ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
 }
 
 .mb-splash-divider-line-r {
   transform-origin: left center;
-  animation: mb-splash-line-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 820ms both;
+  animation: mb-splash-line-draw 260ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
 }
 
 .mb-splash-book-icon {
-  animation: mb-splash-book-icon 360ms cubic-bezier(0.22, 1, 0.36, 1) 790ms both;
+  animation: mb-splash-book-icon 240ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
 }
 
 .mb-splash-book-icon--waiting {
@@ -361,7 +361,7 @@ h4 {
 }
 
 .mb-splash-tagline {
-  animation: mb-splash-tagline-up 420ms cubic-bezier(0.22, 1, 0.36, 1) 920ms both;
+  animation: mb-splash-tagline-up 260ms cubic-bezier(0.22, 1, 0.36, 1) 540ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {

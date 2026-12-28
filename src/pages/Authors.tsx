@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, Search, User, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { subscribePublishedBooks } from '../services/api.ts';
+import { getCachedPublishedBooks, subscribePublishedBooks } from '../services/api.ts';
 import {
   buildAuthorsList,
   filterAuthors,
@@ -51,9 +51,18 @@ export function Authors() {
       return '';
     }
   });
-  const [authors, setAuthors] = useState<AuthorSummary[] | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
+  const [authors, setAuthors] = useState<AuthorSummary[] | null>(() => {
+    const cached = getCachedPublishedBooks();
+    return cached ? buildAuthorsList(cached) : null;
+  });
   const [loadError, setLoadError] = useState(false);
   const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     document.title = 'লেখক — MOBILE BOI';
@@ -120,8 +129,8 @@ export function Authors() {
   }, [authors === null]);
 
   const filteredAuthors = useMemo(
-    () => (authors ? filterAuthors(authors, searchQuery) : []),
-    [authors, searchQuery]
+    () => (authors ? filterAuthors(authors, debouncedQuery) : []),
+    [authors, debouncedQuery]
   );
 
   const handleBack = () => {

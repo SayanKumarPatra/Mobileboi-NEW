@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { subscribePublishedBooks } from '../services/api.ts';
+import { getCachedPublishedBooks, subscribePublishedBooks } from '../services/api.ts';
 import {
   computeCategoryBookCounts,
   filterSubjectCategories,
@@ -79,8 +79,17 @@ function renderCategoryIcon(id: SubjectCategoryId) {
 export function Categories() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [counts, setCounts] = useState<Record<SubjectCategoryId, number> | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [counts, setCounts] = useState<Record<SubjectCategoryId, number> | null>(() => {
+    const cached = getCachedPublishedBooks();
+    return cached ? computeCategoryBookCounts(cached) : null;
+  });
   const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -113,8 +122,8 @@ export function Categories() {
   }, []);
 
   const filteredCategories = useMemo(
-    () => filterSubjectCategories(searchQuery),
-    [searchQuery]
+    () => filterSubjectCategories(debouncedQuery),
+    [debouncedQuery]
   );
 
   const handleBack = () => {

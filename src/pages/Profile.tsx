@@ -27,7 +27,11 @@ import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
-import { getDefaultProfileAvatar, getProfileAvatarSrc } from '../utils/profileAvatar.ts';
+import {
+  getDefaultProfileAvatar,
+  getProfileAvatarSrc,
+  getProfileAvatarWebpSrc,
+} from '../utils/profileAvatar.ts';
 import {
   formatReadingDurationBn,
   getHonestProgressPercent,
@@ -138,25 +142,29 @@ export function Profile() {
           {/* Profile Avatar (Guest / Registered default, prioritizing any uploaded user photo) */}
           {(() => {
             const avatarSrc = getProfileAvatarSrc(user);
+            const avatarWebp = getProfileAvatarWebpSrc(user);
             const fallbackSrc = getDefaultProfileAvatar(user);
             return (
               <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full bg-[#FDF7EA] ring-1 ring-[#CBD5E1]/60 sm:h-[80px] sm:w-[80px] dark:ring-[#334E73]">
-                <img
-                  key={avatarSrc}
-                  src={avatarSrc}
-                  alt={user ? user.name : 'গেস্ট পাঠক'}
-                  width={320}
-                  height={320}
-                  decoding="async"
-                  onError={(e) => {
-                    const img = e.currentTarget;
-                    if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
-                      img.dataset.fallback = '1';
-                      img.src = fallbackSrc;
-                    }
-                  }}
-                  className="h-full w-full object-cover object-center select-none"
-                />
+                <picture className="block h-full w-full">
+                  {avatarWebp && <source srcSet={avatarWebp} type="image/webp" />}
+                  <img
+                    key={avatarSrc}
+                    src={avatarSrc}
+                    alt={user ? user.name : 'গেস্ট পাঠক'}
+                    width={80}
+                    height={80}
+                    decoding="async"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.src !== new URL(fallbackSrc, window.location.origin).href && !img.dataset.fallback) {
+                        img.dataset.fallback = '1';
+                        img.src = fallbackSrc;
+                      }
+                    }}
+                    className="h-full w-full object-cover object-center select-none"
+                  />
+                </picture>
               </div>
             );
           })()}

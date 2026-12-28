@@ -362,16 +362,130 @@ function getFriendlyDbError(error: unknown, fallback: string): string {
   return fallback;
 }
 
-// ---------------- Public Reads (Spark-Plan Optimized) ----------------
+export async function ensureReaderProfile(): Promise<ReaderUser | null> {
+  const current = auth.currentUser;
+  if (!current) return null;
+  return ensureUserDocument(current);
+}
+
+// ---------------- Public Reads & Singleton Shared Cache ----------------
+// Strictly stores PUBLIC catalog data only (never private user profiles or userLibraries).
+
+const PUBLIC_CACHE_TTL_MS = 120_000;
+const LISTENER_GRACE_MS = 30_000;
+
+let cachedNotifications: { data: AppNotification[]; expiresAt: number } | null = null;
+let pendingNotificationsFetch: Promise<AppNotification[]> | null = null;
+
+let cachedPublishedBooks: { data: Book[]; expiresAt: number } | null = null;
+let pendingPublishedBooksFetch: Promise<Book[]> | null = null;
+
+let cachedBanners: { data: BannerItem[]; expiresAt: number } | null = null;
+let cachedSections: { data: HomepageSectionConfig[]; expiresAt: number } | null = null;
+let cachedAds: { data: AdSlotConfig; expiresAt: number } | null = null;
+let pendingAdsFetch: Promise<AdSlotConfig> | null = null;
+
+let cachedHomeData: { data: HomeDataResponse; expiresAt: number } | null = null;
+let pendingHomeDataFetch: Promise<HomeDataResponse> | null = null;
+
+// Small bounded memory cache for resolved RTDB base64 PDF pointers (never persisted globally)
+const MAX_PDF_MEMORY_CACHE = 3;
+const pdfPointerCache = new Map<string, { dataUrl: string; sizeBytes?: number }>();
+
+function setPdfPointerCache(key: string, entry: { dataUrl: string; sizeBytes?: number }): void {
+  if (pdfPointerCache.has(key)) pdfPointerCache.delete(key);
+  pdfPointerCache.set(key, entry);
+  if (pdfPointerCache.size > MAX_PDF_MEMORY_CACHE) {
+    const oldest = pdfPointerCache.keys().next().value;
+    if (oldest) pdfPointerCache.delete(oldest);
+  }
+}
+
+function buildHomeDataFromSlices(params: {
+  publishedBooks: Book[];
+  banners: BannerItem[];
+  sections: HomepageSectionConfig[];
+  ads: AdSlotConfig;
+  notifications: AppNotification[];
+  booksError?: string;
+  bannersError?: string;
+}): HomeDataResponse {
+  const newBooks = [...params.publishedBooks]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 8);
+
+  const popularBooks = [...params.publishedBooks]
+    .sort((a, b) => {
+      const scoreA = (a.isPopular ? 1000 : 0) + (a.downloadsCount ?? 0) * 5 + (a.viewsCount ?? 0);
+      const scoreB = (b.isPopular ? 1000 : 0) + (b.downloadsCount ?? 0) * 5 + (b.viewsCount ?? 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 8);
+
+  const featuredBooks = params.publishedBooks.filter((b) => b.isFeatured).slice(0, 6);
+
+  return {
+    banners: params.banners,
+    popularBooks,
+    newBooks,
+    featuredBooks,
+    sections: params.sections,
+    ads: params.ads,
+    notifications: params.notifications.slice(0, 10),
+    ...(params.booksError ? { booksError: params.booksError } : {}),
+    ...(params.bannersError ? { bannersError: params.bannersError } : {}),
+  };
+}
+
+function invalidateHomeSnapshot(): void {
+  cachedHomeData = null;
+}
+
+export function getCachedPublishedBooks(): Book[] | null {
+  return cachedPublishedBooks ? cachedPublishedBooks.data : null;
+}
+
+export function getCachedHomeData(): HomeDataResponse | null {
+  return cachedHomeData ? cachedHomeData.data : null;
+}
+
+export function getCachedAds(): AdSlotConfig | null {
+  return cachedAds ? cachedAds.data : null;
+}
+
+export function getCachedNotifications(): AppNotification[] | null {
+  return cachedNotifications ? cachedNotifications.data : null;
+}
+
+export function getCachedBookBySlug(slug: string): Book | null {
+  if (!cachedPublishedBooks) return null;
+  const safeSlug = sanitizeKey(slug);
+  return (
+    cachedPublishedBooks.data.find((b) => b.slug === slug || sanitizeKey(b.slug) === safeSlug) ??
+    null
+  );
+}
+
+export function getCachedRelatedBooks(slug: string, author: string): Book[] {
+  if (!cachedPublishedBooks) return [];
+  return cachedPublishedBooks.data
+    .filter((item) => item.slug !== slug)
+    .sort((a, b) => (a.author === author ? -1 : b.author === author ? 1 : 0))
+    .slice(0, 4);
+}
+
+let cachedSiteSettings: SiteSettings | null = null;
 
 export async function fetchSiteSettings(): Promise<SiteSettings> {
+  if (cachedSiteSettings) return cachedSiteSettings;
   try {
     const snap = await get(ref(rtdb, 'settings/site'));
     if (!snap.exists()) return DEFAULT_SITE_SETTINGS;
-    return {
+    cachedSiteSettings = {
       ...DEFAULT_SITE_SETTINGS,
       ...(snap.val() as Partial<SiteSettings>),
     };
+    return cachedSiteSettings;
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
@@ -380,27 +494,29 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
 export function subscribeSiteSettings(
   onUpdate: (settings: SiteSettings) => void
 ): () => void {
+  if (cachedSiteSettings) {
+    onUpdate(cachedSiteSettings);
+  }
   const settingsRef = ref(rtdb, 'settings/site');
   return onValue(
     settingsRef,
     (snap) => {
       if (!snap.exists()) {
+        cachedSiteSettings = DEFAULT_SITE_SETTINGS;
         onUpdate(DEFAULT_SITE_SETTINGS);
         return;
       }
-      onUpdate({
+      cachedSiteSettings = {
         ...DEFAULT_SITE_SETTINGS,
         ...(snap.val() as Partial<SiteSettings>),
-      });
+      };
+      onUpdate(cachedSiteSettings);
     },
     () => {
-      onUpdate(DEFAULT_SITE_SETTINGS);
+      onUpdate(cachedSiteSettings ?? DEFAULT_SITE_SETTINGS);
     }
   );
 }
-
-let cachedNotifications: { data: AppNotification[]; expiresAt: number } | null = null;
-let pendingNotificationsFetch: Promise<AppNotification[]> | null = null;
 
 export async function fetchNotifications(): Promise<AppNotification[]> {
   if (cachedNotifications && Date.now() < cachedNotifications.expiresAt) {
@@ -417,10 +533,10 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
             .map(([k, v]) => normalizeNotification(k, v))
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         : [];
-      cachedNotifications = { data: list, expiresAt: Date.now() + 10_000 };
+      cachedNotifications = { data: list, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
       return list;
     } catch {
-      return [];
+      return cachedNotifications?.data ?? [];
     } finally {
       pendingNotificationsFetch = null;
     }
@@ -429,79 +545,134 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
   return pendingNotificationsFetch;
 }
 
+export async function fetchPublicAds(): Promise<AdSlotConfig> {
+  if (cachedAds && Date.now() < cachedAds.expiresAt) {
+    return cachedAds.data;
+  }
+  if (pendingAdsFetch) return pendingAdsFetch;
+
+  pendingAdsFetch = (async () => {
+    try {
+      const snap = await get(ref(rtdb, 'settings/ads'));
+      const ads = snap.exists() ? normalizeAdsConfig(snap.val()) : DEFAULT_ADS_CONFIG;
+      cachedAds = { data: ads, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      return ads;
+    } catch {
+      return cachedAds?.data ?? DEFAULT_ADS_CONFIG;
+    } finally {
+      pendingAdsFetch = null;
+    }
+  })();
+
+  return pendingAdsFetch;
+}
+
+async function fetchPublishedBooksList(): Promise<{ books: Book[]; error: string }> {
+  if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
+    return { books: cachedPublishedBooks.data, error: '' };
+  }
+  if (pendingPublishedBooksFetch) {
+    try {
+      const books = await pendingPublishedBooksFetch;
+      return { books, error: '' };
+    } catch (err) {
+      return {
+        books: cachedPublishedBooks?.data ?? [],
+        error: getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।'),
+      };
+    }
+  }
+
+  pendingPublishedBooksFetch = (async () => {
+    const snap = await get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)));
+    const items = snap.exists() ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v)) : [];
+    cachedPublishedBooks = { data: items, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    return items;
+  })();
+
+  try {
+    const books = await pendingPublishedBooksFetch;
+    return { books, error: '' };
+  } catch (err) {
+    return {
+      books: cachedPublishedBooks?.data ?? [],
+      error: getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।'),
+    };
+  } finally {
+    pendingPublishedBooksFetch = null;
+  }
+}
+
 export async function fetchHomeData(): Promise<HomeDataResponse> {
-  let booksError = '';
-  let bannersError = '';
+  if (cachedHomeData && Date.now() < cachedHomeData.expiresAt) {
+    return cachedHomeData.data;
+  }
+  if (pendingHomeDataFetch) return pendingHomeDataFetch;
 
-  const [booksSnap, bannersSnap, sectionsSnap, adsSnap, notifList] = await Promise.all([
-    get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))).catch((err) => {
-      booksError = getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।');
-      return null;
-    }),
-    get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch((err) => {
-      bannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
-      return null;
-    }),
-    get(ref(rtdb, 'settings/homepage')).catch(() => null),
-    get(ref(rtdb, 'settings/ads')).catch(() => null),
-    fetchNotifications(),
-  ]);
+  pendingHomeDataFetch = (async () => {
+    let bannersError = '';
 
-  const publishedBooks: Book[] = booksSnap?.exists()
-    ? toEntries(booksSnap.val()).map(([k, v]) => normalizeBook(k, v))
-    : [];
+    const [booksRes, bannersSnap, sectionsSnap, adsConfig, notifList] = await Promise.all([
+      fetchPublishedBooksList(),
+      cachedBanners && Date.now() < cachedBanners.expiresAt
+        ? Promise.resolve(null)
+        : get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch((err) => {
+            bannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
+            return null;
+          }),
+      cachedSections && Date.now() < cachedSections.expiresAt
+        ? Promise.resolve(null)
+        : get(ref(rtdb, 'settings/homepage')).catch(() => null),
+      fetchPublicAds(),
+      fetchNotifications(),
+    ]);
 
-  const newBooks = [...publishedBooks]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 8);
+    const publishedBooks = booksRes.books;
+    const booksError = booksRes.error;
 
-  const popularBooks = [...publishedBooks]
-    .sort((a, b) => {
-      const scoreA = (a.isPopular ? 1000 : 0) + (a.downloadsCount ?? 0) * 5 + (a.viewsCount ?? 0);
-      const scoreB = (b.isPopular ? 1000 : 0) + (b.downloadsCount ?? 0) * 5 + (b.viewsCount ?? 0);
-      return scoreB - scoreA;
-    })
-    .slice(0, 8);
+    const banners: BannerItem[] =
+      bannersSnap !== null
+        ? bannersSnap.exists()
+          ? toEntries(bannersSnap.val())
+              .map(([k, v], i) => normalizeBanner(k, v, i))
+              .sort((a, b) => a.orderIndex - b.orderIndex)
+          : []
+        : cachedBanners?.data ?? [];
+    if (bannersSnap !== null && !bannersError) {
+      cachedBanners = { data: banners, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    }
 
-  const featuredBooks = publishedBooks.filter((b) => b.isFeatured).slice(0, 6);
+    const sections: HomepageSectionConfig[] =
+      sectionsSnap !== null
+        ? sectionsSnap.exists()
+          ? mergeHomepageSections(sectionsSnap.val())
+          : DEFAULT_HOMEPAGE_SECTIONS
+        : cachedSections?.data ?? DEFAULT_HOMEPAGE_SECTIONS;
+    if (sectionsSnap !== null) {
+      cachedSections = { data: sections, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    }
 
-  const banners: BannerItem[] = bannersSnap?.exists()
-    ? toEntries(bannersSnap.val())
-        .map(([k, v], i) => normalizeBanner(k, v, i))
-        .sort((a, b) => a.orderIndex - b.orderIndex)
-    : [];
+    const data = buildHomeDataFromSlices({
+      publishedBooks,
+      banners,
+      sections,
+      ads: adsConfig,
+      notifications: notifList,
+      ...(booksError ? { booksError } : {}),
+      ...(bannersError ? { bannersError } : {}),
+    });
 
-  const rawSections = sectionsSnap?.exists()
-    ? toArray<HomepageSectionConfig>((sectionsSnap.val() as Record<string, unknown>)?.sections)
-    : [];
-  const sections: HomepageSectionConfig[] =
-    rawSections.length > 0
-      ? (() => {
-          const valid = rawSections.filter((s) => s && typeof s.id === 'string');
-          const seen = new Set(valid.map((s) => s.id));
-          const merged = [...valid];
-          for (const def of DEFAULT_HOMEPAGE_SECTIONS) {
-            if (!seen.has(def.id)) merged.push(def);
-          }
-          return merged.sort((a, b) => a.orderIndex - b.orderIndex);
-        })()
-      : DEFAULT_HOMEPAGE_SECTIONS;
+    if (!booksError && !bannersError) {
+      cachedHomeData = { data, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    }
+    return data;
+  })();
 
-  const ads: AdSlotConfig = adsSnap?.exists()
-    ? normalizeAdsConfig(adsSnap.val())
-    : DEFAULT_ADS_CONFIG;
-
-  return {
-    banners,
-    popularBooks,
-    newBooks,
-    featuredBooks,
-    sections,
-    ads,
-    notifications: notifList.slice(0, 10),
-    ...(booksError ? { booksError } : {}),
-    ...(bannersError ? { bannersError } : {}),
-  };
+  try {
+    return await pendingHomeDataFetch;
+  } finally {
+    pendingHomeDataFetch = null;
+  }
 }
 
 function mergeHomepageSections(raw: unknown): HomepageSectionConfig[] {
@@ -518,162 +689,224 @@ function mergeHomepageSections(raw: unknown): HomepageSectionConfig[] {
   return merged.sort((a, b) => a.orderIndex - b.orderIndex);
 }
 
-/**
- * Live RTDB subscription for the homepage so banners, sections, books,
- * ads, and notifications update immediately whenever changed in Admin Panel.
- */
-export function subscribeHomeData(onUpdate: (data: HomeDataResponse) => void): () => void {
-  let publishedBooks: Book[] = [];
-  let banners: BannerItem[] = [];
-  let sections: HomepageSectionConfig[] = DEFAULT_HOMEPAGE_SECTIONS;
-  let ads: AdSlotConfig = DEFAULT_ADS_CONFIG;
-  let notifications: AppNotification[] = [];
-  let booksError = '';
-  let bannersError = '';
-  const settled = new Set<string>();
+// ---------------- Singleton Ref-Counted Public Subscriptions ----------------
 
-  const emit = () => {
-    if (!settled.has('books') && !settled.has('banners')) return;
-    const newBooks = [...publishedBooks]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 8);
-    const popularBooks = [...publishedBooks]
-      .sort((a, b) => {
-        const scoreA = (a.isPopular ? 1000 : 0) + (a.downloadsCount ?? 0) * 5 + (a.viewsCount ?? 0);
-        const scoreB = (b.isPopular ? 1000 : 0) + (b.downloadsCount ?? 0) * 5 + (b.viewsCount ?? 0);
-        return scoreB - scoreA;
-      })
-      .slice(0, 8);
-    const featuredBooks = publishedBooks.filter((b) => b.isFeatured).slice(0, 6);
+type BooksListener = { onUpdate: (books: Book[]) => void; onError?: (message: string) => void };
+const booksListeners = new Set<BooksListener>();
+let booksUnsub: (() => void) | null = null;
+let booksTeardownTimer: number | null = null;
+let booksLastError = '';
 
-    onUpdate({
-      banners,
-      popularBooks,
-      newBooks,
-      featuredBooks,
-      sections,
-      ads,
-      notifications: notifications.slice(0, 10),
-      ...(booksError ? { booksError } : {}),
-      ...(bannersError ? { bannersError } : {}),
-    });
-  };
+function ensureBooksSingleton(): void {
+  if (booksTeardownTimer !== null) {
+    window.clearTimeout(booksTeardownTimer);
+    booksTeardownTimer = null;
+  }
+  if (booksUnsub) return;
 
-  const unsubBooks = onValue(
+  booksUnsub = onValue(
     query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)),
     (snap) => {
-      booksError = '';
-      publishedBooks = snap.exists()
+      booksLastError = '';
+      const items = snap.exists()
         ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v))
         : [];
-      settled.add('books');
-      emit();
+      cachedPublishedBooks = { data: items, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      for (const listener of booksListeners) {
+        listener.onUpdate(items);
+      }
+      // Also notify home listeners whenever books change
+      if (homeListeners.size > 0) {
+        homeSettled.add('books');
+        emitHomeSingleton();
+      }
     },
     (err) => {
-      booksError = getFriendlyDbError(err, 'প্রকাশিত বইয়ের তালিকা লোড করা যায়নি।');
-      settled.add('books');
-      emit();
+      booksLastError = getFriendlyDbError(err, 'বইয়ের তথ্য লোড করা যায়নি।');
+      for (const listener of booksListeners) {
+        listener.onError?.(booksLastError);
+      }
+      if (homeListeners.size > 0) {
+        homeSettled.add('books');
+        emitHomeSingleton();
+      }
     }
   );
+}
+
+function releaseBooksSingletonSoon(): void {
+  if (booksListeners.size > 0 || homeListeners.size > 0) return;
+  if (booksTeardownTimer !== null) window.clearTimeout(booksTeardownTimer);
+  booksTeardownTimer = window.setTimeout(() => {
+    booksTeardownTimer = null;
+    if (booksListeners.size === 0 && homeListeners.size === 0 && booksUnsub) {
+      booksUnsub();
+      booksUnsub = null;
+    }
+  }, LISTENER_GRACE_MS);
+}
+
+/**
+ * Shared singleton RTDB subscription for published books metadata.
+ * Reuses a single live listener across Home, Categories, and Authors so navigating
+ * between pages never tears down or re-downloads the catalog.
+ */
+export function subscribePublishedBooks(
+  onUpdate: (books: Book[]) => void,
+  onError?: (message: string) => void
+): () => void {
+  if (cachedPublishedBooks) {
+    onUpdate(cachedPublishedBooks.data);
+  }
+  const entry: BooksListener = { onUpdate, onError };
+  booksListeners.add(entry);
+  ensureBooksSingleton();
+
+  return () => {
+    booksListeners.delete(entry);
+    releaseBooksSingletonSoon();
+  };
+}
+
+const homeListeners = new Set<(data: HomeDataResponse) => void>();
+const homeSettled = new Set<string>();
+let homeExtraUnsubs: Array<() => void> = [];
+let homeTeardownTimer: number | null = null;
+let homeBannersError = '';
+
+function emitHomeSingleton(): void {
+  if (
+    !cachedPublishedBooks &&
+    !cachedBanners &&
+    !homeSettled.has('books') &&
+    !homeSettled.has('banners')
+  ) {
+    return;
+  }
+
+  const snapshot = buildHomeDataFromSlices({
+    publishedBooks: cachedPublishedBooks?.data ?? [],
+    banners: cachedBanners?.data ?? [],
+    sections: cachedSections?.data ?? DEFAULT_HOMEPAGE_SECTIONS,
+    ads: cachedAds?.data ?? DEFAULT_ADS_CONFIG,
+    notifications: cachedNotifications?.data ?? [],
+    ...(booksLastError ? { booksError: booksLastError } : {}),
+    ...(homeBannersError ? { bannersError: homeBannersError } : {}),
+  });
+
+  if (!booksLastError && !homeBannersError) {
+    cachedHomeData = { data: snapshot, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+  }
+  for (const listener of homeListeners) {
+    listener(snapshot);
+  }
+}
+
+function ensureHomeSingleton(): void {
+  if (homeTeardownTimer !== null) {
+    window.clearTimeout(homeTeardownTimer);
+    homeTeardownTimer = null;
+  }
+  ensureBooksSingleton();
+  if (homeExtraUnsubs.length > 0) return;
 
   const unsubBanners = onValue(
     query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true)),
     (snap) => {
-      bannersError = '';
-      banners = snap.exists()
+      homeBannersError = '';
+      const list = snap.exists()
         ? toEntries(snap.val())
             .map(([k, v], i) => normalizeBanner(k, v, i))
             .sort((a, b) => a.orderIndex - b.orderIndex)
         : [];
-      settled.add('banners');
-      emit();
+      cachedBanners = { data: list, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      homeSettled.add('banners');
+      emitHomeSingleton();
     },
     (err) => {
-      bannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
-      settled.add('banners');
-      emit();
+      homeBannersError = getFriendlyDbError(err, 'ব্যানার তথ্য লোড করা যায়নি।');
+      homeSettled.add('banners');
+      emitHomeSingleton();
     }
   );
 
   const unsubSections = onValue(
     ref(rtdb, 'settings/homepage'),
     (snap) => {
-      sections = snap.exists() ? mergeHomepageSections(snap.val()) : DEFAULT_HOMEPAGE_SECTIONS;
-      settled.add('sections');
-      emit();
+      const list = snap.exists() ? mergeHomepageSections(snap.val()) : DEFAULT_HOMEPAGE_SECTIONS;
+      cachedSections = { data: list, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      homeSettled.add('sections');
+      emitHomeSingleton();
     },
     () => {
-      settled.add('sections');
-      emit();
+      homeSettled.add('sections');
+      emitHomeSingleton();
     }
   );
 
   const unsubAds = onValue(
     ref(rtdb, 'settings/ads'),
     (snap) => {
-      ads = snap.exists() ? normalizeAdsConfig(snap.val()) : DEFAULT_ADS_CONFIG;
-      settled.add('ads');
-      emit();
+      const next = snap.exists() ? normalizeAdsConfig(snap.val()) : DEFAULT_ADS_CONFIG;
+      cachedAds = { data: next, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      homeSettled.add('ads');
+      emitHomeSingleton();
     },
     () => {
-      settled.add('ads');
-      emit();
+      homeSettled.add('ads');
+      emitHomeSingleton();
     }
   );
 
   const unsubNotifs = onValue(
     query(ref(rtdb, 'notifications'), orderByChild('active'), equalTo(true)),
     (snap) => {
-      notifications = snap.exists()
+      const list = snap.exists()
         ? toEntries(snap.val())
             .map(([k, v]) => normalizeNotification(k, v))
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         : [];
-      settled.add('notifications');
-      emit();
+      cachedNotifications = { data: list, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      homeSettled.add('notifications');
+      emitHomeSingleton();
     },
     () => {
-      settled.add('notifications');
-      emit();
+      homeSettled.add('notifications');
+      emitHomeSingleton();
     }
   );
 
-  return () => {
-    unsubBooks();
-    unsubBanners();
-    unsubSections();
-    unsubAds();
-    unsubNotifs();
-  };
+  homeExtraUnsubs = [unsubBanners, unsubSections, unsubAds, unsubNotifs];
 }
 
-let cachedPublishedBooks: { data: Book[]; expiresAt: number } | null = null;
+function releaseHomeSingletonSoon(): void {
+  if (homeListeners.size > 0) return;
+  if (homeTeardownTimer !== null) window.clearTimeout(homeTeardownTimer);
+  homeTeardownTimer = window.setTimeout(() => {
+    homeTeardownTimer = null;
+    if (homeListeners.size === 0) {
+      for (const unsub of homeExtraUnsubs) unsub();
+      homeExtraUnsubs = [];
+      releaseBooksSingletonSoon();
+    }
+  }, LISTENER_GRACE_MS);
+}
 
 /**
- * Single shared RTDB subscription for published books metadata (reuses existing
- * `books` published==true query; never triggers per-category database requests).
+ * Live ref-counted RTDB subscription for the homepage so banners, sections, books,
+ * ads, and notifications stay live while never tearing down/re-downloading on quick route changes.
  */
-export function subscribePublishedBooks(
-  onUpdate: (books: Book[]) => void,
-  onError?: (message: string) => void
-): () => void {
-  if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
-    onUpdate(cachedPublishedBooks.data);
+export function subscribeHomeData(onUpdate: (data: HomeDataResponse) => void): () => void {
+  if (cachedHomeData) {
+    onUpdate(cachedHomeData.data);
   }
+  homeListeners.add(onUpdate);
+  ensureHomeSingleton();
 
-  return onValue(
-    query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)),
-    (snap) => {
-      const items = snap.exists()
-        ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v))
-        : [];
-      cachedPublishedBooks = { data: items, expiresAt: Date.now() + 60_000 };
-      onUpdate(items);
-    },
-    (err) => {
-      onError?.(getFriendlyDbError(err, 'বইয়ের তথ্য লোড করা যায়নি।'));
-    }
-  );
+  return () => {
+    homeListeners.delete(onUpdate);
+    releaseHomeSingletonSoon();
+  };
 }
 
 export async function fetchPublicBooks(params: {
@@ -699,15 +932,11 @@ export async function fetchPublicBooks(params: {
   if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
     items = [...cachedPublishedBooks.data];
   } else {
-    let snap;
-    try {
-      snap = await get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)));
-    } catch (err) {
-      handleDatabaseError(err, OperationType.LIST, 'books');
+    const res = await fetchPublishedBooksList();
+    if (res.error && res.books.length === 0) {
+      throw new Error(res.error);
     }
-
-    items = snap.exists() ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v)) : [];
-    cachedPublishedBooks = { data: items, expiresAt: Date.now() + 60_000 };
+    items = [...res.books];
   }
 
   if (params.featured) items = items.filter((b) => b.isFeatured);
@@ -751,62 +980,99 @@ export async function fetchPublicBooks(params: {
   };
 }
 
+const pendingBookDetails = new Map<string, Promise<{ book: Book; related: Book[] }>>();
+
 export async function fetchPublicBookDetail(
   slug: string
 ): Promise<{ book: Book; related: Book[] }> {
   const safeSlug = sanitizeKey(slug);
-  let bookSnap;
+  const existing = pendingBookDetails.get(safeSlug);
+  if (existing) return existing;
+
+  const task = (async () => {
+    // Reuse fresh cached book metadata whenever available to avoid redundant DB reads
+    let book: Book | null = null;
+    if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
+      const cached = getCachedBookBySlug(slug);
+      if (cached) {
+        book = { ...cached };
+      }
+    }
+
+    if (!book) {
+      let bookSnap;
+      try {
+        bookSnap = await get(ref(rtdb, `books/${safeSlug}`));
+      } catch (err) {
+        handleDatabaseError(err, OperationType.GET, `books/${safeSlug}`);
+      }
+
+      if (!bookSnap.exists()) {
+        throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
+      }
+      const raw = bookSnap.val() as Record<string, unknown>;
+      if (raw.published !== true) {
+        throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
+      }
+      book = normalizeBook(safeSlug, raw);
+    }
+
+    if (isRtdbPdfPointer(book.pdfUrl)) {
+      const fileKey = sanitizeKey(book.pdfUrl.slice(RTDB_PDF_POINTER_PREFIX.length) || safeSlug);
+      const cachedFile = pdfPointerCache.get(fileKey);
+      if (cachedFile) {
+        book.pdfUrl = cachedFile.dataUrl;
+        if (cachedFile.sizeBytes && cachedFile.sizeBytes > 0) {
+          book.fileSizeBytes = cachedFile.sizeBytes;
+        }
+      } else {
+        let fileSnap;
+        try {
+          fileSnap = await get(ref(rtdb, `bookFiles/${fileKey}`));
+        } catch (err) {
+          handleDatabaseError(err, OperationType.GET, `bookFiles/${fileKey}`);
+        }
+        if (!fileSnap.exists()) {
+          throw new Error('বইটির PDF ফাইলটি পাওয়া যায়নি।');
+        }
+        const fileData = fileSnap.val() as Record<string, unknown>;
+        const dataUrl = typeof fileData.dataUrl === 'string' ? fileData.dataUrl : '';
+        if (!dataUrl.startsWith('data:application/pdf;base64,')) {
+          throw new Error('বইটির PDF ফাইলটি সঠিক ফরম্যাটে নেই।');
+        }
+        const sizeBytes =
+          typeof fileData.sizeBytes === 'number' && fileData.sizeBytes > 0
+            ? fileData.sizeBytes
+            : undefined;
+        setPdfPointerCache(fileKey, { dataUrl, sizeBytes });
+        book.pdfUrl = dataUrl;
+        if (sizeBytes) book.fileSizeBytes = sizeBytes;
+      }
+    }
+
+    // Compute related books from shared cache (no redundant full-catalog query!)
+    let pool: Book[];
+    if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
+      pool = cachedPublishedBooks.data;
+    } else {
+      const res = await fetchPublishedBooksList();
+      pool = res.books;
+    }
+
+    const related = pool
+      .filter((item) => item.slug !== book.slug)
+      .sort((a, b) => (a.author === book.author ? -1 : b.author === book.author ? 1 : 0))
+      .slice(0, 4);
+
+    return { book, related };
+  })();
+
+  pendingBookDetails.set(safeSlug, task);
   try {
-    bookSnap = await get(ref(rtdb, `books/${safeSlug}`));
-  } catch (err) {
-    handleDatabaseError(err, OperationType.GET, `books/${safeSlug}`);
+    return await task;
+  } finally {
+    pendingBookDetails.delete(safeSlug);
   }
-
-  if (!bookSnap.exists()) {
-    throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
-  }
-  const raw = bookSnap.val() as Record<string, unknown>;
-  if (raw.published !== true) {
-    throw new Error('বইটি পাওয়া যায়নি অথবা বর্তমানে অপ্রকাশিত রয়েছে।');
-  }
-
-  const book = normalizeBook(safeSlug, raw);
-
-  if (isRtdbPdfPointer(book.pdfUrl)) {
-    const fileKey = sanitizeKey(book.pdfUrl.slice(RTDB_PDF_POINTER_PREFIX.length) || safeSlug);
-    let fileSnap;
-    try {
-      fileSnap = await get(ref(rtdb, `bookFiles/${fileKey}`));
-    } catch (err) {
-      handleDatabaseError(err, OperationType.GET, `bookFiles/${fileKey}`);
-    }
-    if (!fileSnap.exists()) {
-      throw new Error('বইটির PDF ফাইলটি পাওয়া যায়নি।');
-    }
-    const fileData = fileSnap.val() as Record<string, unknown>;
-    const dataUrl = typeof fileData.dataUrl === 'string' ? fileData.dataUrl : '';
-    if (!dataUrl.startsWith('data:application/pdf;base64,')) {
-      throw new Error('বইটির PDF ফাইলটি সঠিক ফরম্যাটে নেই।');
-    }
-    book.pdfUrl = dataUrl;
-    if (typeof fileData.sizeBytes === 'number' && fileData.sizeBytes > 0) {
-      book.fileSizeBytes = fileData.sizeBytes;
-    }
-  }
-
-  const relatedSnap = await get(
-    query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true))
-  ).catch(() => null);
-
-  const related = relatedSnap?.exists()
-    ? toEntries(relatedSnap.val())
-        .map(([k, v]) => normalizeBook(k, v))
-        .filter((item) => item.slug !== book.slug)
-        .sort((a, b) => (a.author === book.author ? -1 : b.author === book.author ? 1 : 0))
-        .slice(0, 4)
-    : [];
-
-  return { book, related };
 }
 
 export async function fetchPublicBookBySlug(slug: string): Promise<Book> {
@@ -1474,6 +1740,8 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
 
   try {
     await set(ref(rtdb, `books/${slug}`), docData);
+    cachedPublishedBooks = null;
+    invalidateHomeSnapshot();
     return normalizeBook(slug, {
       ...docData,
       createdAt: Date.now(),
@@ -1564,6 +1832,9 @@ export async function updateBookInFirestore(
     if (shouldDeleteOldBookFile) {
       await remove(ref(rtdb, `bookFiles/${found.key}`)).catch(() => {});
     }
+    pdfPointerCache.delete(found.key);
+    cachedPublishedBooks = null;
+    invalidateHomeSnapshot();
     const updatedSnap = await get(ref(rtdb, `books/${found.key}`));
     return normalizeBook(found.key, (updatedSnap.val() as Record<string, unknown>) || {});
   } catch (err) {
@@ -1589,6 +1860,9 @@ export async function deleteBook(id: number): Promise<void> {
   try {
     await remove(ref(rtdb, `bookFiles/${found.key}`)).catch(() => {});
     await remove(ref(rtdb, `books/${found.key}`));
+    pdfPointerCache.delete(found.key);
+    cachedPublishedBooks = null;
+    invalidateHomeSnapshot();
   } catch (err) {
     handleDatabaseError(err, OperationType.DELETE, `books/${found.key}`);
   }
@@ -1648,6 +1922,8 @@ export async function saveHomepageSections(
       sections: cleaned,
       updatedAt: serverTimestamp(),
     });
+    cachedSections = { data: cleaned, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    invalidateHomeSnapshot();
     return cleaned;
   } catch (err) {
     handleDatabaseError(err, OperationType.WRITE, 'settings/homepage');
@@ -1725,6 +2001,8 @@ export async function createBannerFromData(payload: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    cachedBanners = null;
+    invalidateHomeSnapshot();
     return banner;
   } catch (err) {
     handleDatabaseError(err, OperationType.CREATE, `banners/${docId}`);
@@ -1793,6 +2071,8 @@ export async function updateBanner(
 
   try {
     await update(ref(rtdb, `banners/${found.key}`), updates);
+    cachedBanners = null;
+    invalidateHomeSnapshot();
     const fresh = await get(ref(rtdb, `banners/${found.key}`));
     return normalizeBanner(found.key, (fresh.val() as Record<string, unknown>) || { ...found.data, ...updates });
   } catch (err) {
@@ -1810,6 +2090,8 @@ export async function deleteBanner(id: number): Promise<void> {
   if (!found) throw new Error('ব্যানারটি ডাটাবেসে পাওয়া যায়নি।');
   try {
     await remove(ref(rtdb, `banners/${found.key}`));
+    cachedBanners = null;
+    invalidateHomeSnapshot();
   } catch (err) {
     handleDatabaseError(err, OperationType.DELETE, `banners/${found.key}`);
   }
@@ -1922,6 +2204,8 @@ export async function updateAdminAds(ads: AdSlotConfig): Promise<AdSlotConfig> {
       ...payload,
       updatedAt: serverTimestamp(),
     });
+    cachedAds = { data: payload, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    invalidateHomeSnapshot();
     return payload;
   } catch (err) {
     handleDatabaseError(err, OperationType.WRITE, 'settings/ads');
@@ -1958,6 +2242,8 @@ export async function createNotification(
       ...item,
       createdAt: serverTimestamp(),
     });
+    cachedNotifications = null;
+    invalidateHomeSnapshot();
     return item;
   } catch (err) {
     handleDatabaseError(err, OperationType.CREATE, `notifications/${docId}`);
@@ -1976,6 +2262,8 @@ export async function deleteNotification(id: number): Promise<void> {
   if (!first) throw new Error('নোটিফিকেশন পাওয়া যায়নি।');
   try {
     await remove(ref(rtdb, `notifications/${first[0]}`));
+    cachedNotifications = null;
+    invalidateHomeSnapshot();
   } catch (err) {
     handleDatabaseError(err, OperationType.DELETE, `notifications/${first[0]}`);
   }
@@ -2010,6 +2298,7 @@ export async function updateAdminSettingsData(data: Partial<SiteSettings>): Prom
       ...merged,
       updatedAt: serverTimestamp(),
     });
+    cachedSiteSettings = merged;
     return merged;
   } catch (err) {
     handleDatabaseError(err, OperationType.WRITE, 'settings/site');

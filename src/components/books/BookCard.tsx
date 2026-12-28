@@ -13,6 +13,7 @@ interface BookCardProps {
 export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookCardProps) {
   const { savedSlugs, toggleSaved } = useAppState();
   const cardRef = useRef<HTMLDivElement>(null);
+  const rectRef = useRef<DOMRect | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
   const isSaved = savedSlugs.includes(book.slug);
 
@@ -20,6 +21,11 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
     event.preventDefault();
     event.stopPropagation();
     toggleSaved(book.slug);
+  };
+
+  const handlePointerEnter = () => {
+    const el = cardRef.current;
+    if (el) rectRef.current = el.getBoundingClientRect();
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -32,7 +38,8 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
     }
     const el = cardRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
+    const rect = rectRef.current ?? el.getBoundingClientRect();
+    rectRef.current = rect;
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
     const rotateY = (x - 0.5) * 4;
@@ -41,6 +48,7 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
   };
 
   const handlePointerLeave = () => {
+    rectRef.current = null;
     const el = cardRef.current;
     if (el) el.style.transform = 'rotateX(0deg) rotateY(0deg)';
   };
@@ -155,6 +163,7 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
           ? 'w-[30.5vw] min-w-[104px] max-w-[126px] shrink-0 sm:w-[168px] sm:max-w-none'
           : 'tilt-stage h-full min-w-0'
       }
+      onPointerEnter={variant === 'grid' ? handlePointerEnter : undefined}
       onPointerMove={variant === 'grid' ? handlePointerMove : undefined}
       onPointerLeave={variant === 'grid' ? handlePointerLeave : undefined}
     >

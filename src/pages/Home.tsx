@@ -20,7 +20,7 @@ import { AdSlot } from '../components/common/AdSlot.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchHomeData, subscribeHomeData } from '../services/api.ts';
+import { fetchHomeData, getCachedHomeData, subscribeHomeData } from '../services/api.ts';
 import type { Book, HomeDataResponse } from '../types/index.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
@@ -127,8 +127,8 @@ export function Home() {
   const navigate = useNavigate();
   const { readingHistory } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
-  const [homeData, setHomeData] = useState<HomeDataResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [homeData, setHomeData] = useState<HomeDataResponse | null>(() => getCachedHomeData());
+  const [loading, setLoading] = useState<boolean>(() => !getCachedHomeData());
   const [error, setError] = useState('');
 
   const load = async () => {
@@ -159,7 +159,7 @@ export function Home() {
     }
   }, [homeData?.bannersError]);
 
-  // Restore scroll position smoothly when returning from the dedicated Categories page
+  // Restore scroll position smoothly when returning via Back from any route, and save on leave
   useEffect(() => {
     if (loading) return;
     try {
@@ -177,6 +177,18 @@ export function Home() {
       // ignore storage errors
     }
   }, [loading]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        if (window.scrollY > 0) {
+          sessionStorage.setItem(HOME_SCROLL_STORAGE_KEY, String(Math.round(window.scrollY)));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+  }, []);
 
   const navigateToCategories = () => {
     try {
@@ -351,7 +363,7 @@ export function Home() {
                       aria-hidden="true"
                       width={256}
                       height={256}
-                      fetchPriority="high"
+                      fetchPriority="auto"
                       decoding="async"
                       draggable={false}
                       referrerPolicy="no-referrer"

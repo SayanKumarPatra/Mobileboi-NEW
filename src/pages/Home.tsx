@@ -336,7 +336,7 @@ export function Home() {
     if (visibleItems.length === 0) return null;
 
     return (
-      <nav aria-label="দ্রুত নেভিগেশন" className="px-1 py-3 sm:px-0 sm:py-3.5">
+      <nav aria-label="দ্রুত নেভিগেশন" className="px-1 py-1 sm:px-0 sm:py-1.5">
         <div className="grid grid-cols-4 items-start gap-1 sm:gap-4">
           {visibleItems.map((item) => {
             const FallbackIcon = item.icon;
@@ -397,7 +397,7 @@ export function Home() {
     switch (id) {
       case 'banners':
         return (
-          <div key="banners" className="space-y-2.5 sm:space-y-4">
+          <div key="banners" className="space-y-1 sm:space-y-2">
             {homeData && homeData.banners.length > 0 && (
               <BannerCarousel banners={homeData.banners} />
             )}
@@ -487,7 +487,7 @@ export function Home() {
       case 'popular':
         if (!homeData || homeData.popularBooks.length === 0) return null;
         return (
-          <div key="popular" className="space-y-3 sm:space-y-6">
+          <div key="popular" className="space-y-2.5 sm:space-y-4">
             <section aria-label="জনপ্রিয় বই">
               <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
                 <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">জনপ্রিয় বই</h2>
@@ -555,7 +555,7 @@ export function Home() {
       case 'newBooks':
         if (!homeData || datedNewBooks.length === 0) return null;
         return (
-          <section key="newBooks" aria-label="নতুন যোগ হওয়া বই" className="space-y-2.5 sm:space-y-4">
+          <section key="newBooks" aria-label="নতুন যোগ হওয়া বই" className="space-y-1.5 sm:space-y-2.5">
             <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
@@ -609,7 +609,7 @@ export function Home() {
   return (
     <div>
       {/* Rounded Deep Navy Search Strip seamlessly merged with Header */}
-      <div className="rounded-b-[16px] bg-[#112440] px-3 pt-0 pb-2.5 shadow-[0_4px_14px_rgba(17,36,64,0.10)] sm:rounded-b-[24px] sm:px-6 sm:pt-1 sm:pb-6">
+      <div className="rounded-b-[16px] bg-[#112440] px-3 pt-0 pb-2 shadow-[0_4px_14px_rgba(17,36,64,0.10)] sm:rounded-b-[24px] sm:px-6 sm:pt-1 sm:pb-4">
         <div className="mx-auto max-w-[1280px]">
           <SearchBar
             value={searchQuery}
@@ -628,15 +628,15 @@ export function Home() {
       </div>
 
       {/* Main Content Container */}
-      <div className="bg-[#F5F7FA] pt-2.5 pb-3 sm:pt-5 sm:pb-8 dark:bg-[#0B1526]">
-        <div className="mx-auto max-w-[1280px] space-y-3 px-3 sm:space-y-7 sm:px-6">
+      <div className="bg-[#F5F7FA] pt-1.5 pb-3 sm:pt-3 sm:pb-6 dark:bg-[#0B1526]">
+        <div className="mx-auto max-w-[1280px] space-y-2.5 px-3 sm:space-y-5 sm:px-6">
           {loading ? (
-            <div className="space-y-3 sm:space-y-6" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
+            <div className="space-y-2 sm:space-y-4" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
               {/* Banner Skeleton */}
               <div className="mb-skeleton aspect-[2.35/1] max-h-[152px] w-full rounded-[14px] sm:aspect-auto sm:h-[240px] sm:max-h-none sm:rounded-[18px] md:h-[270px] lg:h-[300px]" />
 
               {/* Quick Nav Skeleton */}
-              <div className="grid grid-cols-4 gap-1 px-1 py-3 sm:gap-4 sm:px-0 sm:py-3.5">
+              <div className="grid grid-cols-4 gap-1 px-1 py-1 sm:gap-4 sm:px-0 sm:py-1.5">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="flex flex-col items-center gap-[6px] sm:gap-2">
                     <div className="mb-skeleton h-[48px] w-[48px] rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]" />

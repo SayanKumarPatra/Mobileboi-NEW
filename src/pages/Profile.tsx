@@ -1,6 +1,8 @@
 import {
+  AlertCircle,
   BookOpen,
   BookOpenCheck,
+  ChevronRight,
   CircleUserRound,
   Clock,
   Download,
@@ -8,7 +10,6 @@ import {
   Globe,
   HelpCircle,
   Info,
-  LibraryBig,
   LogOut,
   Moon,
   Pencil,
@@ -16,16 +17,14 @@ import {
   Sun,
   TrendingUp,
   UserPlus,
-  UsersRound,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
-import { ProfileStatCard, type ProfileStatAccent } from '../components/profile/ProfileStatCard.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
+import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
-import { recordVisitSession, subscribeTotalVisits } from '../services/visitorCounter.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
   formatReadingDurationBn,
@@ -42,24 +41,14 @@ export function Profile() {
     toggleTheme,
     logout,
     updateName,
-    savedSlugs,
     readingHistory,
     downloads,
+    showToast,
   } = useAppState();
 
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
-  const [totalVisits, setTotalVisits] = useState<number | null>(null);
-
-  // Live real-time subscription to total site visits without page refresh
-  useEffect(() => {
-    void recordVisitSession();
-    const unsubscribe = subscribeTotalVisits((count) => {
-      setTotalVisits(count);
-    });
-    return () => unsubscribe();
-  }, []);
 
   const stats = useMemo(() => {
     const totalBooksRead = readingHistory.length;
@@ -102,80 +91,11 @@ export function Profile() {
     }
   };
 
-  const overviewStats: Array<{
-    label: string;
-    value: string;
-    icon: typeof BookOpen;
-    accent: ProfileStatAccent;
-    to: string;
-  }> = [
-    {
-      label: 'মোট পড়া বই',
-      value: toBengaliNumber(stats.totalBooksRead),
-      icon: BookOpen,
-      accent: 'sky',
-      to: '/library?tab=reading',
-    },
-    {
-      label: 'বর্তমানে পড়ছেন',
-      value: toBengaliNumber(stats.currentlyReading),
-      icon: Clock,
-      accent: 'orange',
-      to: '/library?tab=reading',
-    },
-    {
-      label: 'সম্পূর্ণ পড়া বই',
-      value: toBengaliNumber(stats.completedBooks),
-      icon: BookOpenCheck,
-      accent: 'mint',
-      to: '/library?tab=reading',
-    },
-    {
-      label: 'মোট পড়া পৃষ্ঠা',
-      value: toBengaliNumber(stats.totalPagesRead),
-      icon: FileText,
-      accent: 'lavender',
-      to: '/library?tab=reading',
-    },
-    {
-      label: 'মোট ভিজিট',
-      value: totalVisits === null ? '—' : toBengaliNumber(totalVisits),
-      icon: UsersRound,
-      accent: 'yellow',
-      to: '',
-    },
-    {
-      label: 'মোট ডাউনলোড',
-      value: toBengaliNumber(downloads.length),
-      icon: Download,
-      accent: 'pink',
-      to: '/downloads',
-    },
-  ];
-
-  const accountLinks = [
-    {
-      label: 'আমার লাইব্রেরি',
-      icon: LibraryBig,
-      iconColorClass: 'text-[#2563EB] dark:text-[#60A5FA]',
-      to: '/library?tab=saved',
-      meta: `${toBengaliNumber(savedSlugs.length)}টি`,
-    },
-    {
-      label: 'পড়া চলছে',
-      icon: BookOpen,
-      iconColorClass: 'text-[#EA580C] dark:text-[#FB923C]',
-      to: '/library?tab=reading',
-      meta: `${toBengaliNumber(stats.currentlyReading)}টি`,
-    },
-    {
-      label: 'ডাউনলোড তালিকা',
-      icon: Download,
-      iconColorClass: 'text-[#059669] dark:text-[#34D399]',
-      to: '/downloads',
-      meta: `${toBengaliNumber(downloads.length)}টি`,
-    },
-  ];
+  const handleStatInfo = (e: MouseEvent<HTMLButtonElement>, message: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showToast(message);
+  };
 
   const supportLinks = [
     {
@@ -294,11 +214,11 @@ export function Profile() {
         )}
       </section>
 
-      {/* B. Real-Time Reading & Activity Overview */}
-      <section aria-label="পড়ার সারসংক্ষেপ" className="mt-2.5 sm:mt-3.5">
-        <div className="mb-1 flex items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
-            পড়ার সারসংক্ষেপ
+      {/* B. Reading Statistics — Asymmetric 2-column Pastel Bento Layout */}
+      <section aria-label="পড়ার পরিসংখ্যান" className="mt-3 sm:mt-4">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 className="text-[14.5px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
+            পড়ার পরিসংখ্যান
           </h2>
           {stats.totalReadingTimeLabel && (
             <span className="text-[11px] font-medium text-[#64748B] tabular-nums dark:text-[#94A3B8]">
@@ -307,68 +227,187 @@ export function Profile() {
           )}
         </div>
 
-        {/* Colorful Reading Progress Summary Card */}
-        <div className="mb-1.5 rounded-[10px] border border-[#2563EB]/15 bg-[linear-gradient(135deg,#EEF2FF_0%,#E0F2FE_55%,#FFFFFF_100%)] px-2.5 py-2 sm:mb-2 sm:px-3 sm:py-2.5 dark:border-[#60A5FA]/20 dark:bg-[linear-gradient(135deg,rgba(37,99,235,0.22)_0%,rgba(99,102,241,0.12)_55%,#13223A_100%)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1E3A8A] dark:text-[#BFDBFE]">
-              <TrendingUp className="h-[15px] w-[15px] text-[#2563EB] dark:text-[#60A5FA]" strokeWidth={2.1} />
-              <span>পড়ার অগ্রগতি</span>
-            </span>
-            <span className="text-[14px] font-bold text-[#4338CA] tabular-nums dark:text-[#A5B4FC]">
-              {toBengaliNumber(stats.avgProgress)}%
-            </span>
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/80 dark:bg-[#0B1526]/60">
-            <div
-              className="h-full rounded-full bg-[linear-gradient(90deg,#2563EB_0%,#6366F1_55%,#7C3AED_100%)] transition-all duration-300 dark:bg-[linear-gradient(90deg,#60A5FA_0%,#818CF8_60%,#A78BFA_100%)]"
-              style={{ width: `${stats.avgProgress}%` }}
-            />
-          </div>
-          <p className="mt-1 truncate text-[10.5px] leading-[1.3] text-[#475569] tabular-nums sm:text-[11.5px] dark:text-[#CBD5E1]">
-            {stats.totalBooksRead > 0
-              ? `${toBengaliNumber(stats.totalBooksRead)}টি বইয়ে মোট ${toBengaliNumber(stats.totalPagesRead)} পৃষ্ঠা পড়া হয়েছে`
-              : 'যেকোনো বই পড়া শুরু করলে এখানে রিয়েল-টাইম অগ্রগতি দেখাবে'}
-          </p>
-        </div>
+        <div className="grid grid-cols-2 grid-rows-[auto_auto_auto] gap-2.5 sm:gap-3">
+          {/* Left Top Big Card — পড়ার অগ্রগতি (spans rows 1 & 2) */}
+          <Link
+            to="/library?tab=reading"
+            className="col-start-1 row-span-2 row-start-1 flex min-w-0 flex-col justify-between rounded-[14px] border border-[#E2E8F0] bg-[linear-gradient(135deg,#DCFCE7_0%,#EFFDF5_46%,#FFFFFF_100%)] p-3 transition-transform duration-150 ease-out active:scale-[0.985] sm:rounded-[16px] sm:p-4 dark:border-[#34D399]/20 dark:bg-[linear-gradient(135deg,rgba(16,185,129,0.22)_0%,rgba(5,150,105,0.08)_50%,#13223A_100%)]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <TrendingUp
+                    className="h-[18px] w-[18px] shrink-0 text-[#059669] sm:h-[20px] sm:w-[20px] dark:text-[#34D399]"
+                    strokeWidth={2.2}
+                  />
+                  <span className="truncate text-[11.5px] font-medium leading-[1.25] text-[#475569] min-[375px]:text-[12.5px] sm:text-[13.5px] dark:text-[#CBD5E1]">
+                    পড়ার অগ্রগতি
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-[#0B192C]/75 dark:text-[#CBD5E1]"
+                  strokeWidth={2.1}
+                />
+              </div>
 
-        {/* 6 Core Real-Time Pastel Gradient Stat Tiles (Compact 3x2 Mobile Grid) */}
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-          {overviewStats.map((stat) => (
-            <ProfileStatCard
-              key={stat.label}
-              label={stat.label}
-              value={stat.value}
-              icon={stat.icon}
-              accent={stat.accent}
-              to={stat.to || undefined}
-            />
-          ))}
+              <p className="mt-2.5 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0F172A] tabular-nums sm:mt-3 sm:text-[34px] dark:text-white">
+                {toBengaliNumber(stats.avgProgress)}%
+              </p>
+            </div>
+
+            <div className="mt-4">
+              <div className="h-[5px] overflow-hidden rounded-full bg-[#059669]/12 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[linear-gradient(90deg,#10B981_0%,#059669_100%)] transition-all duration-300 dark:bg-[linear-gradient(90deg,#34D399_0%,#10B981_100%)]"
+                  style={{ width: `${Math.min(100, Math.max(0, stats.avgProgress))}%` }}
+                />
+              </div>
+              {stats.totalPagesRead > 0 && (
+                <p className="mt-1.5 truncate text-[10.5px] font-medium text-[#475569] tabular-nums sm:text-[11.5px] dark:text-[#94A3B8]">
+                  মোট {toBengaliNumber(stats.totalPagesRead)} পৃষ্ঠা পড়া হয়েছে
+                </p>
+              )}
+            </div>
+          </Link>
+
+          {/* Right 1st Card — মোট পড়া বই */}
+          <Link
+            to="/library?tab=reading"
+            className="col-start-2 row-start-1 flex min-h-[78px] min-w-0 flex-col justify-between rounded-[14px] border border-[#F59E0B]/15 bg-[linear-gradient(90deg,#FFEAD6_0%,#FFF5EA_58%,#FFFFFF_100%)] px-3 py-2.5 transition-transform duration-150 ease-out active:scale-[0.985] sm:min-h-[88px] sm:rounded-[16px] sm:px-3.5 sm:py-3 dark:border-[#FDBA74]/18 dark:bg-[linear-gradient(90deg,rgba(234,146,55,0.22)_0%,rgba(234,146,55,0.08)_60%,#13223A_100%)]"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] font-medium leading-[1.25] text-[#475569] min-[375px]:text-[12px] sm:text-[13px] dark:text-[#CBD5E1]">
+                মোট পড়া বই
+              </span>
+              <button
+                type="button"
+                aria-label="মোট পড়া বই সম্পর্কে তথ্য"
+                onClick={(e) =>
+                  handleStatInfo(
+                    e,
+                    `আপনি এ পর্যন্ত ${toBengaliNumber(stats.totalBooksRead)}টি বই পড়া শুরু করেছেন`
+                  )
+                }
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
+              >
+                <AlertCircle className="h-[14px] w-[14px]" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[7px] bg-[#EA9237] text-white sm:h-[26px] sm:w-[26px] sm:rounded-[8px]">
+                <BookOpen className="h-[14px] w-[14px] sm:h-[15px] sm:w-[15px]" strokeWidth={2.2} />
+              </span>
+              <p className="truncate text-[22px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[26px] dark:text-white">
+                {toBengaliNumber(stats.totalBooksRead)}
+              </p>
+            </div>
+          </Link>
+
+          {/* Right 2nd Card — বর্তমানে পড়ছেন */}
+          <Link
+            to="/library?tab=reading"
+            className="col-start-2 row-start-2 flex min-h-[78px] min-w-0 flex-col justify-between rounded-[14px] border border-[#3B82F6]/15 bg-[linear-gradient(90deg,#DCEEFF_0%,#F0F7FF_58%,#FFFFFF_100%)] px-3 py-2.5 transition-transform duration-150 ease-out active:scale-[0.985] sm:min-h-[88px] sm:rounded-[16px] sm:px-3.5 sm:py-3 dark:border-[#60A5FA]/18 dark:bg-[linear-gradient(90deg,rgba(59,130,246,0.22)_0%,rgba(59,130,246,0.08)_60%,#13223A_100%)]"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] font-medium leading-[1.25] text-[#475569] min-[375px]:text-[12px] sm:text-[13px] dark:text-[#CBD5E1]">
+                বর্তমানে পড়ছেন
+              </span>
+              <button
+                type="button"
+                aria-label="বর্তমানে পড়ছেন সম্পর্কে তথ্য"
+                onClick={(e) =>
+                  handleStatInfo(
+                    e,
+                    `আপনার ${toBengaliNumber(stats.currentlyReading)}টি বই এখনো চলমান আছে`
+                  )
+                }
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
+              >
+                <AlertCircle className="h-[14px] w-[14px]" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[7px] bg-[#4F8EF7] text-white sm:h-[26px] sm:w-[26px] sm:rounded-[8px]">
+                <Clock className="h-[14px] w-[14px] sm:h-[15px] sm:w-[15px]" strokeWidth={2.2} />
+              </span>
+              <p className="truncate text-[22px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[26px] dark:text-white">
+                {toBengaliNumber(stats.currentlyReading)}
+              </p>
+            </div>
+          </Link>
+
+          {/* Left Bottom Small Card — মোট ডাউনলোড */}
+          <Link
+            to="/downloads"
+            className="col-start-1 row-start-3 flex min-h-[78px] min-w-0 flex-col justify-between rounded-[14px] border border-[#F59E0B]/18 bg-[linear-gradient(90deg,#FFF0C4_0%,#FFF9E6_58%,#FFFFFF_100%)] px-3 py-2.5 transition-transform duration-150 ease-out active:scale-[0.985] sm:min-h-[88px] sm:rounded-[16px] sm:px-3.5 sm:py-3 dark:border-[#FCD34D]/18 dark:bg-[linear-gradient(90deg,rgba(245,158,11,0.22)_0%,rgba(245,158,11,0.08)_60%,#13223A_100%)]"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] font-medium leading-[1.25] text-[#475569] min-[375px]:text-[12px] sm:text-[13px] dark:text-[#CBD5E1]">
+                মোট ডাউনলোড
+              </span>
+              <button
+                type="button"
+                aria-label="মোট ডাউনলোড সম্পর্কে তথ্য"
+                onClick={(e) =>
+                  handleStatInfo(
+                    e,
+                    `আপনি মোট ${toBengaliNumber(downloads.length)}টি বই ডাউনলোড করেছেন`
+                  )
+                }
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
+              >
+                <AlertCircle className="h-[14px] w-[14px]" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[7px] bg-[#F5B82E] text-white sm:h-[26px] sm:w-[26px] sm:rounded-[8px]">
+                <Download className="h-[14px] w-[14px] sm:h-[15px] sm:w-[15px]" strokeWidth={2.3} />
+              </span>
+              <p className="truncate text-[22px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[26px] dark:text-white">
+                {toBengaliNumber(downloads.length)}
+              </p>
+            </div>
+          </Link>
+
+          {/* Right 3rd Card — সম্পূর্ণ পড়া বই */}
+          <Link
+            to="/library?tab=reading"
+            className="col-start-2 row-start-3 flex min-h-[78px] min-w-0 flex-col justify-between rounded-[14px] border border-[#7C3AED]/15 bg-[linear-gradient(90deg,#E9E0FF_0%,#F5F1FF_58%,#FFFFFF_100%)] px-3 py-2.5 transition-transform duration-150 ease-out active:scale-[0.985] sm:min-h-[88px] sm:rounded-[16px] sm:px-3.5 sm:py-3 dark:border-[#A78BFA]/18 dark:bg-[linear-gradient(90deg,rgba(124,58,237,0.22)_0%,rgba(124,58,237,0.08)_60%,#13223A_100%)]"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] font-medium leading-[1.25] text-[#475569] min-[375px]:text-[12px] sm:text-[13px] dark:text-[#CBD5E1]">
+                সম্পূর্ণ পড়া বই
+              </span>
+              <button
+                type="button"
+                aria-label="সম্পূর্ণ পড়া বই সম্পর্কে তথ্য"
+                onClick={(e) =>
+                  handleStatInfo(
+                    e,
+                    `আপনি মোট ${toBengaliNumber(stats.completedBooks)}টি বই সম্পূর্ণ পড়েছেন`
+                  )
+                }
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
+              >
+                <AlertCircle className="h-[14px] w-[14px]" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[7px] bg-[#6D4AFF] text-white sm:h-[26px] sm:w-[26px] sm:rounded-[8px]">
+                <BookOpenCheck className="h-[14px] w-[14px] sm:h-[15px] sm:w-[15px]" strokeWidth={2.2} />
+              </span>
+              <p className="truncate text-[22px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[26px] dark:text-white">
+                {toBengaliNumber(stats.completedBooks)}
+              </p>
+            </div>
+          </Link>
         </div>
       </section>
 
-      {/* C. Account & Library */}
-      <section aria-label="অ্যাকাউন্ট ও লাইব্রেরি" className="mt-2.5 sm:mt-3.5">
-        <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
-          অ্যাকাউন্ট ও লাইব্রেরি
-        </h2>
-        <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
-          {accountLinks.map((item, index) => (
-            <ProfileMenuRow
-              key={item.label}
-              label={item.label}
-              icon={item.icon}
-              iconColorClass={item.iconColorClass}
-              to={item.to}
-              meta={item.meta}
-              showChevron
-              isLast={index === accountLinks.length - 1}
-            />
-          ))}
-        </div>
-      </section>
+      <hr aria-hidden="true" className="my-3 border-0 border-t border-dashed border-[#CBD5E1] sm:my-4 dark:border-[#24395A]" />
 
-      {/* D. Settings (Real working settings only) */}
-      <section aria-label="সেটিংস" className="mt-2.5 sm:mt-3.5">
+      {/* C. Settings (Real working settings only) */}
+      <section aria-label="সেটিংস">
         <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
           সেটিংস
         </h2>
@@ -390,7 +429,9 @@ export function Profile() {
             isLast={false}
           />
 
-          <PWAInstallButton variant="row" />
+          <PWAInstallButton variant="row" isLast={false} />
+
+          <PWAUpdateRow isLast />
         </div>
       </section>
 

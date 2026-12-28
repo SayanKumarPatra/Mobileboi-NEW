@@ -150,9 +150,10 @@ export function PWAInstallGuideModal({
 
 interface PWAInstallButtonProps {
   variant?: 'row' | 'pill';
+  isLast?: boolean;
 }
 
-export function PWAInstallButton({ variant = 'row' }: PWAInstallButtonProps) {
+export function PWAInstallButton({ variant = 'row', isLast = true }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
@@ -185,7 +186,11 @@ export function PWAInstallButton({ variant = 'row' }: PWAInstallButtonProps) {
               <Smartphone className="h-[18px] w-[18px] text-[#0D9488] dark:text-[#2DD4BF]" strokeWidth={1.9} />
             )}
           </span>
-          <span className="flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-2 py-1.5 sm:min-h-[42px] sm:py-2">
+          <span
+            className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-2 py-1.5 sm:min-h-[42px] sm:py-2 ${
+              isLast ? '' : 'border-b border-[#E5E7EB] dark:border-[#24395A]'
+            }`}
+          >
             <span className="truncate text-[13.5px] font-medium leading-[1.3] text-[#0B192C] sm:text-[14px] dark:text-white">
               {isInstalled ? 'অ্যাপ ইনস্টল করা হয়েছে' : 'অ্যাপ ইনস্টল করুন'}
             </span>

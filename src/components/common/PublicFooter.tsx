@@ -7,7 +7,7 @@ import { ContactModal } from './ContactModal.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
 
 const WHITE_LOGO_SRC = '/assets/aistudio/20261226_184452_9aef5504.png';
-const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
+const WHITE_LOGO_WEBP = '/assets/aistudio/logo-white-trimmed.webp';
 
 const LIBRARY_LINKS = [
   { to: '/', label: 'হোম' },
@@ -37,13 +37,13 @@ export function PublicFooter() {
                 <img
                   src={WHITE_LOGO_SRC}
                   alt={`${settings.siteName || 'MOBILE BOI'} — মোবাইল বই`}
-                  width={640}
-                  height={236}
+                  width={580}
+                  height={156}
                   loading="lazy"
                   decoding="async"
                   draggable={false}
                   referrerPolicy="no-referrer"
-                  className="h-auto w-[144px] object-contain sm:w-[168px]"
+                  className="h-auto w-[156px] object-contain sm:w-[184px]"
                 />
               </picture>
             </Link>
@@ -51,8 +51,8 @@ export function PublicFooter() {
             <FooterAppDownloadBadge />
           </div>
 
-          {/* Row 2: Description beneath logo with comfortable gap before links */}
-          <p className="mt-2 mb-5 max-w-[46ch] text-[12.5px] leading-[1.5] text-[#CBD5E1] sm:mb-6 sm:text-[13px]">
+          {/* Row 2: Description tucked neatly beneath logo with comfortable gap before links */}
+          <p className="mt-1.5 mb-5 max-w-[46ch] text-[12.5px] leading-[1.48] text-[#CBD5E1] sm:mb-6 sm:text-[13px]">
             বিনামূল্যে বাংলা বই, ই-বুক ও PDF ডাউনলোডের একটি নির্ভরযোগ্য ডিজিটাল পাঠাগার।
           </p>
 
@@ -128,11 +128,64 @@ export function PublicFooter() {
             </div>
           </div>
 
-          {/* Row 4: Horizontal Divider & Copyright */}
-          <div className="mt-[4px] border-t border-[#405268] pt-[4px] pb-[2px] text-center">
-            <p className="text-[11px] leading-[16px] text-[#CBD5E1] min-[360px]:text-[11.5px] sm:text-[12px]">
-              © {currentYear} মোবাইল বই। সর্বস্বত্ব সংরক্ষিত।
-            </p>
+          {/* Row 4: Minimal Divider, Left-Aligned Credits & Bottom-Right Official Logo Boxes */}
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5 border-t border-white/15 pt-3 pb-1">
+            <div className="min-w-0 text-left text-[11px] font-normal leading-[1.55] text-[#CBD5E1] sm:text-[11.5px]">
+              <p>© {currentYear} মোবাইল বই। সর্বস্বত্ব সংরক্ষিত।</p>
+              <p>
+                ডিজাইন ও ডেভেলপমেন্ট:{' '}
+                <a
+                  href="https://sayankumarpatra.web.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-inherit underline decoration-dotted decoration-[#CBD5E1]/75 underline-offset-[3px]"
+                >
+                  সায়ান কুমার পাত্র
+                </a>
+              </p>
+              <p>প্রতিষ্ঠাতা — হাবাজাবা টেক</p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {/* 1. Mobile Boi Official Logo */}
+              <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-[#152D4A] p-[3px] sm:h-[30px] sm:w-[50px]">
+                <picture className="flex h-full w-full items-center justify-center">
+                  <source srcSet="/assets/aistudio/logo-center-btn.webp" type="image/webp" />
+                  <img
+                    src="/assets/aistudio/20261226_184646_2b97065f.png"
+                    alt="মোবাইল বই"
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="h-full w-full object-contain"
+                  />
+                </picture>
+              </div>
+
+              {/* 2. Habajaba Tech Official Logo */}
+              <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-[linear-gradient(180deg,#080010_0%,#1E0139_52%,#45017A_100%)] sm:h-[30px] sm:w-[50px]">
+                <img
+                  src="/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg"
+                  alt="হাবাজাবা টেক"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+
+              {/* 3. Sayan Kumar Patra Official Personal Logo */}
+              <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-black p-[2px] sm:h-[30px] sm:w-[50px]">
+                <img
+                  src="/assets/aistudio/IMG_20261228_135901_b0ef0151.png"
+                  alt="সায়ান কুমার পাত্র"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </footer>

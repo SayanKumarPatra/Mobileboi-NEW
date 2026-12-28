@@ -244,7 +244,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
 
       {/* Minimal Pagination Indicators */}
       {count > 1 && (
-        <div className="mt-1.5 flex items-center justify-center gap-1 sm:mt-3 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
+        <div className="mt-1 flex items-center justify-center gap-1 sm:mt-1.5 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
           {activeBanners.map((b, i) => {
             const active = i === activeIdx;
             return (

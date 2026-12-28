@@ -37,7 +37,7 @@ export function AdSlot({ ads, placement, className = '', itemIndex = 0 }: AdSlot
 
   return (
     <aside aria-label="বিজ্ঞাপন" className={`w-full ${className}`}>
-      <p className="mb-0.5 text-[9.5px] font-medium leading-none tracking-wide text-[#64748B] sm:mb-1 sm:text-[10.5px] dark:text-[#94A3B8]">
+      <p className="mb-[2px] text-[9px] font-medium leading-none tracking-wide text-[#64748B] sm:mb-0.5 sm:text-[10px] dark:text-[#94A3B8]">
         বিজ্ঞাপন
       </p>
       <a
@@ -47,13 +47,13 @@ export function AdSlot({ ads, placement, className = '', itemIndex = 0 }: AdSlot
         aria-label="বিজ্ঞাপন খুলুন"
         className="block w-full overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#102447] dark:focus-visible:outline-[#C4A46B]"
       >
-        <div className="aspect-[30/7] w-full overflow-hidden">
+        <div className="w-full overflow-hidden">
           <img
             src={activeAd.imageUrl}
             alt="বিজ্ঞাপন"
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="block h-full w-full object-contain object-center"
+            className="block h-auto max-h-[180px] w-full object-contain object-center sm:max-h-[300px]"
           />
         </div>
       </a>

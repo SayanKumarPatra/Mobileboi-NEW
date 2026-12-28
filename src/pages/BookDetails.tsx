@@ -234,14 +234,17 @@ export function BookDetails() {
             ))}
           </dl>
 
-          {/* Compact Action Buttons (44–46px height, 14px text, 6px icon gap) */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:mt-2.5">
+          {/* Action Buttons: single non-wrapping row on mobile (6px gap, 44px touch target); original layout preserved on desktop */}
+          <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 sm:mt-2.5 sm:flex-wrap sm:gap-2">
             <Link
               to={`/read/${encodeURIComponent(book.slug)}`}
-              className="inline-flex h-[44px] min-w-[126px] flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-[#112440] px-3 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4"
+              className="inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[11px] bg-[#112440] px-1.5 text-[11px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px]"
             >
-              <BookOpen className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
-              <span>পড়া শুরু করুন</span>
+              <BookOpen
+                className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
+                strokeWidth={1.9}
+              />
+              <span className="truncate">পড়া শুরু করুন</span>
             </Link>
 
             {user ? (
@@ -251,20 +254,26 @@ export function BookDetails() {
                 rel={isExternalDownload ? 'noopener noreferrer' : undefined}
                 download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
                 onClick={handleDownload}
-                className="inline-flex h-[44px] min-w-[126px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-[#CBD5E1] bg-white px-3 text-[14px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4 dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
+                className="inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-white px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
               >
-                <Download className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
-                <span>ডাউনলোড করুন</span>
+                <Download
+                  className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
+                  strokeWidth={1.9}
+                />
+                <span className="truncate">ডাউনলোড করুন</span>
               </a>
             ) : (
               <button
                 type="button"
                 onClick={() => setShowAuthGate(true)}
                 aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
-                className="inline-flex h-[44px] min-w-[126px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[#CBD5E1] bg-[#E2E8F0] px-3 text-[14px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.98] sm:h-[46px] sm:flex-none sm:px-4 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
+                className="inline-flex h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-[#E2E8F0] px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
               >
-                <Download className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
-                <span>ডাউনলোড করুন</span>
+                <Download
+                  className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
+                  strokeWidth={1.9}
+                />
+                <span className="truncate">ডাউনলোড করুন</span>
               </button>
             )}
 
@@ -278,7 +287,7 @@ export function BookDetails() {
                   : 'সংরক্ষিত তালিকায় যোগ করুন'
               }
               title={savedSlugs.includes(book.slug) ? 'সংরক্ষিত থেকে সরান' : 'সংরক্ষিত করুন'}
-              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] border transition-all duration-150 active:scale-[0.98] sm:h-[46px] sm:w-[46px] ${
+              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[11px] border transition-all duration-150 active:scale-[0.98] sm:h-[46px] sm:w-[46px] sm:rounded-[12px] ${
                 savedSlugs.includes(book.slug)
                   ? 'border-[#112440] bg-[#112440] text-[#F4C542] dark:border-[#F4C542] dark:bg-[#F4C542] dark:text-[#0B192C]'
                   : 'border-[#CBD5E1] bg-white text-[#101828] hover:bg-[#F5F7FA] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5'
@@ -296,7 +305,7 @@ export function BookDetails() {
               onClick={() => void handleShare()}
               aria-label="বইটি শেয়ার করুন"
               title="শেয়ার করুন"
-              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:w-[46px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
+              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[11px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:w-[46px] sm:rounded-[12px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
               <Share2 className="h-[17px] w-[17px]" strokeWidth={1.9} />
             </button>

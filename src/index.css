@@ -1154,94 +1154,70 @@ h4 {
   background: rgba(43, 81, 130, 0.92);
 }
 
-/* Pure borderless liquid glass lens (zero outline/border ring) */
+/* Crystal-clear optical liquid glass lens (zero milky wash, zero sticker border) */
 .mb-liquid-lens-shell {
-  background:
-    radial-gradient(
-      ellipse 82% 62% at 50% 42%,
-      rgba(255, 255, 255, 0.03) 0%,
-      rgba(220, 236, 255, 0.14) 72%,
-      rgba(255, 255, 255, 0.24) 100%
-    );
+  background: transparent;
   box-shadow:
-    inset 0 2px 5px rgba(255, 255, 255, 0.52),
-    inset 0 -3px 7px rgba(90, 140, 255, 0.20),
-    0 10px 22px rgba(20, 40, 100, 0.14),
-    0 2px 6px rgba(20, 40, 100, 0.08);
-  backdrop-filter: blur(1.4px) saturate(145%);
-  -webkit-backdrop-filter: blur(1.4px) saturate(145%);
+    inset 0 1px 2px rgba(255, 255, 255, 0.24),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.14),
+    0 8px 20px rgba(10, 22, 48, 0.22),
+    0 2px 5px rgba(10, 22, 48, 0.12);
   opacity: var(--glass-lift, 0);
   transition: opacity 140ms ease-out;
 }
 
 .mb-liquid-lens-shell[data-lifted='1'] {
-  background:
-    radial-gradient(
-      ellipse 82% 62% at 50% 42%,
-      rgba(255, 255, 255, 0.02) 0%,
-      rgba(218, 235, 255, 0.16) 72%,
-      rgba(255, 255, 255, 0.26) 100%
-    );
+  background: transparent;
   box-shadow:
-    inset 0 2.5px 6px rgba(255, 255, 255, 0.58),
-    inset 0 -3px 8px rgba(80, 140, 255, 0.24),
-    0 12px 24px rgba(18, 38, 96, 0.18),
-    0 3px 8px rgba(18, 38, 96, 0.10);
+    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1.5px 3.5px rgba(0, 0, 0, 0.16),
+    0 12px 26px rgba(8, 20, 48, 0.26),
+    0 3px 7px rgba(8, 20, 48, 0.14);
 }
 
 .dark .mb-liquid-lens-shell {
-  background:
-    radial-gradient(
-      ellipse 82% 62% at 50% 42%,
-      rgba(255, 255, 255, 0.02) 0%,
-      rgba(130, 180, 255, 0.14) 72%,
-      rgba(225, 240, 255, 0.20) 100%
-    );
+  background: transparent;
   box-shadow:
-    inset 0 2px 5px rgba(255, 255, 255, 0.36),
-    inset 0 -3px 8px rgba(72, 145, 255, 0.22),
-    0 12px 24px rgba(0, 0, 0, 0.42);
+    inset 0 1px 2px rgba(255, 255, 255, 0.18),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.34),
+    0 10px 24px rgba(0, 0, 0, 0.46),
+    0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 .dark .mb-liquid-lens-shell[data-lifted='1'] {
-  background:
-    radial-gradient(
-      ellipse 82% 62% at 50% 42%,
-      rgba(255, 255, 255, 0.02) 0%,
-      rgba(135, 190, 255, 0.16) 72%,
-      rgba(230, 244, 255, 0.22) 100%
-    );
+  background: transparent;
   box-shadow:
-    inset 0 2.5px 6px rgba(255, 255, 255, 0.42),
-    inset 0 -3px 9px rgba(72, 160, 255, 0.26),
-    0 14px 26px rgba(0, 0, 0, 0.48);
+    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 3.5px rgba(0, 0, 0, 0.38),
+    0 14px 28px rgba(0, 0, 0, 0.54),
+    0 3px 8px rgba(0, 0, 0, 0.32);
 }
 
-/* Frosted optical rim ring leaving the center crystal clear */
+/* Very narrow optical meniscus blur strictly at outer 18% keeping center razor-sharp */
 .mb-liquid-lens-edge-blur {
-  backdrop-filter: blur(8px) saturate(145%);
-  -webkit-backdrop-filter: blur(8px) saturate(145%);
+  backdrop-filter: blur(5px) saturate(165%);
+  -webkit-backdrop-filter: blur(5px) saturate(165%);
   -webkit-mask-image: radial-gradient(
-    ellipse 52% 52% at 50% 50%,
-    transparent 50%,
-    rgba(0, 0, 0, 0.30) 74%,
-    rgba(0, 0, 0, 0.85) 100%
+    ellipse 54% 54% at 50% 50%,
+    transparent 62%,
+    rgba(0, 0, 0, 0.35) 82%,
+    rgba(0, 0, 0, 0.92) 100%
   );
   mask-image: radial-gradient(
-    ellipse 52% 52% at 50% 50%,
-    transparent 50%,
-    rgba(0, 0, 0, 0.30) 74%,
-    rgba(0, 0, 0, 0.85) 100%
+    ellipse 54% 54% at 50% 50%,
+    transparent 62%,
+    rgba(0, 0, 0, 0.35) 82%,
+    rgba(0, 0, 0, 0.92) 100%
   );
   opacity: var(--glass-lift, 0);
 }
 
-/* Curved glossy top specular crescent reflection */
+/* Subtle glossy curved top dome reflection */
 .mb-liquid-lens-specular {
   background: radial-gradient(
-    ellipse 74% 38% at 50% 10%,
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(255, 255, 255, 0.22) 48%,
+    ellipse 64% 30% at 50% 10%,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.10) 48%,
     rgba(255, 255, 255, 0) 100%
   );
   opacity: var(--glass-lift, 0);
@@ -1249,19 +1225,19 @@ h4 {
 
 .dark .mb-liquid-lens-specular {
   background: radial-gradient(
-    ellipse 74% 38% at 50% 10%,
-    rgba(255, 255, 255, 0.36) 0%,
-    rgba(255, 255, 255, 0.10) 48%,
+    ellipse 64% 30% at 50% 10%,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
     rgba(255, 255, 255, 0) 100%
   );
 }
 
-/* Subtle bottom inner caustic bounce reflection */
+/* Subtle lower caustic shimmer */
 .mb-liquid-lens-caustic {
   background: radial-gradient(
-    ellipse 64% 28% at 50% 94%,
-    rgba(165, 212, 255, 0.40) 0%,
-    rgba(255, 240, 210, 0.12) 52%,
+    ellipse 56% 24% at 50% 94%,
+    rgba(130, 210, 255, 0.22) 0%,
+    rgba(255, 210, 150, 0.10) 54%,
     rgba(255, 255, 255, 0) 100%
   );
   opacity: var(--glass-lift, 0);

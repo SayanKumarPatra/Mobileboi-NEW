@@ -89,12 +89,13 @@ export function gleam(depth: number, along: number, scale = 2): number {
 
 /**
  * Generates an accurate displacement map PNG for SVG `<feDisplacementMap>`
- * using the exact GlassSurface squircle SDF + circular-arc `bendAt` refraction curve.
+ * using the exact GlassSurface squircle SDF + steep circular-arc `bendAt` outer bevel.
+ * Center stays crystal-clear & razor-sharp; outer ~28% bends sharply like a real glass dome.
  */
 export function createGlassLensDisplacementMap(
-  width = 160,
-  height = 104,
-  bevelPx = 22,
+  width = 192,
+  height = 128,
+  bevelPx = 30,
   maxShift = 1,
 ): string {
   if (typeof document === 'undefined') return '';
@@ -109,7 +110,7 @@ export function createGlassLensDisplacementMap(
   const hx = width / 2;
   const hy = height / 2;
   const radius = hy;
-  const bevel = Math.min(bevelPx, hy * 0.92);
+  const bevel = Math.min(bevelPx, hy * 0.9);
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -117,16 +118,20 @@ export function createGlassLensDisplacementMap(
       const py = y + 0.5 - hy;
       const sdf = roundBoxSDF(px, py, hx, hy, radius);
       const inside = Math.max(-sdf.d, 0);
-      const shifted = inside > 0 ? bendAt(inside, bevel, maxShift) : 0;
 
-      // Smooth fade at extreme outer boundary so edges never clip sharply
-      const edgeFade = clamp((0.5 - sdf.d) * 1.2);
-      const rx = sdf.gx * shifted * edgeFade;
-      const ry = sdf.gy * shifted * edgeFade;
+      // Steep optical meniscus curve matching thick convex glass lens edges
+      const baseBend = inside > 0 ? bendAt(inside, bevel, maxShift) : 0;
+      const steepBend = Math.pow(baseBend, 1.35);
+
+      // Smooth fade at extreme outer 1px boundary so edge never tears
+      const edgeFade = clamp((0.6 - sdf.d) * 1.4);
+      const rx = sdf.gx * steepBend * edgeFade;
+      const ry = sdf.gy * steepBend * edgeFade;
 
       const idx = (y * width + x) * 4;
-      data[idx] = Math.max(0, Math.min(255, Math.round(128 - rx * 124)));
-      data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - ry * 124)));
+      // Push outward gently near the edge so bar lines curve smoothly inward into the glass lip
+      data[idx] = Math.max(0, Math.min(255, Math.round(128 - rx * 126)));
+      data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - ry * 126)));
       data[idx + 2] = 128;
       data[idx + 3] = 255;
     }
@@ -137,12 +142,14 @@ export function createGlassLensDisplacementMap(
 }
 
 /**
- * Generates a crisp HiDPI specular gleam & inner rim highlight texture matching
- * React Bits' GlassLens lighting pass (`gleam` + `dip` shadow + rim bevel).
+ * Generates a realistic HiDPI optical glass meniscus & subtle chromatic dispersion texture
+ * inspired by iOS 26 Liquid Glass: crystal-clear center, razor-thin dark refractive silhouette,
+ * delicate top/bottom curved highlights, and authentic cyan/amber prism glints at the steep lips.
+ * Zero painted sticker border.
  */
 export function createGlassLensSpecularMap(
-  width = 180,
-  height = 116,
+  width = 240,
+  height = 160,
   lightAngleDeg = -18,
   dark = false,
 ): string {
@@ -161,7 +168,7 @@ export function createGlassLensSpecularMap(
   const rad = (lightAngleDeg * Math.PI) / 180;
   const lx = Math.sin(rad);
   const ly = -Math.cos(rad);
-  const scale = 2.1;
+  const scale = 2.2;
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -169,7 +176,7 @@ export function createGlassLensSpecularMap(
       const py = y + 0.5 - hy;
       const sdf = roundBoxSDF(px, py, hx, hy, radius);
       const inside = Math.max(-sdf.d, 0);
-      const cover = clamp(0.5 - sdf.d * scale);
+      const cover = clamp(0.55 - sdf.d * scale);
       const idx = (y * width + x) * 4;
 
       if (cover <= 0) {
@@ -177,34 +184,57 @@ export function createGlassLensSpecularMap(
         continue;
       }
 
-      // Specular gleam hugging both opposing curved edges (top & bottom crescents)
+      // Normalized vertical curvature factor: strongest at top & bottom curved dome lips
+      const topBottom = Math.pow(Math.abs(sdf.gy), 2.4);
       const along = sdf.gx * lx + sdf.gy * ly;
-      const rimGlow = inside < 14 ? gleam(inside * 0.65, along, scale) : 0;
+      const lipMask = Math.exp(-Math.pow((inside - 3.6) / 3.8, 2));
 
-      // Subtle inner concave dip shadow directly along the upper rim
-      const dip = inside + 6 * sdf.gy;
-      const dipShade =
-        dip < 18 ? 0.085 * (below(dip / 3.2) - below((dip - 3.2) / 3.2)) : 0;
+      // 1. Razor-thin dark refractive glass contour (total internal reflection edge)
+      const tirDark =
+        Math.exp(-Math.pow(inside / 1.55, 2)) * (dark ? 0.62 : 0.36) * (0.65 + 0.35 * Math.abs(sdf.gy));
 
-      // Fine bright outer bevel stroke
-      const edgeLine = Math.exp(-Math.pow(inside * 0.85, 2)) * (0.35 + 0.65 * Math.abs(along));
+      // 2. Subtle inner caustic shadow band just inside the dark rim
+      const dip = inside + 3.5 * sdf.gy;
+      const innerDepth =
+        dip < 16 ? (dark ? 0.14 : 0.08) * (below(dip / 2.8) - below((dip - 2.8) / 2.8)) : 0;
 
-      const intensity = Math.min(1, rimGlow * (dark ? 0.34 : 0.68) + edgeLine * (dark ? 0.24 : 0.56));
-      const shadeStrength = dipShade * (dark ? 1.4 : 0.85);
+      // 3. Delicate specular sheen hugging the curved dome interior (never a fat white ring)
+      const specGlow = inside < 15 ? gleam(inside * 0.72, along, scale) : 0;
+      const softLight = specGlow * (dark ? 0.28 : 0.44) * (0.45 + 0.55 * topBottom);
 
-      if (intensity >= shadeStrength) {
-        // Subtle cool-white specular highlight
-        data[idx] = dark ? 225 : 255;
-        data[idx + 1] = dark ? 236 : 255;
-        data[idx + 2] = 255;
-        data[idx + 3] = Math.round(clamp(intensity) * cover * 255);
-      } else {
-        // Subtle optical thickness dip shadow
-        data[idx] = dark ? 5 : 28;
-        data[idx + 1] = dark ? 12 : 48;
-        data[idx + 2] = dark ? 28 : 96;
-        data[idx + 3] = Math.round(clamp(shadeStrength) * cover * 255);
-      }
+      // 4. Authentic subtle RGB chromatic dispersion flare right on the top & bottom curved lips
+      //    (cyan/blue leaning left, warm amber/orange leaning right like real flint glass)
+      const xNorm = px / hx;
+      const flareMask = lipMask * topBottom * Math.exp(-Math.pow((Math.abs(xNorm) - 0.18) / 0.28, 2));
+      const prismCyan = flareMask * clamp(0.65 - xNorm * 1.15) * (dark ? 0.58 : 0.42);
+      const prismWarm = flareMask * clamp(0.65 + xNorm * 1.15) * (dark ? 0.52 : 0.36);
+
+      // Combine channels cleanly (premultiplied-feel alpha blend into RGBA)
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+
+      const add = (cr: number, cg: number, cb: number, ca: number) => {
+        if (ca <= 0.001) return;
+        const nextA = ca + a * (1 - ca);
+        if (nextA > 0) {
+          r = (cr * ca + r * a * (1 - ca)) / nextA;
+          g = (cg * ca + g * a * (1 - ca)) / nextA;
+          b = (cb * ca + b * a * (1 - ca)) / nextA;
+          a = nextA;
+        }
+      };
+
+      add(dark ? 2 : 12, dark ? 6 : 20, dark ? 14 : 36, tirDark + innerDepth);
+      add(235, 246, 255, softLight);
+      add(68, 212, 255, prismCyan);
+      add(255, 168, 76, prismWarm);
+
+      data[idx] = Math.round(clamp(r, 0, 255));
+      data[idx + 1] = Math.round(clamp(g, 0, 255));
+      data[idx + 2] = Math.round(clamp(b, 0, 255));
+      data[idx + 3] = Math.round(clamp(a) * cover * 255);
     }
   }
 

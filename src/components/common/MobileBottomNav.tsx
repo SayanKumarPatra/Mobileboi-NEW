@@ -45,7 +45,7 @@ const SPRING_MASS = 0.8;
 
 /** Generates a squircle continuous-curvature displacement map using GlassSurface's roundBox + bendAt math. */
 function createLensDisplacementMap(): string {
-  return createGlassLensDisplacementMap(160, 104, 24, 1);
+  return createGlassLensDisplacementMap(192, 128, 30, 1);
 }
 
 /** Builds one seamless SVG path for a full-width flush-bottom bar + rising liquid center wave. */
@@ -303,8 +303,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       attributeFilter: ['class'],
     });
 
-    setSpecLightUrl(createGlassLensSpecularMap(180, 116, -18, false));
-    setSpecDarkUrl(createGlassLensSpecularMap(180, 116, -18, true));
+    setSpecLightUrl(createGlassLensSpecularMap(240, 160, -18, false));
+    setSpecDarkUrl(createGlassLensSpecularMap(240, 160, -18, true));
 
     const ua = navigator.userAgent;
     const isSafariOnly = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua);
@@ -348,7 +348,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     [tabWidth],
   );
   const restLensH = 52;
-  const dragLensH = 58;
+  const dragLensH = 70;
 
   const getTabCenterX = useCallback(
     (index: number) => (index + 0.5) * tabWidth,
@@ -374,7 +374,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
 
   const getLensTopForState = useCallback(
     (dragging: boolean) =>
-      dragging ? PILL_TOP + 2 : PILL_TOP + (PILL_H - restLensH) / 2,
+      dragging ? PILL_TOP - 6 : PILL_TOP + (PILL_H - restLensH) / 2,
     [],
   );
 
@@ -479,8 +479,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
 
     // Keep cloned mirror locked pixel-for-pixel directly over the real nav strip beneath
     mirror.style.transform = `translate3d(${(-left).toFixed(2)}px, ${(-top).toFixed(2)}px, 0)`;
-    // Optical dome magnification engages purely as the glass lens lifts
-    const mag = 1.0 + liftClamped * 0.095;
+    // Optical dome magnification engages strongly like a real thick glass drop (matching reference image)
+    const mag = 1.0 + liftClamped * 0.16;
     mirrorScale.style.transformOrigin = `${s.x.toFixed(2)}px ${(top + s.h / 2).toFixed(2)}px`;
     mirrorScale.style.transform = `scale(${mag.toFixed(3)})`;
 
@@ -490,8 +490,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       const absDx = Math.abs(dx);
       const proximity = Math.max(0, 1 - absDx / (tabWidth * 1.9));
       const sideX = dx < 0 ? 12 : dx > 0 ? 88 : 50;
-      const alpha = ((0.05 + proximity * 0.16) * liftClamped).toFixed(3);
-      bounce.style.background = `radial-gradient(ellipse 56% 72% at ${sideX}% 42%, rgba(65, 115, 255, ${alpha}) 0%, rgba(120, 165, 255, ${(Number(alpha) * 0.36).toFixed(3)}) 48%, rgba(255, 255, 255, 0) 100%)`;
+      const alpha = ((0.04 + proximity * 0.14) * liftClamped).toFixed(3);
+      bounce.style.background = `radial-gradient(ellipse 56% 72% at ${sideX}% 42%, rgba(65, 115, 255, ${alpha}) 0%, rgba(120, 165, 255, ${(Number(alpha) * 0.32).toFixed(3)}) 48%, rgba(255, 255, 255, 0) 100%)`;
     }
 
     if (shell) {
@@ -499,7 +499,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     }
 
     if (specImg) {
-      specImg.style.opacity = Math.min(0.65, liftClamped * 0.62).toFixed(2);
+      specImg.style.opacity = Math.min(0.96, liftClamped * 0.96).toFixed(2);
     }
   }, [barWidth, tabWidth]);
 
@@ -1114,10 +1114,10 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
           <defs>
             <filter
               id={filterId}
-              x="-8%"
-              y="-8%"
-              width="116%"
-              height="116%"
+              x="-14%"
+              y="-14%"
+              width="128%"
+              height="128%"
               colorInterpolationFilters="sRGB"
             >
               <feImage
@@ -1129,11 +1129,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                 preserveAspectRatio="none"
                 result="dispMap"
               />
-              {/* Red channel slightly stronger rim refraction */}
+              {/* Red channel stronger outer edge refraction */}
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="dispMap"
-                scale="13.5"
+                scale="30"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="dispR"
@@ -1148,7 +1148,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="dispMap"
-                scale="10.8"
+                scale="22"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="dispG"
@@ -1159,11 +1159,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                 values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
                 result="chanG"
               />
-              {/* Blue channel tighter rim refraction */}
+              {/* Blue channel tighter inner refraction */}
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="dispMap"
-                scale="8.2"
+                scale="14"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="dispB"

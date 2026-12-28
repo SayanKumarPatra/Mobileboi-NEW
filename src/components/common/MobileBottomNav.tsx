@@ -344,11 +344,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
   const isCenterActive = Boolean(items[activeIndex]?.isCenter);
 
   const restLensW = useMemo(
-    () => Math.min(82, Math.max(58, tabWidth * 1.06)),
+    () => Math.min(82, Math.max(58, tabWidth * 1.04)),
     [tabWidth],
   );
-  const restLensH = 52;
-  const dragLensH = 70;
+  const restLensH = 50;
+  const dragLensH = 54;
 
   const getTabCenterX = useCallback(
     (index: number) => (index + 0.5) * tabWidth,
@@ -374,7 +374,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
 
   const getLensTopForState = useCallback(
     (dragging: boolean) =>
-      dragging ? PILL_TOP - 6 : PILL_TOP + (PILL_H - restLensH) / 2,
+      dragging ? PILL_TOP + 2 : PILL_TOP + (PILL_H - restLensH) / 2,
     [],
   );
 
@@ -438,12 +438,19 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
 
     const lift = Math.max(0, Math.min(1.25, s.lift));
     const liftClamped = Math.min(1, lift);
-    const left = s.x - s.w / 2;
-    const top = s.y;
+
+    // Strictly clamp rendered pill/lens coordinates inside the navigation bar area (never overflow)
+    const maxW = Math.max(40, barWidth - 6);
+    const renderW = Math.min(s.w, maxW);
+    const renderH = Math.min(s.h, PILL_H - 4);
+    const left = Math.max(3, Math.min(barWidth - renderW - 3, s.x - renderW / 2));
+    const top = Math.max(PILL_TOP + 2, Math.min(CONTAINER_H - renderH - 2, s.y));
+    const centerX = left + renderW / 2;
+    const centerY = top + renderH / 2;
 
     // Smoothly fade indicators out when passing over the middle Library button so center stays completely clear
     const barMid = barWidth / 2;
-    const distFromCenter = Math.abs(s.x - barMid);
+    const distFromCenter = Math.abs(centerX - barMid);
     const centerClearMask = Math.max(
       0,
       Math.min(1, (distFromCenter - tabWidth * 0.34) / (tabWidth * 0.42)),
@@ -457,21 +464,21 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     const glassOpacity = Math.max(0, Math.min(1, effectiveOpacity * glassBlend));
 
     if (restPill) {
-      restPill.style.width = `${s.w.toFixed(2)}px`;
-      restPill.style.height = `${s.h.toFixed(2)}px`;
+      restPill.style.width = `${renderW.toFixed(2)}px`;
+      restPill.style.height = `${renderH.toFixed(2)}px`;
       restPill.style.opacity = restOpacity.toFixed(3);
       restPill.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
       restPill.style.visibility = restOpacity < 0.005 ? 'hidden' : 'visible';
     }
 
-    // Subtle elastic squash & stretch driven by horizontal drag velocity (GlassSurface elasticity)
-    const speedNorm = Math.min(1, Math.abs(s.vx) / 850);
-    const stretchX = 1 + speedNorm * 0.065;
-    const stretchY = 1 - speedNorm * 0.04;
-    const popScale = (0.94 + 0.06 * Math.max(0, Math.min(1, s.opacity))) * (1 + liftClamped * 0.035);
+    // Gentle elastic horizontal stretch strictly capped so the glass never spills outside the bar
+    const speedNorm = Math.min(1, Math.abs(s.vx) / 900);
+    const stretchX = 1 + speedNorm * 0.035;
+    const stretchY = 1 - speedNorm * 0.025;
+    const popScale = 0.96 + 0.04 * Math.max(0, Math.min(1, s.opacity));
 
-    lens.style.width = `${s.w.toFixed(2)}px`;
-    lens.style.height = `${s.h.toFixed(2)}px`;
+    lens.style.width = `${renderW.toFixed(2)}px`;
+    lens.style.height = `${renderH.toFixed(2)}px`;
     lens.style.opacity = glassOpacity.toFixed(3);
     lens.style.visibility = glassOpacity < 0.005 ? 'hidden' : 'visible';
     lens.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0) scale(${(popScale * stretchX).toFixed(3)}, ${(popScale * stretchY).toFixed(3)})`;
@@ -481,7 +488,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     mirror.style.transform = `translate3d(${(-left).toFixed(2)}px, ${(-top).toFixed(2)}px, 0)`;
     // Optical dome magnification engages strongly like a real thick glass drop (matching reference image)
     const mag = 1.0 + liftClamped * 0.16;
-    mirrorScale.style.transformOrigin = `${s.x.toFixed(2)}px ${(top + s.h / 2).toFixed(2)}px`;
+    mirrorScale.style.transformOrigin = `${centerX.toFixed(2)}px ${centerY.toFixed(2)}px`;
     mirrorScale.style.transform = `scale(${mag.toFixed(3)})`;
 
     // Directional soft blue bounce light caught inside the glass facing the center button
@@ -619,15 +626,14 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     };
   }, [applyLensDOM]);
 
-  const clampWithRubberBand = useCallback(
-    (rawX: number) => {
-      const minX = getTabCenterX(0);
-      const maxX = getTabCenterX(itemCount - 1);
-      if (rawX < minX) return minX - (minX - rawX) * 0.22;
-      if (rawX > maxX) return maxX + (rawX - maxX) * 0.22;
-      return rawX;
+  const clampToBarBounds = useCallback(
+    (rawX: number, lensW: number) => {
+      const halfW = lensW / 2;
+      const minX = halfW + 3;
+      const maxX = Math.max(minX, barWidth - halfW - 3);
+      return Math.max(minX, Math.min(maxX, rawX));
     },
-    [getTabCenterX, itemCount],
+    [barWidth],
   );
 
   const handlePointerDown = useCallback(
@@ -656,23 +662,25 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         pointerGlowRef.current.style.background = `radial-gradient(120px 64px at ${localX.toFixed(1)}px ${localY.toFixed(1)}px, rgba(255, 255, 255, 0.34) 0%, rgba(165, 205, 255, 0.12) 45%, rgba(255, 255, 255, 0) 100%)`;
       }
 
-      // Subtle tactile lift & expansion on initial touch (GlassLens hold state)
+      // Subtle tactile lift strictly inside the navigation bar area on initial touch
       const touchedIdx = Math.max(0, Math.min(itemCount - 1, Math.floor(localX / tabWidth)));
       if (!items[touchedIdx]?.isCenter) {
         const s = springRef.current;
+        const holdW = Math.min(restLensW * 1.06, barWidth * 0.25);
         if (s.opacity < 0.08) {
-          s.x = getTabCenterX(touchedIdx);
+          s.x = clampToBarBounds(getTabCenterX(touchedIdx), holdW);
           s.vx = 0;
           s.targetX = s.x;
         }
-        s.targetW = restLensW * 1.1;
-        s.targetH = restLensH + 4;
+        s.targetW = holdW;
+        s.targetH = dragLensH;
+        s.targetY = getLensTopForState(true);
         s.targetOpacity = 1;
         s.targetLift = 1;
         startSpringLoop();
       }
     },
-    [getTabCenterX, itemCount, items, restLensW, startSpringLoop, tabWidth],
+    [barWidth, clampToBarBounds, getLensTopForState, getTabCenterX, itemCount, items, restLensW, startSpringLoop, tabWidth],
   );
 
   const handlePointerMove = useCallback(
@@ -731,11 +739,11 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       ps.lastX = localX;
       ps.lastTime = now;
 
-      const clampedX = clampWithRubberBand(localX);
-      // Organic velocity stretch between 114% and 125% width
+      // Gentle stretch strictly clamped inside the navigation bar width and height
       const speedFactor = Math.min(1, Math.abs(ps.velocityX) / 900);
-      const dynamicW = restLensW * (1.14 + speedFactor * 0.11);
-      const dynamicH = dragLensH - speedFactor * 4;
+      const dynamicW = Math.min(restLensW * (1.06 + speedFactor * 0.06), barWidth * 0.26);
+      const dynamicH = dragLensH - speedFactor * 2;
+      const clampedX = clampToBarBounds(localX, dynamicW);
 
       const s = springRef.current;
       s.targetX = clampedX;
@@ -759,7 +767,8 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     },
     [
       activeIndex,
-      clampWithRubberBand,
+      barWidth,
+      clampToBarBounds,
       findNearestSideIndex,
       getLensTopForState,
       getTabCenterX,
@@ -1214,19 +1223,23 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         {/* Base Layer: Real Interactive 5 Navigation Items (100% sharp at rest) */}
         <div className="relative z-10 h-full">{renderItemsRow(false)}</div>
 
-        {/* Active-Drag / Press-Hold Layer: Refracting Liquid Glass Lens (hidden cleanly at rest) */}
+        {/* Active-Drag / Press-Hold Layer clipped strictly inside the navigation bar silhouette */}
         <div
-          ref={lensRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-0 z-20 will-change-transform"
-          style={{
-            width: `${restLensW}px`,
-            height: `${restLensH}px`,
-            borderRadius: '999px',
-            opacity: 0,
-            visibility: 'hidden',
-          }}
+          className="pointer-events-none absolute inset-0 z-20"
+          style={{ clipPath: `path('${barPath.full}')` }}
         >
+          <div
+            ref={lensRef}
+            className="pointer-events-none absolute left-0 top-0 will-change-transform"
+            style={{
+              width: `${restLensW}px`,
+              height: `${restLensH}px`,
+              borderRadius: '999px',
+              opacity: 0,
+              visibility: 'hidden',
+            }}
+          >
           {/* Optical Clipped Viewport containing magnified & refracted mirror of the bar below */}
           <div className="relative h-full w-full overflow-hidden rounded-full">
             {/* Apply spherical displacement + chromatic aberration strictly to the moving lens bounds */}
@@ -1278,6 +1291,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
           )}
           <div className="mb-liquid-lens-specular pointer-events-none absolute inset-x-[6%] top-[2px] h-[44%] rounded-full" />
           <div className="mb-liquid-lens-caustic pointer-events-none absolute inset-x-[12%] bottom-[2px] h-[28%] rounded-full" />
+          </div>
         </div>
       </div>
 

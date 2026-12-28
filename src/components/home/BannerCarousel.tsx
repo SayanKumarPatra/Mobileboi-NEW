@@ -47,7 +47,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
       } else {
         setIndex((prev) => (prev + 1) % count);
       }
-    }, 4800);
+    }, 6200);
     return () => window.clearInterval(timer);
   }, [count, paused, dragging, prefersReducedMotion]);
 
@@ -93,7 +93,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
       aria-label="প্রধান ব্যানার"
       aria-roledescription="carousel"
       tabIndex={count > 1 ? 0 : undefined}
-      className="relative rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
+      className="relative rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] sm:rounded-[12px] dark:focus-visible:outline-[#F4C542]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onKeyDown={(e) => {
@@ -122,29 +122,31 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
                 href={rawCtaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                draggable={false}
                 aria-label={current.title || 'ব্যানার খুলুন'}
-                className="block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
+                className="block rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] sm:rounded-[12px] dark:focus-visible:outline-[#F4C542]"
               >
                 <BannerImageFrame
                   key={imageKey}
                   src={imageSrc}
                   alt={current.title || 'প্রধান ব্যানার'}
                   onError={handleMarkImageFailed}
-                  className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
+                  className="rounded-[10px] shadow-[0_6px_20px_rgba(17,36,64,0.10)] sm:rounded-[12px]"
                 />
               </a>
             ) : (
               <Link
                 to={rawCtaUrl}
+                draggable={false}
                 aria-label={current.title || 'ব্যানার খুলুন'}
-                className="block rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]"
+                className="block rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] sm:rounded-[12px] dark:focus-visible:outline-[#F4C542]"
               >
                 <BannerImageFrame
                   key={imageKey}
                   src={imageSrc}
                   alt={current.title || 'প্রধান ব্যানার'}
                   onError={handleMarkImageFailed}
-                  className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
+                  className="rounded-[10px] shadow-[0_6px_20px_rgba(17,36,64,0.10)] sm:rounded-[12px]"
                 />
               </Link>
             )
@@ -154,7 +156,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
               src={imageSrc}
               alt={current.title || 'প্রধান ব্যানার'}
               onError={handleMarkImageFailed}
-              className="rounded-[18px] shadow-[0_6px_20px_rgba(17,36,64,0.10)]"
+              className="rounded-[10px] shadow-[0_6px_20px_rgba(17,36,64,0.10)] sm:rounded-[12px]"
             />
           )}
 
@@ -180,12 +182,13 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
           )}
         </div>
       ) : (
-        <div className="relative aspect-[2.35/1] max-h-[164px] w-full overflow-hidden rounded-2xl bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px]">
+        <div className="relative aspect-[2.75/1] max-h-[138px] w-full overflow-hidden rounded-[10px] bg-[#102447] text-white shadow-[0_10px_28px_rgba(16,36,71,0.16)] sm:aspect-auto sm:h-[205px] sm:max-h-none sm:rounded-[12px] md:h-[235px] lg:h-[260px]">
           {showImage && (
             <img
               key={imageKey}
               src={imageSrc}
               alt={current.title}
+              draggable={false}
               referrerPolicy="no-referrer"
               onError={handleMarkImageFailed}
               className="absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-opacity duration-500"
@@ -263,7 +266,7 @@ export function BannerCarousel({ banners }: BannerCarouselProps) {
 
       {/* Minimal Pagination Indicators */}
       {count > 1 && (
-        <div className="mt-1 flex items-center justify-center gap-1 sm:mt-1.5 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
+        <div className="mt-1 flex items-center justify-center gap-1 sm:gap-1.5" role="tablist" aria-label="ব্যানার স্লাইড">
           {activeBanners.map((b, i) => {
             const active = i === activeIdx;
             return (

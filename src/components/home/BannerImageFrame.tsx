@@ -63,7 +63,7 @@ export function BannerImageFrame({
   return (
     <div
       ref={frameRef}
-      className={`relative w-full aspect-[2.35/1] max-h-[164px] overflow-hidden rounded-2xl bg-[#102447]/8 sm:aspect-auto sm:h-[240px] sm:max-h-none md:h-[270px] lg:h-[300px] dark:bg-[#13223A] ${className}`}
+      className={`relative w-full aspect-[2.75/1] max-h-[138px] overflow-hidden rounded-[10px] bg-[#102447]/8 sm:aspect-auto sm:h-[205px] sm:max-h-none sm:rounded-[12px] md:h-[235px] lg:h-[260px] dark:bg-[#13223A] ${className}`}
     >
       {/* Ambient blurred backdrop shown only when image aspect ratio differs from frame */}
       {!useCover && (
@@ -71,6 +71,7 @@ export function BannerImageFrame({
           src={src}
           alt=""
           aria-hidden="true"
+          draggable={false}
           decoding="async"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
@@ -89,6 +90,7 @@ export function BannerImageFrame({
       <img
         src={src}
         alt={alt}
+        draggable={false}
         fetchPriority="high"
         decoding="async"
         referrerPolicy="no-referrer"

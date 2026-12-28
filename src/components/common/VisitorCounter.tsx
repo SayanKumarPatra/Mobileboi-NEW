@@ -5,7 +5,7 @@ import { toBengaliNumber } from '../../utils/format.ts';
 
 interface VisitorCounterProps {
   tone?: 'default' | 'on-dark';
-  layout?: 'inline' | 'stacked';
+  layout?: 'inline' | 'stacked' | 'footer-inline';
 }
 
 export function VisitorCounter({ tone = 'default', layout = 'inline' }: VisitorCounterProps) {
@@ -20,6 +20,23 @@ export function VisitorCounter({ tone = 'default', layout = 'inline' }: VisitorC
       unsubscribe();
     };
   }, []);
+
+  if (layout === 'footer-inline') {
+    const formatted = totalVisits === null ? '—' : toBengaliNumber(totalVisits);
+    return (
+      <div
+        className="inline-flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-none"
+        aria-label={totalVisits === null ? 'মোট ভিজিট' : `মোট ভিজিট ${formatted}`}
+      >
+        <span className="text-[11px] font-medium text-[#CBD5E1] sm:text-[12px]">
+          মোট ভিজিট
+        </span>
+        <span className="text-[13px] font-bold text-white tabular-nums sm:text-[14.5px]">
+          {formatted}
+        </span>
+      </div>
+    );
+  }
 
   if (layout === 'stacked') {
     const formatted = totalVisits === null ? '—' : toBengaliNumber(totalVisits);

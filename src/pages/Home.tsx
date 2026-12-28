@@ -397,7 +397,7 @@ export function Home() {
     switch (id) {
       case 'banners':
         return (
-          <div key="banners" className="space-y-1 sm:space-y-2">
+          <div key="banners" className="space-y-0.5 sm:space-y-1">
             {homeData && homeData.banners.length > 0 && (
               <BannerCarousel banners={homeData.banners} />
             )}
@@ -628,12 +628,12 @@ export function Home() {
       </div>
 
       {/* Main Content Container */}
-      <div className="bg-[#F5F7FA] pt-1.5 pb-3 sm:pt-3 sm:pb-6 dark:bg-[#0B1526]">
+      <div className="bg-[#F5F7FA] pt-1 pb-3 sm:pt-1.5 sm:pb-6 dark:bg-[#0B1526]">
         <div className="mx-auto max-w-[1280px] space-y-2.5 px-3 sm:space-y-5 sm:px-6">
           {loading ? (
             <div className="space-y-2 sm:space-y-4" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
               {/* Banner Skeleton */}
-              <div className="mb-skeleton aspect-[2.35/1] max-h-[152px] w-full rounded-[14px] sm:aspect-auto sm:h-[240px] sm:max-h-none sm:rounded-[18px] md:h-[270px] lg:h-[300px]" />
+              <div className="mb-skeleton aspect-[2.75/1] max-h-[138px] w-full rounded-[10px] sm:aspect-auto sm:h-[205px] sm:max-h-none sm:rounded-[12px] md:h-[235px] lg:h-[260px]" />
 
               {/* Quick Nav Skeleton */}
               <div className="grid grid-cols-4 gap-1 px-1 py-1 sm:gap-4 sm:px-0 sm:py-1.5">

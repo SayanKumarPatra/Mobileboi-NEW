@@ -530,7 +530,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
       activeIndex,
       onIndexChange,
       onDraggingChange,
-      duration = 0.78,
+      duration = 1.12,
       dragSensitivity = 1.05,
       distortion = 0.95,
       dispersion = 1.0,
@@ -541,6 +541,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
     ref
   ) {
     const hostRef = useRef<HTMLDivElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const ctrlRef = useRef<{ go: (step: number) => void; goTo: (idx: number) => void } | null>(null);
     const latestRef = useRef({
@@ -586,6 +587,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
     useEffect(() => {
       if (count <= 1) return;
       const host = hostRef.current;
+      const content = contentRef.current;
       const canvas = canvasRef.current;
       if (!host || !canvas) return;
 
@@ -631,6 +633,24 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
         canvas.style.opacity = show ? '1' : '0';
       };
 
+      const setFallbackOffset = (offsetFraction: number, animateBack = false) => {
+        if (!content) return;
+        if (Math.abs(offsetFraction) < 0.0005) {
+          content.style.transition = animateBack ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : '';
+          content.style.transform = '';
+          if (animateBack) {
+            window.setTimeout(() => {
+              if (!activeDrag && content) content.style.transition = '';
+            }, 280);
+          }
+          return;
+        }
+        content.style.transition = '';
+        // Subtle tactile slide preview (~32% of drag distance, capped cleanly)
+        const tx = clamp(-offsetFraction * 32, -32, 32);
+        content.style.transform = `translate3d(${tx}%, 0, 0)`;
+      };
+
       const schedule = () => {
         if (!raf) raf = window.requestAnimationFrame(tick);
       };
@@ -647,7 +667,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
         const reduced = Boolean(motionMq?.matches);
         const before = position;
 
-        if (activeDrag && renderer && !reduced) {
+        if (activeDrag && !reduced) {
           const offset = position - target;
           const decay = Math.exp(-20 * dt);
           const travel = (velocity + 20 * offset) * dt;
@@ -682,6 +702,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
         const width = host!.clientWidth;
         const height = host!.clientHeight;
 
+        let drew = false;
         if (isMoving && width > 0 && height > 0 && renderer && !reduced) {
           const dpr = Math.min(
             window.devicePixelRatio || 1,
@@ -696,7 +717,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
             renderer.resetAspect();
           }
 
-          const drew = renderer.draw(
+          drew = renderer.draw(
             position,
             velocity,
             pointerY,
@@ -711,9 +732,16 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
           setCanvasVisible(false);
         }
 
+        // Tactile fallback movement if WebGL isn't drawing (e.g., non-CORS image host or reduced motion)
+        if (activeDrag && !drew) {
+          setFallbackOffset(position - activeDrag.origin);
+        } else if (!activeDrag) {
+          setFallbackOffset(0, false);
+        }
+
         if (
           tween ||
-          (activeDrag && renderer && !reduced && (position !== target || Math.abs(velocity) > 0.001))
+          (activeDrag && !reduced && (position !== target || Math.abs(velocity) > 0.001))
         ) {
           schedule();
         }
@@ -732,6 +760,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
           tween = null;
           velocity = 0;
           setCanvasVisible(false);
+          setFallbackOffset(0, true);
           opts.onIndexChange(next);
           return;
         }
@@ -747,6 +776,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
           selected = next;
           opts.onIndexChange(next);
         }
+        setFallbackOffset(0, !canvasShown);
         schedule();
       }
 
@@ -777,8 +807,19 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
         e.stopPropagation();
       };
 
+      const preventNativeDrag = (e: DragEvent) => {
+        e.preventDefault();
+      };
+
+      function detachWindowListeners() {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+      }
+
       function onPointerDown(e: PointerEvent) {
-        if (!e.isPrimary || e.button !== 0 || count < 2) return;
+        if (!e.isPrimary || count < 2) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         if ((e.target as HTMLElement | null)?.closest('button')) return;
         pendingDrag = {
           id: e.pointerId,
@@ -786,23 +827,27 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
           startY: e.clientY,
           time: e.timeStamp,
         };
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
       }
 
       function onPointerMove(e: PointerEvent) {
         if (pendingDrag && pendingDrag.id === e.pointerId && !activeDrag) {
           const dx = e.clientX - pendingDrag.startX;
           const dy = e.clientY - pendingDrag.startY;
-          if (Math.hypot(dx, dy) < 8) return;
-          if (Math.abs(dy) > Math.abs(dx)) {
+          if (Math.hypot(dx, dy) < 6) return;
+          if (Math.abs(dy) > Math.abs(dx) * 1.15) {
             // User is scrolling the page vertically — yield gracefully
             pendingDrag = null;
+            detachWindowListeners();
             return;
           }
           const bounds = host!.getBoundingClientRect();
           try {
             host!.setPointerCapture(e.pointerId);
           } catch {
-            // ignore
+            // window listeners still track dragging cleanly
           }
           host!.style.cursor = 'grabbing';
           activeDrag = {
@@ -830,19 +875,32 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
         activeDrag.time = e.timeStamp;
         pointerY = clamp((e.clientY - bounds.top) / Math.max(1, bounds.height), 0, 1);
         target = value;
+        if (motionMq?.matches) {
+          position = value;
+        }
         schedule();
       }
 
       function onPointerUp(e: PointerEvent) {
         if (pendingDrag && pendingDrag.id === e.pointerId) {
           pendingDrag = null;
+          detachWindowListeners();
+          return;
         }
         if (!activeDrag || activeDrag.id !== e.pointerId) return;
+        detachWindowListeners();
+        try {
+          if (host!.hasPointerCapture?.(e.pointerId)) {
+            host!.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // ignore
+        }
         const { origin, speed, time } = activeDrag;
         const delta = target - origin;
         const flick =
-          e.timeStamp - time < 100 && Math.abs(speed) > 0.5 && Math.abs(delta) > 0.025;
-        const advance = e.type === 'pointerup' && (Math.abs(delta) > 0.14 || flick);
+          e.timeStamp - time < 160 && Math.abs(speed) > 0.35 && Math.abs(delta) > 0.02;
+        const advance = e.type === 'pointerup' && (Math.abs(delta) > 0.12 || flick);
         const to = advance
           ? delta > 0
             ? Math.floor(origin) + 1
@@ -858,7 +916,7 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
           host!.addEventListener('click', suppressClick, { capture: true, once: true });
           window.setTimeout(() => {
             host!.removeEventListener('click', suppressClick, { capture: true });
-          }, 120);
+          }, 160);
         }
 
         animate(to, true);
@@ -886,22 +944,18 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
       observer?.observe(host);
 
       host.addEventListener('pointerdown', onPointerDown);
-      host.addEventListener('pointermove', onPointerMove);
-      host.addEventListener('pointerup', onPointerUp);
-      host.addEventListener('pointercancel', onPointerUp);
-      host.addEventListener('lostpointercapture', onPointerUp);
+      host.addEventListener('dragstart', preventNativeDrag);
       canvas.addEventListener('webglcontextlost', onContextLost);
       canvas.addEventListener('webglcontextrestored', onContextRestored);
 
       return () => {
         ctrlRef.current = null;
         host.style.cursor = '';
+        setFallbackOffset(0, false);
         observer?.disconnect();
+        detachWindowListeners();
         host.removeEventListener('pointerdown', onPointerDown);
-        host.removeEventListener('pointermove', onPointerMove);
-        host.removeEventListener('pointerup', onPointerUp);
-        host.removeEventListener('pointercancel', onPointerUp);
-        host.removeEventListener('lostpointercapture', onPointerUp);
+        host.removeEventListener('dragstart', preventNativeDrag);
         host.removeEventListener('click', suppressClick, { capture: true });
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
@@ -915,19 +969,21 @@ export const LiquidBannerDrag = forwardRef<LiquidBannerDragHandle, LiquidBannerD
     return (
       <div
         ref={hostRef}
-        className="relative w-full select-none rounded-[18px]"
+        className="relative w-full overflow-hidden rounded-[10px] select-none sm:rounded-[12px]"
         style={{
-          touchAction: count > 1 ? 'pan-y pinch-zoom' : 'auto',
+          touchAction: count > 1 ? 'pan-y' : 'auto',
           cursor: count > 1 ? 'grab' : undefined,
         }}
       >
-        {children}
+        <div ref={contentRef} className="will-change-transform">
+          {children}
+        </div>
 
         {count > 1 && (
           <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 h-full w-full rounded-[18px]"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full rounded-[10px] sm:rounded-[12px]"
             style={{ opacity: 0 }}
           />
         )}

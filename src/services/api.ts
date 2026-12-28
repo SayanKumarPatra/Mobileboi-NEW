@@ -37,6 +37,7 @@ import {
   isValidPdfSource,
   RTDB_PDF_POINTER_PREFIX,
 } from '../utils/mediaUpload.ts';
+import { classifyBookCategory, getSubjectCategoryById } from '../utils/categories.ts';
 import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
 import { recordBookDownload } from './analytics.ts';
 import type {
@@ -212,6 +213,9 @@ function normalizeBook(key: string, data: Record<string, unknown>): Book {
     author: typeof data.author === 'string' ? data.author : 'অজ্ঞাত লেখক',
     authorBio: typeof data.authorBio === 'string' ? data.authorBio : '',
     description: typeof data.description === 'string' ? data.description : '',
+    ...(typeof data.category === 'string' && data.category.trim()
+      ? { category: data.category.trim() }
+      : {}),
     coverKey: typeof data.coverKey === 'string' ? data.coverKey : coverUrl,
     coverUrl,
     pdfKey: typeof data.pdfKey === 'string' ? data.pdfKey : pdfUrl,
@@ -624,8 +628,38 @@ export function subscribeHomeData(onUpdate: (data: HomeDataResponse) => void): (
   };
 }
 
+let cachedPublishedBooks: { data: Book[]; expiresAt: number } | null = null;
+
+/**
+ * Single shared RTDB subscription for published books metadata (reuses existing
+ * `books` published==true query; never triggers per-category database requests).
+ */
+export function subscribePublishedBooks(
+  onUpdate: (books: Book[]) => void,
+  onError?: (message: string) => void
+): () => void {
+  if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
+    onUpdate(cachedPublishedBooks.data);
+  }
+
+  return onValue(
+    query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)),
+    (snap) => {
+      const items = snap.exists()
+        ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v))
+        : [];
+      cachedPublishedBooks = { data: items, expiresAt: Date.now() + 60_000 };
+      onUpdate(items);
+    },
+    (err) => {
+      onError?.(getFriendlyDbError(err, 'বইয়ের তথ্য লোড করা যায়নি।'));
+    }
+  );
+}
+
 export async function fetchPublicBooks(params: {
   q?: string;
+  category?: string;
   sort?: SortOrder;
   featured?: boolean;
   popular?: boolean;
@@ -635,19 +669,29 @@ export async function fetchPublicBooks(params: {
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, params.limit ?? 12));
   const search = (params.q ?? '').trim().toLowerCase();
+  const categoryDef = getSubjectCategoryById(params.category);
   const sort = params.sort ?? 'latest';
 
-  let snap;
-  try {
-    snap = await get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)));
-  } catch (err) {
-    handleDatabaseError(err, OperationType.LIST, 'books');
-  }
+  let items: Book[];
+  if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
+    items = [...cachedPublishedBooks.data];
+  } else {
+    let snap;
+    try {
+      snap = await get(query(ref(rtdb, 'books'), orderByChild('published'), equalTo(true)));
+    } catch (err) {
+      handleDatabaseError(err, OperationType.LIST, 'books');
+    }
 
-  let items = snap.exists() ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v)) : [];
+    items = snap.exists() ? toEntries(snap.val()).map(([k, v]) => normalizeBook(k, v)) : [];
+    cachedPublishedBooks = { data: items, expiresAt: Date.now() + 60_000 };
+  }
 
   if (params.featured) items = items.filter((b) => b.isFeatured);
   if (params.popular) items = items.filter((b) => b.isPopular || b.isFeatured);
+  if (categoryDef) {
+    items = items.filter((b) => classifyBookCategory(b) === categoryDef.id);
+  }
 
   if (search) {
     items = items.filter(

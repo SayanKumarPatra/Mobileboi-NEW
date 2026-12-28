@@ -13,6 +13,9 @@ import { Home } from './pages/Home.tsx';
 const Welcome = lazy(() => import('./pages/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const AuthPage = lazy(() => import('./pages/AuthPage.tsx').then((m) => ({ default: m.AuthPage })));
 const AllBooks = lazy(() => import('./pages/AllBooks.tsx').then((m) => ({ default: m.AllBooks })));
+const Categories = lazy(() =>
+  import('./pages/Categories.tsx').then((m) => ({ default: m.Categories }))
+);
 const BookDetails = lazy(() =>
   import('./pages/BookDetails.tsx').then((m) => ({ default: m.BookDetails }))
 );
@@ -116,6 +119,7 @@ function AppRouter() {
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomeEntry />} />
               <Route path="/explore" element={<AllBooks />} />
+              <Route path="/categories" element={<Categories />} />
               <Route path="/books" element={<AllBooks />} />
               <Route path="/book/:slug" element={<BookDetails />} />
               <Route path="/library" element={<Library />} />

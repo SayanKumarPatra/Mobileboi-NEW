@@ -70,7 +70,7 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'programming',
     label: 'প্রোগ্রামিং',
-    to: `/explore?q=${encodeURIComponent('প্রোগ্রামিং')}`,
+    to: '/explore?category=programming',
     cardBgClass: 'bg-[#FAF9FD] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#F1E8FF] dark:bg-[#7C3AED]/20',
     iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
@@ -79,7 +79,7 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'web-development',
     label: 'ওয়েব ডেভেলপমেন্ট',
-    to: `/explore?q=${encodeURIComponent('ওয়েব ডেভেলপমেন্ট')}`,
+    to: '/explore?category=web-development',
     cardBgClass: 'bg-[#F8FCFD] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#E0F7FA] dark:bg-[#0891B2]/20',
     iconColorClass: 'text-[#0891B2] dark:text-[#67E8F9]',
@@ -88,7 +88,7 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'data-science',
     label: 'ডেটা সায়েন্স',
-    to: `/explore?q=${encodeURIComponent('ডেটা সায়েন্স')}`,
+    to: '/explore?category=data-science',
     cardBgClass: 'bg-[#FAF8FF] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#F0E7FF] dark:bg-[#7C3AED]/20',
     iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
@@ -97,7 +97,7 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'it-software',
     label: 'আইটি ও সফটওয়্যার',
-    to: `/explore?q=${encodeURIComponent('আইটি')}`,
+    to: '/explore?category=it-software',
     cardBgClass: 'bg-[#FCF9FF] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#F3E8FF] dark:bg-[#9333EA]/20',
     iconColorClass: 'text-[#9333EA] dark:text-[#D8B4FE]',
@@ -106,7 +106,7 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'education-career',
     label: 'শিক্ষা ও ক্যারিয়ার',
-    to: `/explore?q=${encodeURIComponent('শিক্ষা')}`,
+    to: '/explore?category=education-career',
     cardBgClass: 'bg-[#F7FCFA] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#DCFCE7] dark:bg-[#059669]/20',
     iconColorClass: 'text-[#059669] dark:text-[#6EE7B7]',
@@ -115,13 +115,15 @@ const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
   {
     id: 'others',
     label: 'অন্যান্য বিষয়',
-    to: '/explore',
+    to: '/explore?category=others',
     cardBgClass: 'bg-[#FFF9FC] dark:bg-[#13223A]',
     iconBgClass: 'bg-[#FCE7F3] dark:bg-[#EC4899]/20',
     iconColorClass: 'text-[#EC4899] dark:text-[#F9A8D4]',
     renderIcon: (cls) => <MoreHorizontal className={cls} strokeWidth={2.4} />,
   },
 ];
+
+const HOME_SCROLL_STORAGE_KEY = 'mobileboi_home_scroll_y';
 
 export function Home() {
   const navigate = useNavigate();
@@ -159,6 +161,34 @@ export function Home() {
       console.warn('Banner load issue:', homeData.bannersError);
     }
   }, [homeData?.bannersError]);
+
+  // Restore scroll position smoothly when returning from the dedicated Categories page
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const savedY = sessionStorage.getItem(HOME_SCROLL_STORAGE_KEY);
+      if (savedY !== null) {
+        sessionStorage.removeItem(HOME_SCROLL_STORAGE_KEY);
+        const y = Number(savedY);
+        if (Number.isFinite(y) && y > 0) {
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: y, behavior: 'auto' });
+          });
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [loading]);
+
+  const navigateToCategories = () => {
+    try {
+      sessionStorage.setItem(HOME_SCROLL_STORAGE_KEY, String(Math.round(window.scrollY)));
+    } catch {
+      // ignore storage errors
+    }
+    navigate('/categories');
+  };
 
   const handleSearch = (query: string) => {
     const q = query.trim();
@@ -257,10 +287,7 @@ export function Home() {
       label: 'বিষয়ভিত্তিক',
       iconSrc: '/assets/aistudio/Glossy_Orange_Collection_Grid_Icon_aab33d8b.png',
       iconWebpSrc: '/assets/aistudio/icon-subjects.webp',
-      onClick: () => {
-        const el = document.getElementById('subject-categories');
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      },
+      onClick: navigateToCategories,
     });
     if (uniqueAuthors.length > 0) {
       items.push({
@@ -485,13 +512,14 @@ export function Home() {
             <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-16">
               <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-[14px]">
                 <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">বিষয়ভিত্তিক বই</h2>
-                <Link
-                  to="/explore"
+                <button
+                  type="button"
+                  onClick={navigateToCategories}
                   className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                 >
                   <span>সব দেখুন</span>
                   <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
-                </Link>
+                </button>
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 lg:grid-cols-6">

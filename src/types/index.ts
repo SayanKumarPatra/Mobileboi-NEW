@@ -10,6 +10,7 @@ export interface Book {
   author: string;
   authorBio?: string;
   description: string;
+  category?: string;
   coverKey: string;
   coverUrl: string;
   pdfKey: string;

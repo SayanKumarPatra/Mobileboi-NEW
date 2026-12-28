@@ -7,6 +7,7 @@ import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { fetchHomeData, fetchPublicBooks } from '../services/api.ts';
 import type { AdSlotConfig, Book, SortOrder } from '../types/index.ts';
+import { getSubjectCategoryById } from '../utils/categories.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 
 const PAGE_SIZE = 12;
@@ -16,12 +17,14 @@ export function AllBooks() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const initialQuery = searchParams.get('q') ?? '';
+  const initialCategory = searchParams.get('category') ?? '';
   const rawSort = searchParams.get('sort');
   const initialSort: SortOrder =
     rawSort === 'oldest' ? 'oldest' : rawSort === 'popular' ? 'popular' : 'latest';
 
   const [inputQuery, setInputQuery] = useState(initialQuery);
   const [activeQuery, setActiveQuery] = useState(initialQuery);
+  const [activeCategory, setActiveCategory] = useState(initialCategory);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const [books, setBooks] = useState<Book[]>([]);
   const [total, setTotal] = useState(0);
@@ -40,13 +43,20 @@ export function AllBooks() {
   }, []);
 
   const fetchBooksPage = useCallback(
-    async (query: string, sort: SortOrder, targetPage: number, append: boolean) => {
+    async (
+      query: string,
+      category: string,
+      sort: SortOrder,
+      targetPage: number,
+      append: boolean
+    ) => {
       if (append) setLoadingMore(true);
       else setLoading(true);
       setError('');
       try {
         const res = await fetchPublicBooks({
           q: query,
+          category: category || undefined,
           sort,
           page: targetPage,
           limit: PAGE_SIZE,
@@ -67,32 +77,40 @@ export function AllBooks() {
 
   useEffect(() => {
     const qParam = searchParams.get('q') ?? '';
+    const catParam = searchParams.get('category') ?? '';
     const sRaw = searchParams.get('sort');
     const sParam: SortOrder =
       sRaw === 'oldest' ? 'oldest' : sRaw === 'popular' ? 'popular' : 'latest';
     setInputQuery(qParam);
     setActiveQuery(qParam);
+    setActiveCategory(catParam);
     setSortOrder(sParam);
-    void fetchBooksPage(qParam, sParam, 1, false);
+    void fetchBooksPage(qParam, catParam, sParam, 1, false);
     if (searchParams.get('search') === '1') {
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
     }
   }, [searchParams, fetchBooksPage]);
 
-  const applyParams = (q: string, sort: SortOrder) => {
+  const applyParams = (q: string, sort: SortOrder, category = activeCategory) => {
     const next = new URLSearchParams();
+    if (category.trim()) next.set('category', category.trim());
     if (q.trim()) next.set('q', q.trim());
     if (sort !== 'latest') next.set('sort', sort);
     setSearchParams(next);
   };
 
   const handleSearchSubmit = (query: string) => {
-    applyParams(query, sortOrder);
+    applyParams(query, sortOrder, activeCategory);
   };
 
   const handleClearSearch = () => {
     setInputQuery('');
-    applyParams('', sortOrder);
+    applyParams('', sortOrder, activeCategory);
+  };
+
+  const handleClearCategory = () => {
+    setActiveCategory('');
+    applyParams(activeQuery, sortOrder, '');
   };
 
   const suggestions = useMemo<SearchSuggestion[]>(
@@ -105,6 +123,7 @@ export function AllBooks() {
     [books]
   );
 
+  const activeCategoryDef = getSubjectCategoryById(activeCategory);
   const sortLabel =
     sortOrder === 'popular' ? 'জনপ্রিয়' : sortOrder === 'oldest' ? 'পুরোনো' : 'নতুন বই';
 
@@ -113,14 +132,16 @@ export function AllBooks() {
       <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-            বই খুঁজুন
+            {activeCategoryDef ? activeCategoryDef.label : 'বই খুঁজুন'}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
               ? 'বইয়ের তালিকা সংগ্রহ করা হচ্ছে...'
               : activeQuery
                 ? `“${activeQuery}” এর জন্য ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
-                : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
+                : activeCategoryDef
+                  ? `এই বিষয়ে ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                  : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
           </p>
         </div>
       </div>
@@ -158,8 +179,18 @@ export function AllBooks() {
       </div>
 
       {/* Active filter / query summary row */}
-      {(activeQuery || sortOrder !== 'latest') && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+      {(activeCategoryDef || activeQuery || sortOrder !== 'latest') && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          {activeCategoryDef && (
+            <button
+              type="button"
+              onClick={handleClearCategory}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#E8EEF7] px-2.5 py-1 font-medium text-[#102447] hover:bg-[#DCE6F4] dark:bg-[#13223A] dark:text-[#E2E8F0]"
+            >
+              <span className="max-w-[180px] truncate">{activeCategoryDef.label}</span>
+              <X className="h-3 w-3 shrink-0" />
+            </button>
+          )}
           {activeQuery && (
             <button
               type="button"
@@ -203,7 +234,7 @@ export function AllBooks() {
           <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">{error}</p>
           <button
             type="button"
-            onClick={() => void fetchBooksPage(activeQuery, sortOrder, 1, false)}
+            onClick={() => void fetchBooksPage(activeQuery, activeCategory, sortOrder, 1, false)}
             className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
           >
             <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
@@ -219,12 +250,14 @@ export function AllBooks() {
             {activeQuery ? 'কোনো অনুসন্ধান ফলাফল পাওয়া যায়নি।' : 'কোনো বই পাওয়া যায়নি।'}
           </h2>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।
+            {activeCategoryDef && !activeQuery
+              ? 'এই বিষয়ে বর্তমানে কোনো বই যুক্ত হয়নি।'
+              : 'অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।'}
           </p>
-          {activeQuery && (
+          {(activeQuery || activeCategoryDef) && (
             <button
               type="button"
-              onClick={handleClearSearch}
+              onClick={activeQuery ? handleClearSearch : handleClearCategory}
               className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
             >
               সব বই দেখুন
@@ -246,7 +279,9 @@ export function AllBooks() {
               <button
                 type="button"
                 disabled={loadingMore}
-                onClick={() => void fetchBooksPage(activeQuery, sortOrder, page + 1, true)}
+                onClick={() =>
+                  void fetchBooksPage(activeQuery, activeCategory, sortOrder, page + 1, true)
+                }
                 className="min-h-[44px] w-full max-w-xs rounded-[12px] border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#112440] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
               >
                 {loadingMore ? 'লোড হচ্ছে...' : 'আরও বই দেখুন'}

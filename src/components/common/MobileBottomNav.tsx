@@ -135,32 +135,13 @@ function renderItemIcon(item: FloatingNavItem, active: boolean, className: strin
 
   if (item.customIcon === 'library') {
     return (
-      <svg
-        viewBox="0 0 32 32"
-        fill="none"
-        className={className}
+      <img
+        src="/assets/aistudio/logo-center-btn.webp"
+        alt=""
         aria-hidden="true"
-      >
-        {/* Left upright book with crisp bottom spine notch */}
-        <path
-          d="M6.2 8.2c0-.77.63-1.4 1.4-1.4h2.5c.77 0 1.4.63 1.4 1.4v11.4c0 .55-.45 1-1 1h-.68a1.02 1.02 0 0 0-1.94 0H7.2c-.55 0-1-.45-1-1V8.2Z"
-          fill="currentColor"
-        />
-        {/* Middle upright book */}
-        <rect x="12.5" y="6.8" width="3.9" height="13.8" rx="1.15" fill="currentColor" />
-        {/* Right book leaning outward cleanly along shelf baseline */}
-        <rect
-          x="17.8"
-          y="7.4"
-          width="3.9"
-          height="13.6"
-          rx="1.15"
-          fill="currentColor"
-          transform="rotate(-18 17.8 7.4)"
-        />
-        {/* Shelf horizontal bar */}
-        <rect x="5" y="22.8" width="22" height="2.35" rx="1.175" fill="currentColor" />
-      </svg>
+        draggable={false}
+        className={className}
+      />
     );
   }
 
@@ -355,12 +336,22 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     [tabWidth],
   );
 
-  const findNearestSideIndex = useCallback(
+  const getWaveFactor = useCallback(
+    (x: number) => {
+      const barMid = barWidth / 2;
+      const waveRadius = Math.max(1, tabWidth * 0.96);
+      const normDist = Math.abs(x - barMid) / waveRadius;
+      return normDist < 1 ? 0.5 * (1 + Math.cos(normDist * Math.PI)) : 0;
+    },
+    [barWidth, tabWidth],
+  );
+
+  const findNearestIndex = useCallback(
     (rawX: number) => {
-      if (sideIndices.length === 0) return 0;
-      let best = sideIndices[0];
+      if (itemCount === 0) return 0;
+      let best = 0;
       let bestDist = Infinity;
-      for (const idx of sideIndices) {
+      for (let idx = 0; idx < itemCount; idx++) {
         const d = Math.abs(getTabCenterX(idx) - rawX);
         if (d < bestDist) {
           bestDist = d;
@@ -369,13 +360,16 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       }
       return best;
     },
-    [getTabCenterX, sideIndices],
+    [getTabCenterX, itemCount],
   );
 
   const getLensTopForState = useCallback(
-    (dragging: boolean) =>
-      dragging ? PILL_TOP + 2 : PILL_TOP + (PILL_H - restLensH) / 2,
-    [],
+    (dragging: boolean, x?: number) => {
+      if (!dragging) return PILL_TOP + (PILL_H - restLensH) / 2;
+      const wf = typeof x === 'number' ? getWaveFactor(x) : 0;
+      return PILL_TOP + 2 - wf * (PILL_TOP - CREST_Y - 1);
+    },
+    [getWaveFactor],
   );
 
   const initialLensIndex = isCenterActive ? (sideIndices[0] ?? 0) : activeIndex;
@@ -439,28 +433,34 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     const lift = Math.max(0, Math.min(1.25, s.lift));
     const liftClamped = Math.min(1, lift);
 
-    // Strictly clamp rendered pill/lens coordinates inside the navigation bar area (never overflow)
+    // Smooth raised-cosine wave height right along the center crest (water rising over Library)
+    const barMid = barWidth / 2;
+    const waveFactor = getWaveFactor(s.x);
+    const localWaveTop = PILL_TOP - (PILL_TOP - CREST_Y) * waveFactor;
+
+    // Strictly clamp rendered pill/lens coordinates inside the bar's local wave silhouette
     const maxW = Math.max(40, barWidth - 6);
     const renderW = Math.min(s.w, maxW);
-    const renderH = Math.min(s.h, PILL_H - 4);
+    const maxLocalH = Math.max(40, CONTAINER_H - localWaveTop - 3);
+    const renderH = Math.min(s.h, maxLocalH);
     const left = Math.max(3, Math.min(barWidth - renderW - 3, s.x - renderW / 2));
-    const top = Math.max(PILL_TOP + 2, Math.min(CONTAINER_H - renderH - 2, s.y));
+    const top = Math.max(localWaveTop + 2, Math.min(CONTAINER_H - renderH - 2, s.y));
     const centerX = left + renderW / 2;
     const centerY = top + renderH / 2;
 
-    // Smoothly fade indicators out when passing over the middle Library button so center stays completely clear
-    const barMid = barWidth / 2;
+    // Keep the moving glass lens 100% visible as it glides smoothly up over the Library wave crest.
+    // At rest (lift ≈ 0), hide the flat rest pill when over the center button so the royal-blue logo stays crisp.
     const distFromCenter = Math.abs(centerX - barMid);
-    const centerClearMask = Math.max(
+    const restCenterMask = Math.max(
       0,
       Math.min(1, (distFromCenter - tabWidth * 0.34) / (tabWidth * 0.42)),
     );
-    const effectiveOpacity = Math.max(0, Math.min(1, s.opacity * centerClearMask));
+    const effectiveOpacity = Math.max(0, Math.min(1, s.opacity));
 
-    // At rest (lift ≈ 0): calm flat pill sits cleanly behind razor-sharp icons (matching reference image).
-    // While pressing or dragging (lift → 1): flat pill yields smoothly to the clear borderless liquid glass lens.
+    // At rest (lift ≈ 0): calm flat pill sits cleanly behind razor-sharp side icons.
+    // While pressing or dragging (lift → 1): flat pill yields smoothly to the rising liquid glass water wave.
     const glassBlend = Math.min(1, liftClamped * 1.15);
-    const restOpacity = Math.max(0, Math.min(1, effectiveOpacity * (1 - glassBlend)));
+    const restOpacity = Math.max(0, Math.min(1, effectiveOpacity * restCenterMask * (1 - glassBlend)));
     const glassOpacity = Math.max(0, Math.min(1, effectiveOpacity * glassBlend));
 
     if (restPill) {
@@ -508,7 +508,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     if (specImg) {
       specImg.style.opacity = Math.min(0.96, liftClamped * 0.96).toFixed(2);
     }
-  }, [barWidth, tabWidth]);
+  }, [barWidth, getWaveFactor, tabWidth]);
 
   const startSpringLoop = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -662,25 +662,29 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         pointerGlowRef.current.style.background = `radial-gradient(120px 64px at ${localX.toFixed(1)}px ${localY.toFixed(1)}px, rgba(255, 255, 255, 0.34) 0%, rgba(165, 205, 255, 0.12) 45%, rgba(255, 255, 255, 0) 100%)`;
       }
 
-      // Subtle tactile lift strictly inside the navigation bar area on initial touch
+      // Smooth liquid glass lift on initial touch (including rising seamlessly over the center Library button)
       const touchedIdx = Math.max(0, Math.min(itemCount - 1, Math.floor(localX / tabWidth)));
-      if (!items[touchedIdx]?.isCenter) {
-        const s = springRef.current;
-        const holdW = Math.min(restLensW * 1.06, barWidth * 0.25);
-        if (s.opacity < 0.08) {
-          s.x = clampToBarBounds(getTabCenterX(touchedIdx), holdW);
-          s.vx = 0;
-          s.targetX = s.x;
-        }
-        s.targetW = holdW;
-        s.targetH = dragLensH;
-        s.targetY = getLensTopForState(true);
-        s.targetOpacity = 1;
-        s.targetLift = 1;
-        startSpringLoop();
+      const s = springRef.current;
+      const touchX = getTabCenterX(touchedIdx);
+      const wf = getWaveFactor(touchX);
+      const holdW = wf > 0.5
+        ? Math.min(72, Math.max(64, tabWidth * 0.94))
+        : Math.min(restLensW * 1.06, barWidth * 0.25);
+      const holdH = dragLensH + wf * 15;
+      if (s.opacity < 0.08) {
+        s.x = clampToBarBounds(touchX, holdW);
+        s.vx = 0;
+        s.targetX = s.x;
+        s.y = getLensTopForState(true, s.x);
       }
+      s.targetW = holdW;
+      s.targetH = holdH;
+      s.targetY = getLensTopForState(true, s.targetX);
+      s.targetOpacity = 1;
+      s.targetLift = 1;
+      startSpringLoop();
     },
-    [barWidth, clampToBarBounds, getLensTopForState, getTabCenterX, itemCount, items, restLensW, startSpringLoop, tabWidth],
+    [barWidth, clampToBarBounds, getLensTopForState, getTabCenterX, getWaveFactor, itemCount, restLensW, startSpringLoop, tabWidth],
   );
 
   const handlePointerMove = useCallback(
@@ -739,17 +743,22 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       ps.lastX = localX;
       ps.lastTime = now;
 
-      // Gentle stretch strictly clamped inside the navigation bar width and height
+      // Water-like wave morph: rises smoothly up over the center Library button and flows back down onto side tabs
       const speedFactor = Math.min(1, Math.abs(ps.velocityX) / 900);
-      const dynamicW = Math.min(restLensW * (1.06 + speedFactor * 0.06), barWidth * 0.26);
-      const dynamicH = dragLensH - speedFactor * 2;
+      const rawCenterX = clampToBarBounds(localX, restLensW);
+      const wf = getWaveFactor(rawCenterX);
+      const sideW = Math.min(restLensW * (1.06 + speedFactor * 0.06), barWidth * 0.26);
+      const centerW = Math.min(72, Math.max(64, tabWidth * 0.94));
+      const dynamicW = sideW * (1 - wf) + centerW * wf;
+      const dynamicH = dragLensH - speedFactor * 2 * (1 - wf) + wf * 15;
       const clampedX = clampToBarBounds(localX, dynamicW);
+      const waveTopY = getLensTopForState(true, clampedX);
 
       const s = springRef.current;
       s.targetX = clampedX;
       s.targetW = dynamicW;
       s.targetH = dynamicH;
-      s.targetY = getLensTopForState(true);
+      s.targetY = waveTopY;
       s.targetOpacity = 1;
       s.targetLift = 1;
 
@@ -759,9 +768,9 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
         pointerGlowRef.current.style.background = `radial-gradient(128px 68px at ${clampedX.toFixed(1)}px ${localY.toFixed(1)}px, rgba(255, 255, 255, 0.36) 0%, rgba(165, 205, 255, 0.14) 45%, rgba(255, 255, 255, 0) 100%)`;
       }
 
-      // Only highlight the 4 side tabs; never place the glass indicator on the center button
-      const nearestSide = findNearestSideIndex(clampedX);
-      setHoveredIndex(nearestSide);
+      // Highlight whichever tab the liquid glass wave is currently over (including center Library)
+      const nearestIdx = findNearestIndex(clampedX);
+      setHoveredIndex(nearestIdx);
 
       startSpringLoop();
     },
@@ -769,12 +778,14 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       activeIndex,
       barWidth,
       clampToBarBounds,
-      findNearestSideIndex,
+      findNearestIndex,
       getLensTopForState,
       getTabCenterX,
+      getWaveFactor,
       isCenterActive,
       restLensW,
       startSpringLoop,
+      tabWidth,
     ],
   );
 
@@ -807,18 +818,18 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
       }
 
       if (wasDragging && !cancelled) {
-        // Snap strictly to the nearest of the 4 outer side tabs (never onto center Library)
+        // Snap smoothly to any of the 5 tabs (including rising over and selecting center Library)
         const projectedX = s.targetX + vx * 0.085;
-        const targetIndex = findNearestSideIndex(projectedX);
+        const targetIndex = findNearestIndex(projectedX);
+        const target = items[targetIndex];
         const cx = getTabCenterX(targetIndex);
         s.targetX = cx;
         s.targetW = restLensW;
         s.targetH = restLensH;
         s.targetY = getLensTopForState(false);
-        s.targetOpacity = 1;
+        s.targetOpacity = target?.isCenter ? 0 : 1;
         startSpringLoop();
 
-        const target = items[targetIndex];
         if (target && targetIndex !== activeIndex) {
           navigate(target.to);
         }
@@ -844,7 +855,7 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
     },
     [
       activeIndex,
-      findNearestSideIndex,
+      findNearestIndex,
       getLensTopForState,
       getTabCenterX,
       isCenterActive,
@@ -902,7 +913,9 @@ export function MobileBottomNav({ items, ariaLabel, hideAt = 'md' }: MobileBotto
                 {renderItemIcon(
                   item,
                   active,
-                  barWidth < 332 ? 'h-[22px] w-[22px]' : 'h-[24px] w-[24px]',
+                  barWidth < 332
+                    ? 'h-[28px] w-[32px] object-contain'
+                    : 'h-[31px] w-[36px] object-contain',
                 )}
               </span>
               <span

@@ -32,10 +32,10 @@ export function VisitorCounter({ tone = 'default', layout = 'inline' }: VisitorC
         className="inline-flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-none"
         aria-label={totalVisits === null ? 'মোট ভিজিট' : `মোট ভিজিট ${formatted}`}
       >
-        <span className="text-[11px] font-medium text-[#CBD5E1] sm:text-[12px]">
+        <span className="text-[12.5px] font-medium text-[#CBD5E1] sm:text-[13.5px]">
           মোট ভিজিট
         </span>
-        <span className="text-[13px] font-bold text-white tabular-nums sm:text-[14.5px]">
+        <span className="text-[15.5px] font-bold text-white tabular-nums sm:text-[17px]">
           {formatted}
         </span>
       </div>

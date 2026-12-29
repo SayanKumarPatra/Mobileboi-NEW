@@ -255,12 +255,14 @@ export function PublicFooter() {
               <p>প্রতিষ্ঠাতা — হাবাজাবা টেক</p>
             </div>
 
-            <div className="flex shrink-0 flex-col items-center gap-1.5 sm:border-l sm:border-[#405268] sm:pl-4">
-              <VisitorCounter layout="footer-inline" />
+            <div className="flex shrink-0 flex-col items-center gap-2 pb-1 sm:border-l sm:border-[#405268] sm:pb-0.5 sm:pl-4">
+              <div className="-mt-1 sm:-mt-1">
+                <VisitorCounter layout="footer-inline" />
+              </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1">
                 {/* 1. Mobile Boi Official Logo */}
-                <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-[#152D4A] p-[3px] sm:h-[30px] sm:w-[50px]">
+                <div className="flex h-[18px] w-[30px] items-center justify-center overflow-hidden rounded-[3px] border border-white/15 bg-[#152D4A] p-[1.5px] sm:h-[20px] sm:w-[34px] sm:rounded-[4px] sm:p-[2px]">
                   <picture className="flex h-full w-full items-center justify-center">
                     <source srcSet="/assets/aistudio/logo-center-btn.webp" type="image/webp" />
                     <img
@@ -275,7 +277,7 @@ export function PublicFooter() {
                 </div>
 
                 {/* 2. Habajaba Tech Official Logo */}
-                <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-[linear-gradient(180deg,#080010_0%,#1E0139_52%,#45017A_100%)] sm:h-[30px] sm:w-[50px]">
+                <div className="flex h-[18px] w-[30px] items-center justify-center overflow-hidden rounded-[3px] border border-white/15 bg-[linear-gradient(180deg,#080010_0%,#1E0139_52%,#45017A_100%)] sm:h-[20px] sm:w-[34px] sm:rounded-[4px]">
                   <picture className="flex h-full w-full items-center justify-center">
                     <source srcSet={BADGE_HABAJABA_WEBP} type="image/webp" />
                     <img
@@ -292,7 +294,7 @@ export function PublicFooter() {
                 </div>
 
                 {/* 3. Sayan Kumar Patra Official Personal Logo */}
-                <div className="flex h-[28px] w-[46px] items-center justify-center overflow-hidden rounded-[5px] border border-white/15 bg-black p-[2px] sm:h-[30px] sm:w-[50px]">
+                <div className="flex h-[18px] w-[30px] items-center justify-center overflow-hidden rounded-[3px] border border-white/15 bg-black p-[1.5px] sm:h-[20px] sm:w-[34px] sm:rounded-[4px] sm:p-[2px]">
                   <picture className="flex h-full w-full items-center justify-center">
                     <source srcSet={BADGE_SAYAN_WEBP} type="image/webp" />
                     <img

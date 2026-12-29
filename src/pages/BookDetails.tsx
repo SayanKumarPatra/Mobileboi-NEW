@@ -1,6 +1,6 @@
 import { ArrowLeft, Bookmark, BookOpen, Download, FileText, Share2, User } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
@@ -28,6 +28,7 @@ function formatFileSize(bytes?: number): string {
 
 export function BookDetails() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { user, savedSlugs, toggleSaved, recordDownload, showToast } = useAppState();
 
@@ -40,6 +41,18 @@ export function BookDetails() {
   const [loading, setLoading] = useState<boolean>(() => !initialBook);
   const [error, setError] = useState('');
   const [showAuthGate, setShowAuthGate] = useState(false);
+
+  // Always start Book Details at the very top (scrollY = 0) before paint on every click/open
+  useLayoutEffect(() => {
+    const resetToTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetToTop();
+    const raf = window.requestAnimationFrame(resetToTop);
+    return () => window.cancelAnimationFrame(raf);
+  }, [slug, location.key]);
 
   useEffect(() => {
     if (!slug) return;

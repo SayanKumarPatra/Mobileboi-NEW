@@ -1261,4 +1261,46 @@ h4 {
   }
 }
 
+/* ============================================================
+   StarBorder — Layered canvas border effect (zero Tailwind override)
+   ============================================================ */
+@layer components {
+  .star-border {
+    position: relative;
+    isolation: isolate;
+    -webkit-tap-highlight-color: transparent;
+  }
 
+  .star-border[data-has-surface='true'] {
+    background: var(--star-border-surface);
+  }
+
+  .star-border[data-has-text='true'] {
+    color: var(--star-border-text);
+  }
+
+  .star-border[data-has-track='true']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 var(--star-border-thickness, 1px) var(--star-border-track);
+    pointer-events: none;
+  }
+
+  .star-border__light {
+    position: absolute;
+    top: -48px;
+    left: -48px;
+    z-index: 1;
+    width: calc(100% + 96px);
+    height: calc(100% + 96px);
+    pointer-events: none;
+  }
+
+  .star-border > :not(.star-border__light) {
+    position: relative;
+    z-index: 2;
+  }
+}

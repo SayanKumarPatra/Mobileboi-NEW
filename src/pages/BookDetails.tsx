@@ -5,6 +5,7 @@ import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
+import { StarBorder } from '../components/common/StarBorder.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { recordBookView } from '../services/analytics.ts';
 import {
@@ -41,6 +42,18 @@ export function BookDetails() {
   const [loading, setLoading] = useState<boolean>(() => !initialBook);
   const [error, setError] = useState('');
   const [showAuthGate, setShowAuthGate] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   // Always start Book Details at the very top (scrollY = 0) before paint on every click/open
   useLayoutEffect(() => {
@@ -269,8 +282,20 @@ export function BookDetails() {
 
           {/* Action Buttons: single non-wrapping row on mobile (6px gap, 44px touch target); original layout preserved on desktop */}
           <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 sm:mt-2.5 sm:flex-wrap sm:gap-2">
-            <Link
+            <StarBorder
+              as={Link}
               to={`/read/${encodeURIComponent(book.slug)}`}
+              duration={2}
+              direction="counterclockwise"
+              stars={6}
+              trailLength={0.75}
+              thickness={1.5}
+              glow={0.2}
+              hover="reveal"
+              rainbow
+              sparkle={false}
+              clickPulse
+              theme="dark"
               className="inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[11px] bg-[#112440] px-1.5 text-[11px] font-semibold whitespace-nowrap text-white shadow-[0_2px_8px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px]"
             >
               <BookOpen
@@ -278,15 +303,27 @@ export function BookDetails() {
                 strokeWidth={1.9}
               />
               <span className="truncate">পড়া শুরু করুন</span>
-            </Link>
+            </StarBorder>
 
             {user ? (
-              <a
+              <StarBorder
+                as="a"
                 href={downloadHref}
                 target={isExternalDownload ? '_blank' : undefined}
                 rel={isExternalDownload ? 'noopener noreferrer' : undefined}
                 download={driveInfo.isGoogleDrive ? undefined : `${book.slug}.pdf`}
                 onClick={handleDownload}
+                duration={2}
+                direction="counterclockwise"
+                stars={6}
+                trailLength={0.75}
+                thickness={1.5}
+                glow={0.2}
+                hover="reveal"
+                rainbow
+                sparkle={false}
+                clickPulse
+                theme={isDark ? 'dark' : 'light'}
                 className="inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-white px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
               >
                 <Download
@@ -294,12 +331,24 @@ export function BookDetails() {
                   strokeWidth={1.9}
                 />
                 <span className="truncate">ডাউনলোড করুন</span>
-              </a>
+              </StarBorder>
             ) : (
-              <button
+              <StarBorder
+                as="button"
                 type="button"
                 onClick={() => setShowAuthGate(true)}
                 aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
+                duration={2}
+                direction="counterclockwise"
+                stars={6}
+                trailLength={0.75}
+                thickness={1.5}
+                glow={0.2}
+                hover="reveal"
+                rainbow
+                sparkle={false}
+                clickPulse
+                theme={isDark ? 'dark' : 'light'}
                 className="inline-flex h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-[#E2E8F0] px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
               >
                 <Download
@@ -307,7 +356,7 @@ export function BookDetails() {
                   strokeWidth={1.9}
                 />
                 <span className="truncate">ডাউনলোড করুন</span>
-              </button>
+              </StarBorder>
             )}
 
             <button

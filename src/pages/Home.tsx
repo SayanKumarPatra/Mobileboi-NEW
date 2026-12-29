@@ -11,12 +11,20 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
+import { ComingSoonBookCard } from '../components/books/ComingSoonBookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
-import { fetchHomeData, getCachedHomeData, subscribeHomeData } from '../services/api.ts';
+import {
+  fetchHomeData,
+  getCachedHomeData,
+  getCachedPublishedBooks,
+  subscribeHomeData,
+  subscribePublishedBooks,
+} from '../services/api.ts';
 import type { Book, Category, HomeDataResponse } from '../types/index.ts';
+import { bookBelongsToCategory } from '../utils/categories.ts';
 import {
   getCategorySoftBg,
   normalizeCategoryColor,
@@ -38,6 +46,9 @@ export function Home() {
   const { readingHistory } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
   const [homeData, setHomeData] = useState<HomeDataResponse | null>(() => getCachedHomeData());
+  const [allPublishedBooks, setAllPublishedBooks] = useState<Book[]>(
+    () => getCachedPublishedBooks() ?? []
+  );
   const [loading, setLoading] = useState<boolean>(() => !getCachedHomeData());
   const [error, setError] = useState('');
 
@@ -55,12 +66,18 @@ export function Home() {
   };
 
   useEffect(() => {
-    const unsubscribe = subscribeHomeData((data) => {
+    const unsubHome = subscribeHomeData((data) => {
       setHomeData(data);
       setError('');
       setLoading(false);
     });
-    return unsubscribe;
+    const unsubBooks = subscribePublishedBooks((books) => {
+      setAllPublishedBooks(books);
+    });
+    return () => {
+      unsubHome();
+      unsubBooks();
+    };
   }, []);
 
   useEffect(() => {
@@ -169,6 +186,40 @@ export function Home() {
       .filter(hasValidCreatedAt)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [homeData]);
+
+  // Dynamic topic/category shelves sourced strictly from live active categories & published books
+  const categoryTopicShelves = useMemo<Array<{ category: Category; books: Book[] }>>(() => {
+    const allCategories = homeData?.categories ?? [];
+    const activeCategories = allCategories.filter((cat) => cat.active);
+    if (activeCategories.length === 0) return [];
+
+    const sourceBooks = allPublishedBooks.length > 0 ? allPublishedBooks : uniqueBooks;
+    if (sourceBooks.length === 0) return [];
+
+    const sortedSource = [...sourceBooks].sort((a, b) => {
+      const ta = hasValidCreatedAt(a) ? new Date(a.createdAt).getTime() : 0;
+      const tb = hasValidCreatedAt(b) ? new Date(b.createdAt).getTime() : 0;
+      return tb - ta;
+    });
+
+    const shelves: Array<{ category: Category; books: Book[] }> = [];
+    for (const cat of activeCategories) {
+      const seen = new Set<string>();
+      const matching: Book[] = [];
+      for (const book of sortedSource) {
+        if (!bookBelongsToCategory(book, cat.id, allCategories)) continue;
+        const key = String(book.slug || book.id);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        matching.push(book);
+        if (matching.length >= 3) break;
+      }
+      if (matching.length > 0) {
+        shelves.push({ category: cat, books: matching });
+      }
+    }
+    return shelves;
+  }, [homeData?.categories, allPublishedBooks, uniqueBooks]);
 
   const latestProgress = readingHistory[0];
   const progressPercent = latestProgress ? getHonestProgressPercent(latestProgress) : 0;
@@ -500,31 +551,67 @@ export function Home() {
           </div>
         );
 
-      case 'newBooks':
-        if (!homeData || datedNewBooks.length === 0) return null;
+      case 'newBooks': {
+        const hasNewBooks = Boolean(homeData && datedNewBooks.length > 0);
+        if (!hasNewBooks && categoryTopicShelves.length === 0) return null;
         return (
-          <section key="newBooks" aria-label="নতুন যোগ হওয়া বই" className="space-y-1.5 sm:space-y-2.5">
-            <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
-                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">নতুন যোগ হওয়া বই</h2>
-                <Link
-                  to="/explore?sort=latest"
-                  className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
-                >
-                  <span>সব দেখুন</span>
-                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
-                </Link>
-              </div>
+          <div key="newBooks" className="space-y-2.5 sm:space-y-5">
+            {hasNewBooks && homeData && (
+              <section aria-label="নতুন যোগ হওয়া বই" className="space-y-1.5 sm:space-y-2.5">
+                <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
+                    <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">
+                      নতুন যোগ হওয়া বই
+                    </h2>
+                    <Link
+                      to="/explore?sort=latest"
+                      className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
+                    >
+                      <span>সব দেখুন</span>
+                      <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
+                    </Link>
+                  </div>
 
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-                {datedNewBooks.slice(0, 6).map((book) => (
-                  <BookCard key={book.id} book={book} variant="grid" />
-                ))}
-              </div>
-            </div>
-          </section>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                    {datedNewBooks.slice(0, 6).map((book) => (
+                      <BookCard key={book.id} book={book} variant="grid" />
+                    ))}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Dynamic Topic/Category Shelves pulled straight from active DB categories (3 books each) */}
+            {categoryTopicShelves.map(({ category, books }) => (
+              <section key={`topic-${category.id}`} aria-label={category.name}>
+                <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
+                  <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">{category.name}</h2>
+                  <Link
+                    to={`/explore?category=${encodeURIComponent(category.slug || category.id)}`}
+                    className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
+                  >
+                    <span>সব দেখুন</span>
+                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                  {books.map((book) => (
+                    <BookCard key={`${category.id}-${book.id}`} book={book} variant="grid" />
+                  ))}
+                  {Array.from({ length: Math.max(0, 3 - books.length) }).map((_, idx) => (
+                    <ComingSoonBookCard
+                      key={`${category.id}-coming-soon-${idx}`}
+                      categoryName={category.name}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         );
+      }
 
       case 'featured':
         if (!homeData || homeData.featuredBooks.length === 0) return null;

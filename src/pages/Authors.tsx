@@ -27,13 +27,13 @@ function AuthorAvatar({ author }: { author: AuthorSummary }) {
       <img
         src={author.imageUrl}
         alt={author.name}
-        width={48}
-        height={48}
+        width={40}
+        height={40}
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="h-12 w-12 shrink-0 rounded-full bg-[#E8EEF5] object-cover object-top dark:bg-[#1E3352]"
+        className="h-10 w-10 shrink-0 rounded-full bg-[#E8EEF5] object-cover object-top dark:bg-[#1E3352]"
       />
     );
   }
@@ -41,9 +41,9 @@ function AuthorAvatar({ author }: { author: AuthorSummary }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E8EEF5] text-[#12263D] dark:bg-[#1E3352] dark:text-[#E2E8F0]"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8EEF5] text-[#12263D] dark:bg-[#1E3352] dark:text-[#E2E8F0]"
     >
-      <User className="h-6 w-6" strokeWidth={1.85} />
+      <User className="h-5 w-5" strokeWidth={1.85} />
     </span>
   );
 }
@@ -176,31 +176,31 @@ export function Authors() {
 
   return (
     <div
-      className={`min-h-[calc(100dvh-52px)] w-full bg-[#F5F7FA] pb-[calc(88px+env(safe-area-inset-bottom))] transition-opacity duration-200 ease-out dark:bg-[#0B1526] md:pb-10 ${
+      className={`w-full overflow-x-clip bg-[#F5F7FA] pt-0.5 pb-4 transition-opacity duration-200 ease-out dark:bg-[#0B1526] md:pb-6 ${
         entered ? 'opacity-100' : 'opacity-0'
       }`}
     >
       <div className="mx-auto w-full max-w-[680px]">
-        {/* Clean Title Section — Back Arrow + লেখক */}
-        <div className="flex h-12 items-center gap-1 px-4">
+        {/* Clean Compact Title Section — Back Arrow + লেখক */}
+        <div className="flex h-10 items-center gap-0.5 px-3 min-[390px]:px-3.5 sm:px-4">
           <button
             type="button"
             onClick={handleBack}
             aria-label="পিছনে ফিরে যান"
-            className="-ml-2.5 inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[#12263D] transition-colors hover:bg-[#E2E8F0]/70 active:scale-95 dark:text-[#F1F5F9] dark:hover:bg-white/10"
+            className="-ml-2 inline-flex h-10 w-10 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[#12263D] transition-colors hover:bg-[#E2E8F0]/70 active:scale-95 dark:text-[#F1F5F9] dark:hover:bg-white/10"
           >
-            <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.2} />
+            <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
           </button>
-          <h1 className="min-w-0 truncate text-[22px] font-bold leading-[1.25] text-[#12263D] dark:text-[#F1F5F9]">
+          <h1 className="min-w-0 truncate text-[19px] font-bold leading-[1.2] text-[#12263D] sm:text-[20px] dark:text-[#F1F5F9]">
             লেখক
           </h1>
         </div>
 
-        {/* Clean Author Search Bar (no filter icon, filter button, or sort button) */}
-        <div className="mx-4 mt-2">
-          <div className="flex h-[46px] items-center rounded-[24px] border border-[#E2E8F0] bg-[#FFFFFF] px-[14px] focus-within:border-[#12263D]/35 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#F4C542]/50">
+        {/* Clean Compact Author Search Bar */}
+        <div className="mx-3 mt-1 min-[390px]:mx-3.5 sm:mx-4">
+          <div className="flex h-[40px] items-center rounded-[20px] border border-[#E2E8F0] bg-[#FFFFFF] px-3 focus-within:border-[#12263D]/35 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#F4C542]/50">
             <Search
-              className="h-5 w-5 shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+              className="h-[17px] w-[17px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
               strokeWidth={2}
               aria-hidden="true"
             />
@@ -211,82 +211,93 @@ export function Authors() {
               placeholder="লেখক খুঁজুন..."
               aria-label="লেখক খুঁজুন"
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent pl-2.5 text-[14px] text-[#12263D] placeholder:text-[#64748B] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
+              className="min-w-0 flex-1 bg-transparent pl-2 text-[13.5px] text-[#12263D] placeholder:text-[#64748B] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="সার্চ মুছে ফেলুন"
-                className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#12263D] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
+                className="-mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#12263D] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
               >
-                <X className="h-4 w-4" strokeWidth={2} />
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             )}
           </div>
         </div>
 
-        {/* Compact Vertical Author List */}
+        {/* Compact Flat Vertical Author List */}
         {authors === null ? (
           <ul
             aria-busy="true"
             aria-label="লেখক তালিকা লোড হচ্ছে"
-            className="mx-4 mt-3 space-y-2"
+            className="mx-3 mt-2.5 space-y-1.5 min-[390px]:mx-3.5 sm:mx-4"
           >
             {[1, 2, 3, 4, 5].map((i) => (
               <li
                 key={i}
-                className="flex min-h-[76px] items-center gap-3 rounded-[12px] border border-[#E5E7EB] bg-[#FFFFFF] p-3 dark:border-[#24395A] dark:bg-[#13223A]"
+                className="flex min-h-[56px] items-center gap-2.5 rounded-[11px] border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-2 dark:border-[#24395A] dark:bg-[#13223A]"
               >
-                <div className="mb-skeleton h-12 w-12 shrink-0 rounded-full" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="mb-skeleton h-4 w-2/3 rounded" />
-                  <div className="mb-skeleton h-3 w-1/3 rounded" />
+                <div className="mb-skeleton h-10 w-10 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="mb-skeleton h-3.5 w-2/3 rounded" />
+                  <div className="mb-skeleton h-2.5 w-1/3 rounded" />
                 </div>
               </li>
             ))}
           </ul>
         ) : filteredAuthors.length === 0 ? (
-          <div className="px-4 py-14 text-center">
-            <p className="text-[15px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+          <div className="px-4 py-10 text-center">
+            <p className="text-[14px] font-medium text-[#64748B] dark:text-[#94A3B8]">
               কোনো লেখক পাওয়া যায়নি।
             </p>
           </div>
         ) : (
-          <ul aria-label="লেখক তালিকা" className="mx-4 mt-3 space-y-2">
-            {filteredAuthors.map((author) => (
-              <li key={author.key}>
-                <Link
-                  to={getAuthorBooksUrl(author)}
-                  onClick={handleAuthorNavigate}
-                  className="flex min-h-[76px] w-full items-center gap-3 rounded-[12px] border border-[#E5E7EB] bg-[#FFFFFF] p-3 transition-colors duration-150 hover:bg-[#F8FAFC] active:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#12263D] dark:border-[#24395A] dark:bg-[#13223A] dark:hover:bg-[#182B47] dark:active:bg-[#1E3352] dark:focus-visible:outline-[#F4C542]"
-                >
-                  <AuthorAvatar author={author} />
+          <ul
+            aria-label="লেখক তালিকা"
+            className="mx-3 mt-2.5 space-y-1.5 min-[390px]:mx-3.5 sm:mx-4"
+          >
+            {filteredAuthors.map((author) => {
+              const showCount = !loadError && author.bookCount > 0;
+              return (
+                <li key={author.key}>
+                  <Link
+                    to={getAuthorBooksUrl(author)}
+                    onClick={handleAuthorNavigate}
+                    className="flex min-h-[56px] w-full items-center gap-2.5 rounded-[11px] border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-2 transition-colors duration-150 hover:bg-[#F8FAFC] active:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#12263D] dark:border-[#24395A] dark:bg-[#13223A] dark:hover:bg-[#182B47] dark:active:bg-[#1E3352] dark:focus-visible:outline-[#F4C542]"
+                  >
+                    <AuthorAvatar author={author} />
 
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block text-[17px] font-semibold leading-[1.3] text-[#12263D] dark:text-[#F1F5F9]">
-                      {author.name}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-1 block text-[14.5px] font-semibold leading-[1.25] text-[#12263D] sm:text-[15px] dark:text-[#F1F5F9]">
+                        {author.name}
+                      </span>
+                      {(author.categoryLabel || showCount) && (
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] font-normal leading-[1.25] text-[#64748B] sm:text-[12px] dark:text-[#94A3B8]">
+                          {author.categoryLabel && (
+                            <span className="truncate">{author.categoryLabel}</span>
+                          )}
+                          {author.categoryLabel && showCount && (
+                            <span aria-hidden="true">·</span>
+                          )}
+                          {showCount && (
+                            <span className="whitespace-nowrap tabular-nums">
+                              {toBengaliNumber(author.bookCount)}টি বই
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </span>
-                    {author.categoryLabel && (
-                      <span className="mt-0.5 block truncate text-[13px] font-normal leading-[1.3] text-[#64748B] dark:text-[#94A3B8]">
-                        {author.categoryLabel}
-                      </span>
-                    )}
-                    {!loadError && author.bookCount > 0 && (
-                      <span className="mt-0.5 block text-[12px] font-normal leading-[1.3] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                        {toBengaliNumber(author.bookCount)}টি বই
-                      </span>
-                    )}
-                  </span>
 
-                  <ChevronRight
-                    className="h-[18px] w-[18px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            ))}
+                    <ChevronRight
+                      className="h-[16px] w-[16px] shrink-0 text-[#64748B] dark:text-[#94A3B8]"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

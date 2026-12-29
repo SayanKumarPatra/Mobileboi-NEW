@@ -1,6 +1,6 @@
 import { BookOpen, CircleAlert, CircleCheck, RefreshCw, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
@@ -41,6 +41,8 @@ function makeQueryCacheKey(
 
 export function AllBooks() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const initialQuery = searchParams.get('q') ?? '';
@@ -85,6 +87,24 @@ export function AllBooks() {
       { activeOnly: true }
     );
   }, []);
+
+  // Always start at the very top (scrollY = 0) when opening via "সব দেখুন", category, or filter links
+  useLayoutEffect(() => {
+    if (navigationType === 'POP') return;
+    try {
+      sessionStorage.removeItem(ALLBOOKS_SCROLL_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    const resetToTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetToTop();
+    const raf = window.requestAnimationFrame(resetToTop);
+    return () => window.cancelAnimationFrame(raf);
+  }, [location.key, searchParams, navigationType]);
 
   // Save scroll position on unmount so Back navigation returns cleanly to the same row
   useEffect(() => {
@@ -176,17 +196,19 @@ export function AllBooks() {
       if (Date.now() - cached.cachedAt > ALLBOOKS_CACHE_TTL_MS) {
         void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false, true);
       }
-      try {
-        const savedY = sessionStorage.getItem(ALLBOOKS_SCROLL_KEY);
-        if (savedY !== null) {
-          sessionStorage.removeItem(ALLBOOKS_SCROLL_KEY);
-          const y = Number(savedY);
-          if (Number.isFinite(y) && y > 0) {
-            window.requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'auto' }));
+      if (navigationType === 'POP') {
+        try {
+          const savedY = sessionStorage.getItem(ALLBOOKS_SCROLL_KEY);
+          if (savedY !== null) {
+            sessionStorage.removeItem(ALLBOOKS_SCROLL_KEY);
+            const y = Number(savedY);
+            if (Number.isFinite(y) && y > 0) {
+              window.requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'auto' }));
+            }
           }
+        } catch {
+          // ignore storage errors
         }
-      } catch {
-        // ignore storage errors
       }
     } else {
       void fetchBooksPage(qParam, catParam, authorParam, authorIdParam, sParam, 1, false);
@@ -195,7 +217,7 @@ export function AllBooks() {
     if (searchParams.get('search') === '1') {
       window.setTimeout(() => searchInputRef.current?.focus(), 60);
     }
-  }, [searchParams, fetchBooksPage]);
+  }, [searchParams, fetchBooksPage, navigationType]);
 
   const applyParams = (
     q: string,

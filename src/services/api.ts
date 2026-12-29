@@ -38,7 +38,15 @@ import {
   RTDB_PDF_POINTER_PREFIX,
 } from '../utils/mediaUpload.ts';
 import { bookMatchesAuthor } from '../utils/authors.ts';
-import { classifyBookCategory, getSubjectCategoryById } from '../utils/categories.ts';
+import {
+  bookBelongsToCategory,
+  deduplicateCategoryIds,
+  generateUniqueCategoryId,
+  makeCategorySlug,
+  normalizeCategoryName,
+  resolveCategoryByIdOrSlug,
+  STARTER_CATEGORY_TEMPLATES,
+} from '../utils/categories.ts';
 import { getHonestProgressPercent, getPagesReadCount } from '../utils/readingProgress.ts';
 import { recordBookDownload } from './analytics.ts';
 import type {
@@ -53,6 +61,7 @@ import type {
   Book,
   BookChapter,
   BooksListResponse,
+  Category,
   DownloadRecord,
   HomeDataResponse,
   HomepageSectionConfig,
@@ -235,6 +244,15 @@ function normalizeBook(key: string, data: Record<string, unknown>): Book {
     ...(typeof data.category === 'string' && data.category.trim()
       ? { category: data.category.trim() }
       : {}),
+    ...(() => {
+      const rawIds = Array.isArray(data.categoryIds)
+        ? data.categoryIds
+        : data.categoryIds && typeof data.categoryIds === 'object'
+          ? Object.values(data.categoryIds as Record<string, unknown>)
+          : [];
+      const ids = deduplicateCategoryIds(rawIds);
+      return ids.length > 0 ? { categoryIds: ids } : {};
+    })(),
     coverKey: typeof data.coverKey === 'string' ? data.coverKey : coverUrl,
     coverUrl,
     pdfKey: typeof data.pdfKey === 'string' ? data.pdfKey : pdfUrl,
@@ -277,6 +295,37 @@ function normalizeNotification(key: string, data: Record<string, unknown>): AppN
     createdAt: toIsoString(data.createdAt),
     active: data.active !== false,
   };
+}
+
+function normalizeCategory(key: string, data: Record<string, unknown>, fallbackIdx = 0): Category {
+  const id = typeof data.id === 'string' && data.id.trim() ? data.id.trim() : key;
+  const name = typeof data.name === 'string' ? data.name.trim() : key;
+  const slug =
+    typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : makeCategorySlug(name || key);
+  const icon = typeof data.icon === 'string' && data.icon.trim() ? data.icon.trim() : 'book';
+  const imageUrl = typeof data.imageUrl === 'string' ? data.imageUrl.trim() : '';
+  const color = typeof data.color === 'string' && data.color.trim() ? data.color.trim() : '#102447';
+  return {
+    id,
+    name,
+    slug,
+    icon,
+    ...(imageUrl ? { imageUrl } : {}),
+    color,
+    orderIndex:
+      typeof data.orderIndex === 'number' && Number.isFinite(data.orderIndex)
+        ? Math.max(0, Math.floor(data.orderIndex))
+        : fallbackIdx,
+    active: data.active !== false,
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+function sortCategories(list: Category[]): Category[] {
+  return [...list].sort(
+    (a, b) => a.orderIndex - b.orderIndex || a.name.localeCompare(b.name, 'bn')
+  );
 }
 
 async function ensureUserDocument(fbUser: FirebaseUser, displayName?: string): Promise<ReaderUser> {
@@ -380,6 +429,9 @@ let pendingNotificationsFetch: Promise<AppNotification[]> | null = null;
 let cachedPublishedBooks: { data: Book[]; expiresAt: number } | null = null;
 let pendingPublishedBooksFetch: Promise<Book[]> | null = null;
 
+let cachedCategories: { data: Category[]; expiresAt: number } | null = null;
+let pendingCategoriesFetch: Promise<Category[]> | null = null;
+
 let cachedBanners: { data: BannerItem[]; expiresAt: number } | null = null;
 let cachedSections: { data: HomepageSectionConfig[]; expiresAt: number } | null = null;
 let cachedAds: { data: AdSlotConfig; expiresAt: number } | null = null;
@@ -403,6 +455,7 @@ function setPdfPointerCache(key: string, entry: { dataUrl: string; sizeBytes?: n
 
 function buildHomeDataFromSlices(params: {
   publishedBooks: Book[];
+  categories: Category[];
   banners: BannerItem[];
   sections: HomepageSectionConfig[];
   ads: AdSlotConfig;
@@ -426,6 +479,7 @@ function buildHomeDataFromSlices(params: {
 
   return {
     banners: params.banners,
+    categories: params.categories.filter((c) => c.active),
     popularBooks,
     newBooks,
     featuredBooks,
@@ -443,6 +497,14 @@ function invalidateHomeSnapshot(): void {
 
 export function getCachedPublishedBooks(): Book[] | null {
   return cachedPublishedBooks ? cachedPublishedBooks.data : null;
+}
+
+export function getCachedCategories(): Category[] | null {
+  return cachedCategories ? cachedCategories.data : null;
+}
+
+export function getCachedActiveCategories(): Category[] | null {
+  return cachedCategories ? cachedCategories.data.filter((c) => c.active) : null;
 }
 
 export function getCachedHomeData(): HomeDataResponse | null {
@@ -603,6 +665,37 @@ async function fetchPublishedBooksList(): Promise<{ books: Book[]; error: string
   }
 }
 
+export async function fetchPublicCategories(options: { activeOnly?: boolean } = {}): Promise<Category[]> {
+  const activeOnly = options.activeOnly !== false;
+  if (cachedCategories && Date.now() < cachedCategories.expiresAt) {
+    return activeOnly ? cachedCategories.data.filter((c) => c.active) : cachedCategories.data;
+  }
+  if (pendingCategoriesFetch) {
+    const list = await pendingCategoriesFetch;
+    return activeOnly ? list.filter((c) => c.active) : list;
+  }
+
+  pendingCategoriesFetch = (async () => {
+    try {
+      const snap = await get(ref(rtdb, 'categories'));
+      const items = snap.exists()
+        ? sortCategories(
+            toEntries(snap.val()).map(([k, v], i) => normalizeCategory(k, v, i))
+          )
+        : [];
+      cachedCategories = { data: items, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      return items;
+    } catch {
+      return cachedCategories?.data ?? [];
+    } finally {
+      pendingCategoriesFetch = null;
+    }
+  })();
+
+  const all = await pendingCategoriesFetch;
+  return activeOnly ? all.filter((c) => c.active) : all;
+}
+
 export async function fetchHomeData(): Promise<HomeDataResponse> {
   if (cachedHomeData && Date.now() < cachedHomeData.expiresAt) {
     return cachedHomeData.data;
@@ -612,8 +705,9 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
   pendingHomeDataFetch = (async () => {
     let bannersError = '';
 
-    const [booksRes, bannersSnap, sectionsSnap, adsConfig, notifList] = await Promise.all([
+    const [booksRes, categoriesList, bannersSnap, sectionsSnap, adsConfig, notifList] = await Promise.all([
       fetchPublishedBooksList(),
+      fetchPublicCategories({ activeOnly: false }),
       cachedBanners && Date.now() < cachedBanners.expiresAt
         ? Promise.resolve(null)
         : get(query(ref(rtdb, 'banners'), orderByChild('active'), equalTo(true))).catch((err) => {
@@ -654,6 +748,7 @@ export async function fetchHomeData(): Promise<HomeDataResponse> {
 
     const data = buildHomeDataFromSlices({
       publishedBooks,
+      categories: categoriesList,
       banners,
       sections,
       ads: adsConfig,
@@ -768,6 +863,86 @@ export function subscribePublishedBooks(
   };
 }
 
+type CategoriesListener = {
+  onUpdate: (categories: Category[]) => void;
+  onError?: (message: string) => void;
+  activeOnly: boolean;
+};
+const categoriesListeners = new Set<CategoriesListener>();
+let categoriesUnsub: (() => void) | null = null;
+let categoriesTeardownTimer: number | null = null;
+
+function ensureCategoriesSingleton(): void {
+  if (categoriesTeardownTimer !== null) {
+    window.clearTimeout(categoriesTeardownTimer);
+    categoriesTeardownTimer = null;
+  }
+  if (categoriesUnsub) return;
+
+  categoriesUnsub = onValue(
+    ref(rtdb, 'categories'),
+    (snap) => {
+      const items = snap.exists()
+        ? sortCategories(
+            toEntries(snap.val()).map(([k, v], i) => normalizeCategory(k, v, i))
+          )
+        : [];
+      cachedCategories = { data: items, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+      for (const listener of categoriesListeners) {
+        listener.onUpdate(listener.activeOnly ? items.filter((c) => c.active) : items);
+      }
+      if (homeListeners.size > 0) {
+        homeSettled.add('categories');
+        emitHomeSingleton();
+      }
+    },
+    (err) => {
+      const message = getFriendlyDbError(err, 'বিভাগের তালিকা লোড করা যায়নি।');
+      for (const listener of categoriesListeners) {
+        listener.onError?.(message);
+      }
+      if (homeListeners.size > 0) {
+        homeSettled.add('categories');
+        emitHomeSingleton();
+      }
+    }
+  );
+}
+
+function releaseCategoriesSingletonSoon(): void {
+  if (categoriesListeners.size > 0 || homeListeners.size > 0) return;
+  if (categoriesTeardownTimer !== null) window.clearTimeout(categoriesTeardownTimer);
+  categoriesTeardownTimer = window.setTimeout(() => {
+    categoriesTeardownTimer = null;
+    if (categoriesListeners.size === 0 && homeListeners.size === 0 && categoriesUnsub) {
+      categoriesUnsub();
+      categoriesUnsub = null;
+    }
+  }, LISTENER_GRACE_MS);
+}
+
+/**
+ * Shared singleton RTDB subscription for dynamic categories.
+ * Reuses one live listener across Home, Categories, Explore, Authors, and Admin.
+ */
+export function subscribeCategories(
+  onUpdate: (categories: Category[]) => void,
+  options: { activeOnly?: boolean; onError?: (message: string) => void } = {}
+): () => void {
+  const activeOnly = options.activeOnly !== false;
+  if (cachedCategories) {
+    onUpdate(activeOnly ? cachedCategories.data.filter((c) => c.active) : cachedCategories.data);
+  }
+  const entry: CategoriesListener = { onUpdate, onError: options.onError, activeOnly };
+  categoriesListeners.add(entry);
+  ensureCategoriesSingleton();
+
+  return () => {
+    categoriesListeners.delete(entry);
+    releaseCategoriesSingletonSoon();
+  };
+}
+
 const homeListeners = new Set<(data: HomeDataResponse) => void>();
 const homeSettled = new Set<string>();
 let homeExtraUnsubs: Array<() => void> = [];
@@ -786,6 +961,7 @@ function emitHomeSingleton(): void {
 
   const snapshot = buildHomeDataFromSlices({
     publishedBooks: cachedPublishedBooks?.data ?? [],
+    categories: cachedCategories?.data ?? [],
     banners: cachedBanners?.data ?? [],
     sections: cachedSections?.data ?? DEFAULT_HOMEPAGE_SECTIONS,
     ads: cachedAds?.data ?? DEFAULT_ADS_CONFIG,
@@ -808,6 +984,7 @@ function ensureHomeSingleton(): void {
     homeTeardownTimer = null;
   }
   ensureBooksSingleton();
+  ensureCategoriesSingleton();
   if (homeExtraUnsubs.length > 0) return;
 
   const unsubBanners = onValue(
@@ -888,6 +1065,7 @@ function releaseHomeSingletonSoon(): void {
       for (const unsub of homeExtraUnsubs) unsub();
       homeExtraUnsubs = [];
       releaseBooksSingletonSoon();
+      releaseCategoriesSingletonSoon();
     }
   }, LISTENER_GRACE_MS);
 }
@@ -925,24 +1103,31 @@ export async function fetchPublicBooks(params: {
   const search = (params.q ?? '').trim().toLowerCase();
   const authorName = (params.author ?? '').trim();
   const authorId = (params.authorId ?? '').trim() || undefined;
-  const categoryDef = getSubjectCategoryById(params.category);
+  const rawCategory = (params.category ?? '').trim();
   const sort = params.sort ?? 'latest';
 
-  let items: Book[];
-  if (cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt) {
-    items = [...cachedPublishedBooks.data];
-  } else {
-    const res = await fetchPublishedBooksList();
-    if (res.error && res.books.length === 0) {
-      throw new Error(res.error);
-    }
-    items = [...res.books];
+  const [booksRes, allCategories] = await Promise.all([
+    cachedPublishedBooks && Date.now() < cachedPublishedBooks.expiresAt
+      ? Promise.resolve({ books: cachedPublishedBooks.data, error: '' })
+      : fetchPublishedBooksList(),
+    rawCategory ? fetchPublicCategories({ activeOnly: false }) : Promise.resolve<Category[]>([]),
+  ]);
+
+  if (booksRes.error && booksRes.books.length === 0) {
+    throw new Error(booksRes.error);
   }
+  let items = [...booksRes.books];
 
   if (params.featured) items = items.filter((b) => b.isFeatured);
   if (params.popular) items = items.filter((b) => b.isPopular || b.isFeatured);
-  if (categoryDef) {
-    items = items.filter((b) => classifyBookCategory(b) === categoryDef.id);
+  if (rawCategory) {
+    const targetCategory = resolveCategoryByIdOrSlug(allCategories, rawCategory);
+    if (!targetCategory || !targetCategory.active) {
+      // Inactive or deleted categories must never display books to readers
+      items = [];
+    } else {
+      items = items.filter((b) => bookBelongsToCategory(b, targetCategory.id, allCategories));
+    }
   }
   if (authorName || authorId) {
     items = items.filter((b) => bookMatchesAuthor(b, authorName, authorId));
@@ -1659,6 +1844,7 @@ export interface BookInputPayload {
   authorBio?: string;
   description?: string;
   copyrightNote?: string;
+  categoryIds?: string[];
   pageCount?: number | null;
   fileSizeBytes?: number;
   coverUrl: string;
@@ -1734,6 +1920,12 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     updatedAt: serverTimestamp(),
   };
 
+  const cleanCategoryIds = deduplicateCategoryIds(payload.categoryIds);
+  if (cleanCategoryIds.length > 0) {
+    docData.categoryIds = cleanCategoryIds;
+    docData.category = cleanCategoryIds[0];
+  }
+
   if (storedFileSizeBytes && storedFileSizeBytes > 0) {
     docData.fileSizeBytes = storedFileSizeBytes;
   }
@@ -1783,6 +1975,11 @@ export async function updateBookInFirestore(
   if (payload.isPopular !== undefined) updates.isPopular = payload.isPopular;
   if (payload.chapters !== undefined)
     updates.chapters = payload.chapters.filter((c) => c.title.trim()).slice(0, 100);
+  if (payload.categoryIds !== undefined) {
+    const cleanCategoryIds = deduplicateCategoryIds(payload.categoryIds);
+    updates.categoryIds = cleanCategoryIds.length > 0 ? cleanCategoryIds : null;
+    updates.category = cleanCategoryIds.length > 0 ? cleanCategoryIds[0] : null;
+  }
 
   if (payload.coverUrl !== undefined && payload.coverUrl.trim()) {
     if (!isValidImageSource(payload.coverUrl)) {
@@ -1866,6 +2063,277 @@ export async function deleteBook(id: number): Promise<void> {
   } catch (err) {
     handleDatabaseError(err, OperationType.DELETE, `books/${found.key}`);
   }
+}
+
+// ---------------- Admin Categories (Dynamic Database Management) ----------------
+
+export interface CategoryInputPayload {
+  name: string;
+  icon?: string;
+  imageUrl?: string;
+  color?: string;
+  orderIndex?: number;
+  active?: boolean;
+}
+
+function invalidateCategoryCaches(): void {
+  cachedCategories = null;
+  invalidateHomeSnapshot();
+}
+
+export async function fetchAdminCategories(): Promise<Category[]> {
+  try {
+    const snap = await get(ref(rtdb, 'categories'));
+    if (!snap.exists()) return [];
+    const items = sortCategories(
+      toEntries(snap.val()).map(([k, v], i) => normalizeCategory(k, v, i))
+    );
+    cachedCategories = { data: items, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS };
+    return items;
+  } catch (err) {
+    handleDatabaseError(err, OperationType.LIST, 'categories');
+  }
+}
+
+export async function createCategory(payload: CategoryInputPayload): Promise<Category> {
+  const cleanName = payload.name.trim().slice(0, 80);
+  if (!cleanName) {
+    throw new Error('বিভাগের নাম আবশ্যক।');
+  }
+  const cleanImage = (payload.imageUrl ?? '').trim();
+  if (cleanImage && !isValidImageSource(cleanImage)) {
+    throw new Error('বৈধ ছবি আপলোড করুন অথবা https:// দিয়ে শুরু হওয়া ছবির লিংক দিন।');
+  }
+
+  const existing = await fetchAdminCategories();
+  const normalizedName = normalizeCategoryName(cleanName);
+  if (existing.some((c) => normalizeCategoryName(c.name) === normalizedName)) {
+    throw new Error(`“${cleanName}” নামে একটি বিভাগ ইতিমধ্যেই রয়েছে।`);
+  }
+
+  const existingIds = new Set(existing.map((c) => c.id));
+  const id = sanitizeKey(generateUniqueCategoryId(cleanName, existingIds));
+  const slug = id;
+  const maxOrder = existing.reduce((max, c) => Math.max(max, c.orderIndex), -1);
+  const orderIndex =
+    typeof payload.orderIndex === 'number' && Number.isFinite(payload.orderIndex)
+      ? Math.max(0, Math.floor(payload.orderIndex))
+      : maxOrder + 1;
+
+  const nowIso = new Date().toISOString();
+  const record: Record<string, unknown> = {
+    id,
+    name: cleanName,
+    slug,
+    icon: (payload.icon ?? 'book').trim().slice(0, 40) || 'book',
+    color: (payload.color ?? '#102447').trim().slice(0, 20) || '#102447',
+    orderIndex,
+    active: payload.active !== false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (cleanImage) {
+    record.imageUrl = cleanImage;
+  }
+
+  try {
+    await set(ref(rtdb, `categories/${id}`), record);
+    invalidateCategoryCaches();
+    return {
+      id,
+      name: cleanName,
+      slug,
+      icon: String(record.icon),
+      ...(cleanImage ? { imageUrl: cleanImage } : {}),
+      color: String(record.color),
+      orderIndex,
+      active: Boolean(record.active),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  } catch (err) {
+    handleDatabaseError(err, OperationType.CREATE, `categories/${id}`);
+  }
+}
+
+export async function updateCategory(
+  id: string,
+  payload: Partial<CategoryInputPayload>
+): Promise<Category> {
+  const safeId = sanitizeKey(id.trim());
+  if (!safeId) throw new Error('বিভাগের আইডি সঠিক নয়।');
+
+  const existing = await fetchAdminCategories();
+  const current = existing.find((c) => c.id === safeId);
+  if (!current) {
+    throw new Error('বিভাগটি ডাটাবেসে পাওয়া যায়নি।');
+  }
+
+  const updates: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (payload.name !== undefined) {
+    const cleanName = payload.name.trim().slice(0, 80);
+    if (!cleanName) throw new Error('বিভাগের নাম খালি রাখা যাবে না।');
+    const normalizedName = normalizeCategoryName(cleanName);
+    const duplicate = existing.find(
+      (c) => c.id !== safeId && normalizeCategoryName(c.name) === normalizedName
+    );
+    if (duplicate) {
+      throw new Error(`“${cleanName}” নামে অন্য একটি বিভাগ ইতিমধ্যেই রয়েছে।`);
+    }
+    updates.name = cleanName;
+  }
+
+  if (payload.icon !== undefined) {
+    updates.icon = payload.icon.trim().slice(0, 40) || 'book';
+  }
+  if (payload.color !== undefined) {
+    updates.color = payload.color.trim().slice(0, 20) || '#102447';
+  }
+  if (payload.imageUrl !== undefined) {
+    const cleanImg = payload.imageUrl.trim();
+    if (cleanImg && !isValidImageSource(cleanImg)) {
+      throw new Error('বৈধ ছবি আপলোড করুন অথবা https:// দিয়ে শুরু হওয়া ছবির লিংক দিন।');
+    }
+    updates.imageUrl = cleanImg || null;
+  }
+  if (payload.orderIndex !== undefined && Number.isFinite(payload.orderIndex)) {
+    updates.orderIndex = Math.max(0, Math.floor(payload.orderIndex));
+  }
+  if (payload.active !== undefined) {
+    updates.active = Boolean(payload.active);
+  }
+
+  try {
+    await update(ref(rtdb, `categories/${safeId}`), updates);
+    invalidateCategoryCaches();
+    const fresh = await get(ref(rtdb, `categories/${safeId}`));
+    return normalizeCategory(
+      safeId,
+      (fresh.val() as Record<string, unknown>) || { ...current, ...updates }
+    );
+  } catch (err) {
+    handleDatabaseError(err, OperationType.UPDATE, `categories/${safeId}`);
+  }
+}
+
+export async function toggleCategoryActive(id: string, active: boolean): Promise<Category> {
+  return updateCategory(id, { active });
+}
+
+export async function reorderCategories(orderedIds: string[]): Promise<void> {
+  const multiUpdate: Record<string, unknown> = {};
+  orderedIds.forEach((id, idx) => {
+    const safeId = sanitizeKey(id.trim());
+    if (!safeId) return;
+    multiUpdate[`categories/${safeId}/orderIndex`] = idx;
+    multiUpdate[`categories/${safeId}/updatedAt`] = serverTimestamp();
+  });
+  if (Object.keys(multiUpdate).length === 0) return;
+  try {
+    await update(ref(rtdb), multiUpdate);
+    invalidateCategoryCaches();
+  } catch (err) {
+    handleDatabaseError(err, OperationType.UPDATE, 'categories');
+  }
+}
+
+/**
+ * Safely deletes a category WITHOUT ever deleting any books or bookFiles.
+ * Strips the deleted category ID from affected books' `categoryIds` (and matching legacy `category`).
+ */
+export async function deleteCategory(id: string): Promise<{ updatedBooksCount: number }> {
+  const safeId = sanitizeKey(id.trim());
+  if (!safeId) throw new Error('বিভাগের আইডি সঠিক নয়।');
+
+  let updatedBooksCount = 0;
+  try {
+    // 1. Delete the category node itself
+    await remove(ref(rtdb, `categories/${safeId}`));
+
+    // 2. Cleanly detach this category ID from books (NEVER deleting any book or bookFile)
+    const booksSnap = await get(ref(rtdb, 'books')).catch(() => null);
+    if (booksSnap?.exists()) {
+      const patch: Record<string, unknown> = {};
+      for (const [bookKey, rawBook] of toEntries(booksSnap.val())) {
+        const rawIds = Array.isArray(rawBook.categoryIds)
+          ? rawBook.categoryIds
+          : rawBook.categoryIds && typeof rawBook.categoryIds === 'object'
+            ? Object.values(rawBook.categoryIds as Record<string, unknown>)
+            : [];
+        const currentIds = deduplicateCategoryIds(rawIds);
+        const hadInArray = currentIds.includes(safeId);
+        const legacyMatches =
+          typeof rawBook.category === 'string' && rawBook.category.trim() === safeId;
+
+        if (hadInArray || legacyMatches) {
+          const nextIds = currentIds.filter((cid) => cid !== safeId);
+          patch[`books/${bookKey}/categoryIds`] = nextIds.length > 0 ? nextIds : null;
+          if (legacyMatches) {
+            patch[`books/${bookKey}/category`] = nextIds.length > 0 ? nextIds[0] : null;
+          }
+          patch[`books/${bookKey}/updatedAt`] = serverTimestamp();
+          updatedBooksCount += 1;
+        }
+      }
+      if (Object.keys(patch).length > 0) {
+        await update(ref(rtdb), patch);
+        cachedPublishedBooks = null;
+      }
+    }
+
+    invalidateCategoryCaches();
+    return { updatedBooksCount };
+  } catch (err) {
+    handleDatabaseError(err, OperationType.DELETE, `categories/${safeId}`);
+  }
+}
+
+/**
+ * Optional one-click non-destructive starter import for Admin Panel when starting fresh.
+ * Skips any category whose normalized name or ID already exists.
+ */
+export async function importStarterCategories(): Promise<{ added: number; categories: Category[] }> {
+  const existing = await fetchAdminCategories();
+  const existingNames = new Set(existing.map((c) => normalizeCategoryName(c.name)));
+  const existingIds = new Set(existing.map((c) => c.id));
+  let nextOrder = existing.reduce((max, c) => Math.max(max, c.orderIndex), -1) + 1;
+
+  const multiUpdate: Record<string, unknown> = {};
+  let added = 0;
+
+  for (const tpl of STARTER_CATEGORY_TEMPLATES) {
+    if (existingNames.has(normalizeCategoryName(tpl.name)) || existingIds.has(tpl.id)) {
+      continue;
+    }
+    multiUpdate[`categories/${tpl.id}`] = {
+      id: tpl.id,
+      name: tpl.name,
+      slug: tpl.slug,
+      icon: tpl.icon,
+      color: tpl.color,
+      orderIndex: nextOrder,
+      active: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    nextOrder += 1;
+    added += 1;
+  }
+
+  if (added > 0) {
+    try {
+      await update(ref(rtdb), multiUpdate);
+      invalidateCategoryCaches();
+    } catch (err) {
+      handleDatabaseError(err, OperationType.WRITE, 'categories');
+    }
+  }
+
+  const fresh = await fetchAdminCategories();
+  return { added, categories: fresh };
 }
 
 // ---------------- Admin Homepage & Banners ----------------

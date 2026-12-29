@@ -1,15 +1,10 @@
 import {
   ArrowRight,
-  BarChart3,
   BookOpen,
   BookPlus,
   CircleAlert,
   Clock,
-  Code2,
-  GraduationCap,
-  Layers,
   LayoutGrid,
-  MoreHorizontal,
   RefreshCw,
   TrendingUp,
 } from 'lucide-react';
@@ -21,7 +16,12 @@ import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchHomeData, getCachedHomeData, subscribeHomeData } from '../services/api.ts';
-import type { Book, HomeDataResponse } from '../types/index.ts';
+import type { Book, Category, HomeDataResponse } from '../types/index.ts';
+import {
+  getCategorySoftBg,
+  normalizeCategoryColor,
+  renderCategoryIcon,
+} from '../utils/categoryIcons.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
 import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
@@ -30,96 +30,6 @@ function hasValidCreatedAt(book: Book): boolean {
   const ts = new Date(book.createdAt).getTime();
   return Number.isFinite(ts) && ts > 0;
 }
-
-/** Crisp SVG Monitor-with-Code icon matching the Web Development card in reference */
-function MonitorCodeIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="2.5" y="3.5" width="19" height="13" rx="2.2" />
-      <path d="M8.5 20.5h7" />
-      <path d="M12 16.5v4" />
-      <path d="M10.1 8.1L8.3 10l1.8 1.9" />
-      <path d="M13.9 8.1L15.7 10l-1.8 1.9" />
-    </svg>
-  );
-}
-
-interface SubjectCategoryShortcut {
-  id: string;
-  label: string;
-  to: string;
-  cardBgClass: string;
-  iconBgClass: string;
-  iconColorClass: string;
-  renderIcon: (cls: string) => React.ReactNode;
-}
-
-// Exact 6 UI shortcut cards per user specification (uses real search filter or /explore; no fake DB data)
-const SUBJECT_CATEGORIES: SubjectCategoryShortcut[] = [
-  {
-    id: 'programming',
-    label: 'প্রোগ্রামিং',
-    to: '/explore?category=programming',
-    cardBgClass: 'bg-[#FAF9FD] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#F1E8FF] dark:bg-[#7C3AED]/20',
-    iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
-    renderIcon: (cls) => <Code2 className={cls} strokeWidth={2.1} />,
-  },
-  {
-    id: 'web-development',
-    label: 'ওয়েব ডেভেলপমেন্ট',
-    to: '/explore?category=web-development',
-    cardBgClass: 'bg-[#F8FCFD] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#E0F7FA] dark:bg-[#0891B2]/20',
-    iconColorClass: 'text-[#0891B2] dark:text-[#67E8F9]',
-    renderIcon: (cls) => <MonitorCodeIcon className={cls} />,
-  },
-  {
-    id: 'data-science',
-    label: 'ডেটা সায়েন্স',
-    to: '/explore?category=data-science',
-    cardBgClass: 'bg-[#FAF8FF] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#F0E7FF] dark:bg-[#7C3AED]/20',
-    iconColorClass: 'text-[#7C3AED] dark:text-[#C4B5FD]',
-    renderIcon: (cls) => <BarChart3 className={cls} strokeWidth={2.1} />,
-  },
-  {
-    id: 'it-software',
-    label: 'আইটি ও সফটওয়্যার',
-    to: '/explore?category=it-software',
-    cardBgClass: 'bg-[#FCF9FF] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#F3E8FF] dark:bg-[#9333EA]/20',
-    iconColorClass: 'text-[#9333EA] dark:text-[#D8B4FE]',
-    renderIcon: (cls) => <Layers className={cls} strokeWidth={2} />,
-  },
-  {
-    id: 'education-career',
-    label: 'শিক্ষা ও ক্যারিয়ার',
-    to: '/explore?category=education-career',
-    cardBgClass: 'bg-[#F7FCFA] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#DCFCE7] dark:bg-[#059669]/20',
-    iconColorClass: 'text-[#059669] dark:text-[#6EE7B7]',
-    renderIcon: (cls) => <GraduationCap className={cls} strokeWidth={2} />,
-  },
-  {
-    id: 'others',
-    label: 'অন্যান্য বিষয়',
-    to: '/explore?category=others',
-    cardBgClass: 'bg-[#FFF9FC] dark:bg-[#13223A]',
-    iconBgClass: 'bg-[#FCE7F3] dark:bg-[#EC4899]/20',
-    iconColorClass: 'text-[#EC4899] dark:text-[#F9A8D4]',
-    renderIcon: (cls) => <MoreHorizontal className={cls} strokeWidth={2.4} />,
-  },
-];
 
 const HOME_SCROLL_STORAGE_KEY = 'mobileboi_home_scroll_y';
 
@@ -526,39 +436,65 @@ export function Home() {
               </div>
             </section>
 
-            {/* Subject-wise Books — Exact 6 Category Shortcuts (3×2 mobile grid) */}
-            <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-16">
-              <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-[14px]">
-                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">বিষয়ভিত্তিক বই</h2>
-                <button
-                  type="button"
-                  onClick={navigateToCategories}
-                  className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
-                >
-                  <span>সব দেখুন</span>
-                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 lg:grid-cols-6">
-                {SUBJECT_CATEGORIES.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    to={cat.to}
-                    className={`group flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] border border-[#DCE3ED] px-1.5 py-1.5 text-center transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.07)] active:scale-[0.97] min-[375px]:flex-row min-[375px]:justify-start min-[375px]:text-left sm:min-h-[60px] sm:gap-2.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] ${cat.cardBgClass}`}
-                  >
-                    <span
-                      className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[8px] transition-transform duration-150 group-hover:scale-105 sm:h-[36px] sm:w-[36px] sm:rounded-[10px] ${cat.iconBgClass} ${cat.iconColorClass}`}
+            {/* Subject-wise Books — Dynamic Active Categories from Database */}
+            {(() => {
+              const liveCategories: Category[] = (homeData?.categories ?? [])
+                .filter((cat) => cat.active)
+                .slice(0, 6);
+              if (liveCategories.length === 0) return null;
+              return (
+                <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-16">
+                  <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-[14px]">
+                    <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">বিষয়ভিত্তিক বই</h2>
+                    <button
+                      type="button"
+                      onClick={navigateToCategories}
+                      className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                     >
-                      {cat.renderIcon('h-[15px] w-[15px] sm:h-[22px] sm:w-[22px]')}
-                    </span>
-                    <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] font-semibold leading-[1.22] text-[#101828] sm:text-[13px] sm:leading-[1.3] dark:text-[#F1F5F9]">
-                      {cat.label}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
+                      <span>সব দেখুন</span>
+                      <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 lg:grid-cols-6">
+                    {liveCategories.map((cat) => {
+                      const safeColor = normalizeCategoryColor(cat.color);
+                      return (
+                        <Link
+                          key={cat.id}
+                          to={`/explore?category=${encodeURIComponent(cat.slug || cat.id)}`}
+                          className="group flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] border border-[#DCE3ED] bg-[#FFFFFF] px-1.5 py-1.5 text-center transition-all duration-150 ease-in-out hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(17,36,64,0.07)] active:scale-[0.97] min-[375px]:flex-row min-[375px]:justify-start min-[375px]:text-left sm:min-h-[60px] sm:gap-2.5 sm:rounded-[14px] sm:p-2.5 dark:border-[#24395A] dark:bg-[#13223A]"
+                        >
+                          <span
+                            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] transition-transform duration-150 group-hover:scale-105 sm:h-[36px] sm:w-[36px] sm:rounded-[10px]"
+                            style={{
+                              backgroundColor: getCategorySoftBg(safeColor, 0.14),
+                              color: safeColor,
+                            }}
+                          >
+                            {cat.imageUrl ? (
+                              <img
+                                src={cat.imageUrl}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              renderCategoryIcon(cat.icon, 'h-[15px] w-[15px] sm:h-[22px] sm:w-[22px]')
+                            )}
+                          </span>
+                          <span className="line-clamp-2 min-w-0 flex-1 text-[10.5px] font-semibold leading-[1.22] text-[#101828] sm:text-[13px] sm:leading-[1.3] dark:text-[#F1F5F9]">
+                            {cat.name}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
 
             {/* Offline Reading standalone image banner slot — awaiting user-supplied image asset */}
           </div>

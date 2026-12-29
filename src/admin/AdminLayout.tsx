@@ -2,6 +2,7 @@ import {
   Bell,
   BookCopy,
   ExternalLink,
+  FolderKanban,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -23,6 +24,7 @@ const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
   { to: '/admin/books', label: 'বই পরিচালনা', icon: BookCopy },
   { to: '/admin/books/add', label: 'নতুন বই যোগ', icon: PlusCircle },
+  { to: '/admin/categories', label: 'বিভাগ পরিচালনা', icon: FolderKanban },
   { to: '/admin/homepage', label: 'হোমপেজ ও ব্যানার', icon: ImageIcon },
   { to: '/admin/users', label: 'ইউজার পরিচালনা', icon: Users },
   { to: '/admin/ads', label: 'বিজ্ঞাপন নিয়ন্ত্রণ', icon: Megaphone },
@@ -63,6 +65,7 @@ const ADMIN_MOBILE_NAV: FloatingNavItem[] = [
     icon: Settings,
     isActive: (pathname) =>
       pathname === '/admin/settings' ||
+      pathname === '/admin/categories' ||
       pathname === '/admin/users' ||
       pathname === '/admin/ads' ||
       pathname === '/admin/notifications',
@@ -183,6 +186,7 @@ export function AdminLayout() {
           {/* Mobile quick section strip */}
           <div className="flex gap-1.5 overflow-x-auto border-t border-white/10 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[
+              { to: '/admin/categories', label: 'বিভাগ' },
               { to: '/admin/users', label: 'ইউজার' },
               { to: '/admin/ads', label: 'বিজ্ঞাপন' },
               { to: '/admin/notifications', label: 'নোটিফিকেশন' },

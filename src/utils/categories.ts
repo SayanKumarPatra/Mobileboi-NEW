@@ -1,452 +1,241 @@
-import type { Book } from '../types/index.ts';
+import type { Book, Category } from '../types/index.ts';
 
-export type SubjectCategoryId =
-  | 'programming'
-  | 'web-development'
-  | 'data-science'
-  | 'it-software'
-  | 'education-career'
-  | 'others';
-
-export interface SubjectCategoryDef {
-  id: SubjectCategoryId;
-  label: string;
-  accentColor: string;
-  iconBgColor: string;
-  darkIconBgColor: string;
-  /** Keywords used when searching categories on the Categories page (Bengali + English). */
-  searchKeywords: string[];
-  /** Keywords used to match explicit book.category values. */
-  explicitAliases: string[];
+/**
+ * Normalizes Bengali Unicode variants (e.g. composed vs decomposed য়/ড়/ঢ়),
+ * trims whitespace, collapses internal spaces, and lowercases for duplicate detection & matching.
+ */
+export function normalizeCategoryName(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(/\u09AF\u09BC/g, '\u09DF') // য + ় -> য়
+    .replace(/\u09A1\u09BC/g, '\u09DC') // ড + ় -> ড়
+    .replace(/\u09A2\u09BC/g, '\u09DD') // ঢ + ় -> ঢ়
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 }
 
-export const SUBJECT_CATEGORY_DEFS: SubjectCategoryDef[] = [
-  {
-    id: 'programming',
-    label: 'প্রোগ্রামিং',
-    accentColor: '#9333EA',
-    iconBgColor: '#F3E8FF',
-    darkIconBgColor: 'rgba(147, 51, 234, 0.2)',
-    searchKeywords: [
-      'প্রোগ্রামিং',
-      'প্রোগ্রাম',
-      'কোডিং',
-      'programming',
-      'coding',
-      'code',
-      'python',
-      'পাইথন',
-      'javascript',
-      'জাভাস্ক্রিপ্ট',
-      'java',
-      'জাভা',
-      'c++',
-      'c language',
-      'লেট আস সি',
-      'algorithm',
-      'অ্যালগরিদম',
-      'data structure',
-    ],
-    explicitAliases: ['programming', 'প্রোগ্রামিং', 'coding', 'কোডিং'],
-  },
-  {
-    id: 'web-development',
-    label: 'ওয়েব ডেভেলপমেন্ট',
-    accentColor: '#0284C7',
-    iconBgColor: '#E0F2FE',
-    darkIconBgColor: 'rgba(2, 132, 199, 0.2)',
-    searchKeywords: [
-      'ওয়েব ডেভেলপমেন্ট',
-      'ওয়েব ডেভেলপমেন্ট',
-      'ওয়েব',
-      'ওয়েব',
-      'web development',
-      'web',
-      'html',
-      'css',
-      'php',
-      'mysql',
-      'react',
-      'node',
-      'frontend',
-      'backend',
-      'website',
-      'ওয়েবসাইট',
-      'ওয়েবসাইট',
-      'পি.এইচ.পি',
-      'মাই এস.কিউ.এল',
-    ],
-    explicitAliases: [
-      'web-development',
-      'web development',
-      'ওয়েব ডেভেলপমেন্ট',
-      'ওয়েব ডেভেলপমেন্ট',
-      'web',
-    ],
-  },
-  {
-    id: 'data-science',
-    label: 'ডেটা সায়েন্স',
-    accentColor: '#7C3AED',
-    iconBgColor: '#EDE9FE',
-    darkIconBgColor: 'rgba(124, 58, 237, 0.2)',
-    searchKeywords: [
-      'ডেটা সায়েন্স',
-      'ডেটা সায়েন্স',
-      'ডেটা',
-      'ডাটা',
-      'data science',
-      'data',
-      'machine learning',
-      'মেশিন লার্নিং',
-      'artificial intelligence',
-      'কৃত্রিম বুদ্ধিমত্তা',
-      'ai',
-      'ml',
-      'analytics',
-      'statistics',
-      'পরিসংখ্যান',
-      'deep learning',
-    ],
-    explicitAliases: [
-      'data-science',
-      'data science',
-      'ডেটা সায়েন্স',
-      'ডেটা সায়েন্স',
-      'ডাটা সায়েন্স',
-    ],
-  },
-  {
-    id: 'it-software',
-    label: 'আইটি ও সফটওয়্যার',
-    accentColor: '#EA580C',
-    iconBgColor: '#FFF1E6',
-    darkIconBgColor: 'rgba(234, 88, 12, 0.2)',
-    searchKeywords: [
-      'আইটি ও সফটওয়্যার',
-      'আইটি ও সফটওয়্যার',
-      'আইটি',
-      'সফটওয়্যার',
-      'সফটওয়্যার',
-      'প্রযুক্তি',
-      'it',
-      'software',
-      'tech',
-      'technology',
-      'git',
-      'github',
-      'গিট',
-      'গিটহাব',
-      'linux',
-      'windows',
-      'network',
-      'cyber',
-      'security',
-      'cloud',
-      'devops',
-      'ভার্সন কন্ট্রোল',
-      'version control',
-      'computer',
-      'কম্পিউটার',
-    ],
-    explicitAliases: [
-      'it-software',
-      'it & software',
-      'it',
-      'software',
-      'আইটি ও সফটওয়্যার',
-      'আইটি ও সফটওয়্যার',
-      'আইটি',
-    ],
-  },
-  {
-    id: 'education-career',
-    label: 'শিক্ষা ও ক্যারিয়ার',
-    accentColor: '#16A34A',
-    iconBgColor: '#DCFCE7',
-    darkIconBgColor: 'rgba(22, 163, 74, 0.2)',
-    searchKeywords: [
-      'শিক্ষা ও ক্যারিয়ার',
-      'শিক্ষা ও ক্যারিয়ার',
-      'শিক্ষা',
-      'ক্যারিয়ার',
-      'ক্যারিয়ার',
-      'দক্ষতা',
-      'ইংরেজি',
-      'english',
-      'spoken english',
-      'communication',
-      'কমিউনিকেশন',
-      'career',
-      'education',
-      'study',
-      'job',
-      'interview',
-      'চাকরি',
-      'আত্মউন্নয়ন',
-      'আত্মউন্নয়ন',
-      'self help',
-      'motivation',
-      'ব্যক্তিত্ব',
-      'পড়াশোনা',
-      'পরীক্ষা',
-      'স্কিল',
-      'skill',
-      'speaking',
-      'যোগাযোগ দক্ষতা',
-      'আর্থিক শিক্ষা',
-    ],
-    explicitAliases: [
-      'education-career',
-      'education & career',
-      'education',
-      'career',
-      'শিক্ষা ও ক্যারিয়ার',
-      'শিক্ষা ও ক্যারিয়ার',
-      'শিক্ষা',
-    ],
-  },
-  {
-    id: 'others',
-    label: 'অন্যান্য বিষয়',
-    accentColor: '#DB2777',
-    iconBgColor: '#FCE7F3',
-    darkIconBgColor: 'rgba(219, 39, 119, 0.2)',
-    searchKeywords: [
-      'অন্যান্য বিষয়',
-      'অন্যান্য বিষয়',
-      'অন্যান্য',
-      'other',
-      'others',
-      'general',
-      'সাইকোলজি',
-      'psychology',
-      'মনস্তত্ত্ব',
-      'স্বাস্থ্য',
-      'health',
-      'অর্থনীতি',
-      'money',
-      'উপন্যাস',
-      'গল্প',
-      'সাহিত্য',
-      'ইতিহাস',
-      'ধর্ম',
-      'জীবনী',
-    ],
-    explicitAliases: ['others', 'other', 'অন্যান্য বিষয়', 'অন্যান্য বিষয়', 'অন্যান্য'],
-  },
-];
+/** Creates a URL-safe RTDB key/slug from a category name (ASCII slug when possible). */
+export function makeCategorySlug(raw: string): string {
+  const ascii = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64);
+  if (ascii) return ascii;
+  // Deterministic compact fallback for purely non-ASCII Bengali names
+  let hash = 0;
+  const normalized = normalizeCategoryName(raw);
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  return `cat-${hash.toString(36)}`;
+}
 
-export function getSubjectCategoryById(id: string | null | undefined): SubjectCategoryDef | null {
-  if (!id) return null;
-  const norm = id.trim().toLowerCase();
+/** Generates a guaranteed-unique category ID against an existing set of IDs. */
+export function generateUniqueCategoryId(name: string, existingIds: Set<string>): string {
+  const base = makeCategorySlug(name);
+  if (!existingIds.has(base)) return base;
+  let counter = 2;
+  while (existingIds.has(`${base}-${counter}`)) {
+    counter += 1;
+  }
+  return `${base}-${counter}`;
+}
+
+/** Returns a deduplicated list of clean non-empty category IDs. */
+export function deduplicateCategoryIds(ids: unknown): string[] {
+  if (!Array.isArray(ids)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of ids) {
+    if (typeof raw !== 'string') continue;
+    const clean = raw.trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+/** Finds a category by its ID or slug (case-insensitive trimmed). */
+export function resolveCategoryByIdOrSlug(
+  categories: Category[],
+  idOrSlug: string | null | undefined
+): Category | null {
+  if (!idOrSlug) return null;
+  const target = idOrSlug.trim().toLowerCase();
+  if (!target) return null;
   return (
-    SUBJECT_CATEGORY_DEFS.find(
-      (cat) =>
-        cat.id === norm ||
-        cat.explicitAliases.some((alias) => alias.toLowerCase() === norm)
+    categories.find(
+      (cat) => cat.id.toLowerCase() === target || cat.slug.toLowerCase() === target
     ) ?? null
   );
 }
 
-const WEB_PATTERNS = [
-  'ওয়েব ডেভেলপমেন্ট',
-  'ওয়েব ডেভেলপমেন্ট',
-  'web development',
-  'dynamic website',
-  'website',
-  'ওয়েবসাইট',
-  'ওয়েবসাইট',
-  'html',
-  'css',
-  'php',
-  'পি.এইচ.পি',
-  'mysql',
-  'মাই এস.কিউ.এল',
-  'মাইএসকিউএল',
-  'react',
-  'next.js',
-  'node.js',
-  'frontend',
-  'backend',
-  'full stack',
-  'fullstack',
-  'wordpress',
-  'ওয়েব',
-  'ওয়েব',
-];
-
-const DATA_SCIENCE_PATTERNS = [
-  'ডেটা সায়েন্স',
-  'ডেটা সায়েন্স',
-  'ডাটা সায়েন্স',
-  'ডাটা সায়েন্স',
-  'data science',
-  'machine learning',
-  'মেশিন লার্নিং',
-  'deep learning',
-  'ডিপ লার্নিং',
-  'artificial intelligence',
-  'কৃত্রিম বুদ্ধিমত্তা',
-  'data analysis',
-  'data analytics',
-  'pandas',
-  'numpy',
-  'statistics',
-  'পরিসংখ্যান',
-];
-
-const PROGRAMMING_PATTERNS = [
-  'প্রোগ্রামিং',
-  'programming',
-  'সি প্রোগ্রামিং',
-  'লেট আস সি',
-  'let us c',
-  'python',
-  'পাইথন',
-  'javascript',
-  'জাভাস্ক্রিপ্ট',
-  'typescript',
-  'c++',
-  'java ',
-  'জাভা',
-  'কোডিং',
-  'coding',
-  'অ্যালগরিদম',
-  'algorithm',
-  'data structure',
-  'ডেটা স্ট্রাকচার',
-];
-
-const IT_SOFTWARE_PATTERNS = [
-  'আইটি ও সফটওয়্যার',
-  'আইটি ও সফটওয়্যার',
-  'গিট ও গিটহাব',
-  'গিটহাব',
-  'github',
-  'git ',
-  'ভার্সন কন্ট্রোল',
-  'version control',
-  'প্রযুক্তিবিষয়ক',
-  'প্রযুক্তিবিষয়ক',
-  'প্রযুক্তি',
-  'সফটওয়্যার',
-  'সফটওয়্যার',
-  'software',
-  'linux',
-  'লিনাক্স',
-  'সাইবার নিরাপত্তা',
-  'cybersecurity',
-  'networking',
-  'নেটওয়ার্কিং',
-  'কম্পিউটার',
-  'devops',
-  'cloud computing',
-];
-
-const EDUCATION_CAREER_PATTERNS = [
-  'ইংরেজিতে কথা বলা',
-  'ইংরেজি ভাষা',
-  'spoken english',
-  'english speaking',
-  'কমিউনিকেশন হ্যাকস',
-  'যোগাযোগ দক্ষতা',
-  'communication',
-  'লোকে কী বলবে',
-  'আত্মউন্নয়ন',
-  'আত্মউন্নয়ন',
-  'ক্যারিয়ার',
-  'ক্যারিয়ার',
-  'career',
-  'চাকরি',
-  'বিসিএস',
-  'bcs',
-  'আইইএলটিএস',
-  'ielts',
-  'interview',
-  'ইন্টারভিউ',
-  'পড়াশোনা',
-  'পড়াশোনা',
-  'শিক্ষামূলক',
-  'দক্ষতা',
-  'ব্যক্তিত্ব উন্নয়ন',
-  'productivity',
-  'study',
-  'skill',
-];
-
-function includesAny(text: string, patterns: string[]): boolean {
-  for (const p of patterns) {
-    if (text.includes(p)) return true;
+/** Builds a fast lookup index mapping category id, slug, and normalized name -> Category. */
+export function buildCategoryLookup(categories: Category[]): {
+  byId: Map<string, Category>;
+  bySlug: Map<string, Category>;
+  byNormName: Map<string, Category>;
+} {
+  const byId = new Map<string, Category>();
+  const bySlug = new Map<string, Category>();
+  const byNormName = new Map<string, Category>();
+  for (const cat of categories) {
+    byId.set(cat.id, cat);
+    bySlug.set(cat.slug.toLowerCase(), cat);
+    byNormName.set(normalizeCategoryName(cat.name), cat);
   }
-  return false;
+  return { byId, bySlug, byNormName };
 }
 
 /**
- * Classifies a published Book into a single primary subject category so each book
- * is counted at most once across the category list.
- *
- * 1. If the database record has an explicit `category` field, that always wins.
- * 2. Otherwise, falls back deterministically to title/description metadata matching
- *    (zero hardcoded counts, automatically updates as books are added/edited/deleted).
+ * Extracts all deduplicated category IDs assigned to a book.
+ * - Uses `book.categoryIds` when present.
+ * - Gracefully supports legacy single `book.category` string by resolving it against live categories.
  */
-export function classifyBookCategory(book: Book): SubjectCategoryId {
-  const explicit = (book.category ?? '').trim().toLowerCase();
-  if (explicit) {
-    const matched = getSubjectCategoryById(explicit);
-    if (matched) return matched.id;
-  }
-
-  const haystack = `${book.title ?? ''} ${book.description ?? ''}`
-    .toLowerCase()
-    .replace(/নিউরো[- ]?লিঙ্গুইস্টিক প্রোগ্রামিং|neuro[- ]?linguistic programming/gi, '');
-  if (!haystack.trim()) return 'others';
-
-  if (includesAny(haystack, WEB_PATTERNS)) return 'web-development';
-  if (includesAny(haystack, DATA_SCIENCE_PATTERNS)) return 'data-science';
-  if (includesAny(haystack, PROGRAMMING_PATTERNS)) return 'programming';
-  if (includesAny(haystack, IT_SOFTWARE_PATTERNS)) return 'it-software';
-  if (includesAny(haystack, EDUCATION_CAREER_PATTERNS)) return 'education-career';
-  return 'others';
-}
-
-/**
- * Computes deduplicated real counts per category using only published books.
- */
-export function computeCategoryBookCounts(books: Book[]): Record<SubjectCategoryId, number> {
-  const counts: Record<SubjectCategoryId, number> = {
-    programming: 0,
-    'web-development': 0,
-    'data-science': 0,
-    'it-software': 0,
-    'education-career': 0,
-    others: 0,
-  };
-
+export function getBookCategoryIds(book: Book, categories?: Category[]): string[] {
   const seen = new Set<string>();
-  for (const book of books) {
-    if (!book || book.published !== true) continue;
-    const dedupeKey = book.slug ? `slug:${book.slug}` : `id:${book.id}`;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
+  const result: string[] = [];
 
-    const categoryId = classifyBookCategory(book);
-    counts[categoryId] += 1;
+  if (Array.isArray(book.categoryIds)) {
+    for (const raw of book.categoryIds) {
+      if (typeof raw !== 'string') continue;
+      const clean = raw.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      result.push(clean);
+    }
+  }
+
+  // Legacy single `category` field backward compatibility
+  const legacy = (book.category ?? '').trim();
+  if (legacy && result.length === 0) {
+    if (categories && categories.length > 0) {
+      const lower = legacy.toLowerCase();
+      const norm = normalizeCategoryName(legacy);
+      const matched = categories.find(
+        (c) =>
+          c.id.toLowerCase() === lower ||
+          c.slug.toLowerCase() === lower ||
+          normalizeCategoryName(c.name) === norm
+      );
+      if (matched && !seen.has(matched.id)) {
+        seen.add(matched.id);
+        result.push(matched.id);
+      }
+    } else if (!seen.has(legacy)) {
+      seen.add(legacy);
+      result.push(legacy);
+    }
+  }
+
+  return result;
+}
+
+/** Returns true if a book belongs to the given category (matching ID, slug, or legacy field). */
+export function bookBelongsToCategory(
+  book: Book,
+  categoryIdOrSlug: string,
+  categories?: Category[]
+): boolean {
+  const target = categoryIdOrSlug.trim().toLowerCase();
+  if (!target) return false;
+
+  const resolvedCat = categories ? resolveCategoryByIdOrSlug(categories, target) : null;
+  const targetId = resolvedCat ? resolvedCat.id : categoryIdOrSlug.trim();
+  const targetIdLower = targetId.toLowerCase();
+
+  const ids = getBookCategoryIds(book, categories);
+  return ids.some((id) => id === targetId || id.toLowerCase() === targetIdLower || id.toLowerCase() === target);
+}
+
+/**
+ * Computes deduplicated real book counts per dynamic category in a single pass.
+ * A book assigned to multiple categories counts once in each assigned category,
+ * never twice in the same category and never creating duplicate book records.
+ */
+export function computeDynamicCategoryBookCounts(
+  books: Book[],
+  categories: Category[],
+  options: { publishedOnly?: boolean } = {}
+): Record<string, number> {
+  const publishedOnly = options.publishedOnly !== false;
+  const counts: Record<string, number> = {};
+  for (const cat of categories) {
+    counts[cat.id] = 0;
+  }
+
+  const lookup = buildCategoryLookup(categories);
+  const seenBooks = new Set<string>();
+
+  for (const book of books) {
+    if (!book) continue;
+    if (publishedOnly && book.published !== true) continue;
+    const dedupeKey = book.slug ? `slug:${book.slug}` : `id:${book.id}`;
+    if (seenBooks.has(dedupeKey)) continue;
+    seenBooks.add(dedupeKey);
+
+    const countedForBook = new Set<string>();
+
+    if (Array.isArray(book.categoryIds) && book.categoryIds.length > 0) {
+      for (const rawId of book.categoryIds) {
+        if (typeof rawId !== 'string') continue;
+        const clean = rawId.trim();
+        const cat = lookup.byId.get(clean) ?? lookup.bySlug.get(clean.toLowerCase());
+        if (cat && !countedForBook.has(cat.id)) {
+          countedForBook.add(cat.id);
+          counts[cat.id] = (counts[cat.id] ?? 0) + 1;
+        }
+      }
+    } else if (book.category && book.category.trim()) {
+      const legacy = book.category.trim();
+      const cat =
+        lookup.byId.get(legacy) ??
+        lookup.bySlug.get(legacy.toLowerCase()) ??
+        lookup.byNormName.get(normalizeCategoryName(legacy));
+      if (cat && !countedForBook.has(cat.id)) {
+        countedForBook.add(cat.id);
+        counts[cat.id] = (counts[cat.id] ?? 0) + 1;
+      }
+    }
   }
 
   return counts;
 }
 
-/**
- * Filters the 6 official subject categories using bilingual Bengali & English search.
- */
-export function filterSubjectCategories(query: string): SubjectCategoryDef[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return SUBJECT_CATEGORY_DEFS;
-
-  return SUBJECT_CATEGORY_DEFS.filter(
+/** Filters dynamic categories by Bengali/English name or slug. */
+export function filterCategoriesByQuery(categories: Category[], query: string): Category[] {
+  const q = normalizeCategoryName(query);
+  if (!q) return categories;
+  return categories.filter(
     (cat) =>
-      cat.label.toLowerCase().includes(q) ||
-      cat.searchKeywords.some((kw) => kw.toLowerCase().includes(q))
+      normalizeCategoryName(cat.name).includes(q) ||
+      cat.slug.toLowerCase().includes(q) ||
+      cat.id.toLowerCase().includes(q)
   );
 }
+
+/** Optional starter templates ONLY for explicit one-click Admin import (never hardcoded for readers). */
+export interface StarterCategoryTemplate {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string;
+  color: string;
+  orderIndex: number;
+}
+
+export const STARTER_CATEGORY_TEMPLATES: StarterCategoryTemplate[] = [
+  { id: 'programming', name: 'প্রোগ্রামিং', slug: 'programming', icon: 'code', color: '#9333EA', orderIndex: 0 },
+  { id: 'web-development', name: 'ওয়েব ডেভেলপমেন্ট', slug: 'web-development', icon: 'monitor-code', color: '#0284C7', orderIndex: 1 },
+  { id: 'data-science', name: 'ডেটা সায়েন্স', slug: 'data-science', icon: 'chart', color: '#7C3AED', orderIndex: 2 },
+  { id: 'it-software', name: 'আইটি ও সফটওয়্যার', slug: 'it-software', icon: 'layers', color: '#EA580C', orderIndex: 3 },
+  { id: 'education-career', name: 'শিক্ষা ও ক্যারিয়ার', slug: 'education-career', icon: 'graduation', color: '#16A34A', orderIndex: 4 },
+  { id: 'others', name: 'অন্যান্য বিষয়', slug: 'others', icon: 'book', color: '#DB2777', orderIndex: 5 },
+];

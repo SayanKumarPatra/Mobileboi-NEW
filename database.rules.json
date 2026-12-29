@@ -38,6 +38,15 @@
       }
     },
 
+    "categories": {
+      ".indexOn": ["orderIndex", "active", "slug"],
+      ".read": true,
+      "$categoryId": {
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('active').val() === true)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name', 'slug', 'active', 'orderIndex']) && newData.child('id').isString() && newData.child('id').val() === $categoryId && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 80 && newData.child('slug').isString() && newData.child('slug').val().length >= 1 && newData.child('slug').val().length <= 100 && newData.child('active').isBoolean() && newData.child('orderIndex').isNumber() && (!newData.hasChild('icon') || (newData.child('icon').isString() && newData.child('icon').val().length <= 40)) && (!newData.hasChild('color') || (newData.child('color').isString() && newData.child('color').val().length <= 20)) && (!newData.hasChild('imageUrl') || newData.child('imageUrl').val() === '' || (newData.child('imageUrl').isString() && ((newData.child('imageUrl').val().beginsWith('https://') && newData.child('imageUrl').val().length <= 2048) || (newData.child('imageUrl').val().beginsWith('data:image/') && newData.child('imageUrl').val().length <= 500000)))))"
+      }
+    },
+
     "notifications": {
       ".indexOn": ["active", "id"],
       ".read": "(query.orderByChild == 'active' && query.equalTo == true) || (auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('active').val() === true))",

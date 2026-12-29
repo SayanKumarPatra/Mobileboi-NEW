@@ -1,9 +1,5 @@
-import type { Book } from '../types/index.ts';
-import {
-  classifyBookCategory,
-  getSubjectCategoryById,
-  type SubjectCategoryId,
-} from './categories.ts';
+import type { Book, Category } from '../types/index.ts';
+import { getBookCategoryIds, resolveCategoryByIdOrSlug } from './categories.ts';
 import { isSafeHttpUrl } from './format.ts';
 
 export interface AuthorSummary {
@@ -93,9 +89,9 @@ export function bookMatchesAuthor(
  * - Never fabricates names, bios, images, or counts.
  * - Uses `authorId` when present so distinct authors sharing a name remain separate.
  * - Deduplicates books by `slug`/`id` per author so book counts are always exact.
- * - Derives `categoryLabel` only from explicit DB category or specific non-`others` categories.
+ * - Derives `categoryLabel` strictly from live active database categories when provided.
  */
-export function buildAuthorsList(books: Book[]): AuthorSummary[] {
+export function buildAuthorsList(books: Book[], categories: Category[] = []): AuthorSummary[] {
   interface Bucket {
     key: string;
     authorId?: string;
@@ -103,8 +99,7 @@ export function buildAuthorsList(books: Book[]): AuthorSummary[] {
     imageUrl?: string;
     aliases: Set<string>;
     bookKeys: Set<string>;
-    explicitCategoryCounts: Map<SubjectCategoryId, number>;
-    inferredSpecificCategoryCounts: Map<SubjectCategoryId, number>;
+    categoryCounts: Map<string, number>;
   }
 
   const buckets = new Map<string, Bucket>();
@@ -116,9 +111,8 @@ export function buildAuthorsList(books: Book[]): AuthorSummary[] {
 
     const bookKey = book.slug ? `slug:${book.slug}` : `id:${book.id}`;
     const safeImg = isValidAuthorImageUrl(book.authorImage);
-    const explicitCatRaw = (book.category ?? '').trim();
-    const explicitCat = explicitCatRaw ? getSubjectCategoryById(explicitCatRaw) : null;
-    const inferredCatId = classifyBookCategory(book);
+    const assignedCatIds =
+      categories.length > 0 ? getBookCategoryIds(book, categories) : [];
 
     // If a single-author book carries an authorId, use it to avoid merging same-name authors
     const singleAuthorId =
@@ -137,8 +131,7 @@ export function buildAuthorsList(books: Book[]): AuthorSummary[] {
           ...(safeImg ? { imageUrl: safeImg } : {}),
           aliases: new Set<string>(),
           bookKeys: new Set<string>(),
-          explicitCategoryCounts: new Map<SubjectCategoryId, number>(),
-          inferredSpecificCategoryCounts: new Map<SubjectCategoryId, number>(),
+          categoryCounts: new Map<string, number>(),
         };
         buckets.set(bucketKey, bucket);
       }
@@ -158,16 +151,11 @@ export function buildAuthorsList(books: Book[]): AuthorSummary[] {
       if (!bucket.bookKeys.has(bookKey)) {
         bucket.bookKeys.add(bookKey);
 
-        if (explicitCat) {
-          bucket.explicitCategoryCounts.set(
-            explicitCat.id,
-            (bucket.explicitCategoryCounts.get(explicitCat.id) ?? 0) + 1
-          );
-        } else if (inferredCatId !== 'others') {
-          bucket.inferredSpecificCategoryCounts.set(
-            inferredCatId,
-            (bucket.inferredSpecificCategoryCounts.get(inferredCatId) ?? 0) + 1
-          );
+        for (const catId of assignedCatIds) {
+          const cat = resolveCategoryByIdOrSlug(categories, catId);
+          if (cat && cat.active) {
+            bucket.categoryCounts.set(cat.name, (bucket.categoryCounts.get(cat.name) ?? 0) + 1);
+          }
         }
       }
     }
@@ -176,24 +164,14 @@ export function buildAuthorsList(books: Book[]): AuthorSummary[] {
   const result: AuthorSummary[] = [];
 
   for (const bucket of buckets.values()) {
-    // Prefer explicit DB category; otherwise use specific matched category; hide generic fallback
     let categoryLabel: string | undefined;
-    const categorySource =
-      bucket.explicitCategoryCounts.size > 0
-        ? bucket.explicitCategoryCounts
-        : bucket.inferredSpecificCategoryCounts;
-
-    if (categorySource.size > 0) {
-      let bestId: SubjectCategoryId | null = null;
+    if (bucket.categoryCounts.size > 0) {
       let bestCount = 0;
-      for (const [catId, count] of categorySource.entries()) {
+      for (const [label, count] of bucket.categoryCounts.entries()) {
         if (count > bestCount) {
-          bestId = catId;
+          categoryLabel = label;
           bestCount = count;
         }
-      }
-      if (bestId) {
-        categoryLabel = getSubjectCategoryById(bestId)?.label;
       }
     }
 

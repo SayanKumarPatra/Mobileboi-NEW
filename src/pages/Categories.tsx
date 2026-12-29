@@ -1,89 +1,36 @@
-import {
-  ArrowLeft,
-  BarChart3,
-  BookOpen,
-  ChevronRight,
-  Code2,
-  GraduationCap,
-  Layers,
-  Search,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ChevronRight, FolderOpen, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getCachedPublishedBooks, subscribePublishedBooks } from '../services/api.ts';
 import {
-  computeCategoryBookCounts,
-  filterSubjectCategories,
-  type SubjectCategoryId,
+  getCachedActiveCategories,
+  getCachedPublishedBooks,
+  subscribeCategories,
+  subscribePublishedBooks,
+} from '../services/api.ts';
+import type { Book, Category } from '../types/index.ts';
+import {
+  computeDynamicCategoryBookCounts,
+  filterCategoriesByQuery,
 } from '../utils/categories.ts';
+import {
+  getCategorySoftBg,
+  normalizeCategoryColor,
+  renderCategoryIcon,
+} from '../utils/categoryIcons.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
-
-/** Crisp Monitor-with-Code icon matching the existing Homepage Web Development shortcut. */
-function MonitorCodeIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="2.5" y="3.5" width="19" height="13" rx="2.2" />
-      <path d="M8.5 20.5h7" />
-      <path d="M12 16.5v4" />
-      <path d="M10.1 8.1L8.3 10l1.8 1.9" />
-      <path d="M13.9 8.1L15.7 10l-1.8 1.9" />
-    </svg>
-  );
-}
-
-const ICON_BOX_CLASSES: Record<SubjectCategoryId, string> = {
-  programming: 'bg-[#F3E8FF] text-[#9333EA] dark:bg-[#9333EA]/20 dark:text-[#D8B4FE]',
-  'web-development': 'bg-[#E0F2FE] text-[#0284C7] dark:bg-[#0284C7]/20 dark:text-[#7DD3FC]',
-  'data-science': 'bg-[#EDE9FE] text-[#7C3AED] dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]',
-  'it-software': 'bg-[#FFF1E6] text-[#EA580C] dark:bg-[#EA580C]/20 dark:text-[#FDBA74]',
-  'education-career': 'bg-[#DCFCE7] text-[#16A34A] dark:bg-[#16A34A]/20 dark:text-[#86EFAC]',
-  others: 'bg-[#FCE7F3] text-[#DB2777] dark:bg-[#DB2777]/20 dark:text-[#F9A8D4]',
-};
-
-const ACCENT_LINE_CLASSES: Record<SubjectCategoryId, string> = {
-  programming: 'bg-[#9333EA]',
-  'web-development': 'bg-[#0284C7]',
-  'data-science': 'bg-[#7C3AED]',
-  'it-software': 'bg-[#EA580C]',
-  'education-career': 'bg-[#16A34A]',
-  others: 'bg-[#DB2777]',
-};
-
-function renderCategoryIcon(id: SubjectCategoryId) {
-  switch (id) {
-    case 'programming':
-      return <Code2 className="h-[22px] w-[22px]" strokeWidth={2.05} aria-hidden="true" />;
-    case 'web-development':
-      return <MonitorCodeIcon className="h-[22px] w-[22px]" />;
-    case 'data-science':
-      return <BarChart3 className="h-[22px] w-[22px]" strokeWidth={2.05} aria-hidden="true" />;
-    case 'it-software':
-      return <Layers className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />;
-    case 'education-career':
-      return <GraduationCap className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />;
-    case 'others':
-      return <BookOpen className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />;
-  }
-}
 
 export function Categories() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [counts, setCounts] = useState<Record<SubjectCategoryId, number> | null>(() => {
-    const cached = getCachedPublishedBooks();
-    return cached ? computeCategoryBookCounts(cached) : null;
-  });
+  const [categories, setCategories] = useState<Category[]>(
+    () => getCachedActiveCategories() ?? []
+  );
+  const [loadingCats, setLoadingCats] = useState<boolean>(
+    () => !getCachedActiveCategories()
+  );
+  const [books, setBooks] = useState<Book[] | null>(() => getCachedPublishedBooks());
+  const [catError, setCatError] = useState(false);
   const [entered, setEntered] = useState(false);
 
   useEffect(() => {
@@ -101,29 +48,52 @@ export function Categories() {
     };
   }, []);
 
-  // Single live subscription reusing existing published books metadata (no per-category requests)
+  // Live subscription to active dynamic categories from Firebase RTDB
   useEffect(() => {
     let active = true;
-    const unsubscribe = subscribePublishedBooks(
-      (books) => {
+    const unsubCats = subscribeCategories(
+      (list) => {
         if (!active) return;
-        setCounts(computeCategoryBookCounts(books));
+        setCategories(list);
+        setCatError(false);
+        setLoadingCats(false);
+      },
+      {
+        activeOnly: true,
+        onError: () => {
+          if (!active) return;
+          setCatError(true);
+          setLoadingCats(false);
+        },
+      }
+    );
+
+    const unsubBooks = subscribePublishedBooks(
+      (nextBooks) => {
+        if (!active) return;
+        setBooks(nextBooks);
       },
       () => {
         if (!active) return;
-        // Hide counts honestly on DB error — never display fabricated or stale fallback numbers
-        setCounts(null);
+        setBooks(null);
       }
     );
+
     return () => {
       active = false;
-      unsubscribe();
+      unsubCats();
+      unsubBooks();
     };
   }, []);
 
+  const counts = useMemo<Record<string, number> | null>(() => {
+    if (!books) return null;
+    return computeDynamicCategoryBookCounts(books, categories, { publishedOnly: true });
+  }, [books, categories]);
+
   const filteredCategories = useMemo(
-    () => filterSubjectCategories(debouncedQuery),
-    [debouncedQuery]
+    () => filterCategoriesByQuery(categories, debouncedQuery),
+    [categories, debouncedQuery]
   );
 
   const handleBack = () => {
@@ -156,7 +126,7 @@ export function Categories() {
           </h1>
         </div>
 
-        {/* Clean Category Search Bar (no filter icon or filter button) */}
+        {/* Clean Category Search Bar */}
         <div className="mx-4 mt-2">
           <div className="flex h-[46px] items-center rounded-[24px] border border-[#E2E8F0] bg-[#FFFFFF] px-[14px] focus-within:border-[#12263D]/35 dark:border-[#24395A] dark:bg-[#13223A] dark:focus-within:border-[#F4C542]/50">
             <Search
@@ -186,11 +156,34 @@ export function Categories() {
           </div>
         </div>
 
-        {/* Vertical Category List */}
-        {filteredCategories.length === 0 ? (
+        {/* Vertical Dynamic Category List */}
+        {loadingCats ? (
+          <div className="mt-3 divide-y divide-[#E5E7EB] dark:divide-[#24395A]">
+            {[1, 2, 3, 4].map((idx) => (
+              <div key={idx} className="flex items-center gap-3 px-4 py-3">
+                <div className="mb-skeleton h-[46px] w-[46px] shrink-0 rounded-[14px]" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="mb-skeleton h-4 w-2/5 rounded" />
+                  <div className="mb-skeleton h-3 w-16 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : catError ? (
           <div className="px-4 py-14 text-center">
             <p className="text-[15px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-              কোনো বিষয় পাওয়া যায়নি।
+              বিভাগের তালিকা এই মুহূর্তে লোড করা যায়নি।
+            </p>
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="px-4 py-14 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E2E8F0]/60 text-[#64748B] dark:bg-[#13223A] dark:text-[#94A3B8]">
+              <FolderOpen className="h-6 w-6" strokeWidth={1.8} />
+            </div>
+            <p className="mt-3 text-[15px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              {categories.length === 0
+                ? 'এখনো কোনো সক্রিয় বিভাগ যুক্ত হয়নি।'
+                : 'কোনো বিষয় পাওয়া যায়নি।'}
             </p>
           </div>
         ) : (
@@ -199,27 +192,44 @@ export function Categories() {
             className="mt-2.5 divide-y divide-[#E5E7EB] dark:divide-[#24395A]"
           >
             {filteredCategories.map((cat) => {
-              const count = counts ? counts[cat.id] : null;
+              const count = counts ? counts[cat.id] ?? 0 : null;
+              const safeColor = normalizeCategoryColor(cat.color);
               return (
                 <li key={cat.id}>
                   <Link
-                    to={`/explore?category=${encodeURIComponent(cat.id)}`}
+                    to={`/explore?category=${encodeURIComponent(cat.slug || cat.id)}`}
                     className="flex min-h-[68px] w-full items-center gap-3 px-4 py-[10px] transition-colors duration-150 hover:bg-black/[0.02] active:bg-black/[0.045] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#12263D] dark:hover:bg-white/[0.03] dark:active:bg-white/[0.05] dark:focus-visible:outline-[#F4C542]"
                   >
                     <span
-                      className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] ${ICON_BOX_CLASSES[cat.id]}`}
+                      className="flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[14px]"
+                      style={{
+                        backgroundColor: getCategorySoftBg(safeColor, 0.14),
+                        color: safeColor,
+                      }}
                     >
-                      {renderCategoryIcon(cat.id)}
+                      {cat.imageUrl ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        renderCategoryIcon(cat.icon, 'h-[22px] w-[22px]')
+                      )}
                     </span>
 
                     <span
                       aria-hidden="true"
-                      className={`h-[30px] w-[2px] shrink-0 rounded-full ${ACCENT_LINE_CLASSES[cat.id]}`}
+                      className="h-[30px] w-[2px] shrink-0 rounded-full"
+                      style={{ backgroundColor: safeColor }}
                     />
 
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px] font-bold leading-[1.35] text-[#12263D] dark:text-[#F1F5F9]">
-                        {cat.label}
+                        {cat.name}
                       </span>
                       {count !== null && (
                         <span className="mt-0.5 block text-[13px] font-normal leading-[1.3] text-[#64748B] tabular-nums dark:text-[#94A3B8]">

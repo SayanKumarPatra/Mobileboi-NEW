@@ -13,18 +13,26 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { deleteBook, fetchAdminBooks, updateBookStatus } from '../services/api.ts';
-import type { Book } from '../types/index.ts';
+import {
+  deleteBook,
+  fetchAdminBooks,
+  fetchAdminCategories,
+  updateBookStatus,
+} from '../services/api.ts';
+import type { Book, Category } from '../types/index.ts';
+import { getBookCategoryIds } from '../utils/categories.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 
 type FilterTab = 'all' | 'published' | 'unpublished';
 
 export function BookManagement() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterTab>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -33,8 +41,12 @@ export function BookManagement() {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchAdminBooks();
+      const [data, cats] = await Promise.all([
+        fetchAdminBooks(),
+        fetchAdminCategories().catch(() => [] as Category[]),
+      ]);
       setBooks(data.books);
+      setCategories(cats);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'বইয়ের তালিকা লোড করা যায়নি।');
     } finally {
@@ -46,17 +58,35 @@ export function BookManagement() {
     void loadBooks();
   }, [loadBooks]);
 
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return books.filter((book) => {
       if (filter === 'published' && !book.published) return false;
       if (filter === 'unpublished' && book.published) return false;
-      if (q && !book.title.toLowerCase().includes(q) && !book.author.toLowerCase().includes(q)) {
-        return false;
+
+      const assignedIds = getBookCategoryIds(book, categories);
+      if (categoryFilter === 'uncategorized') {
+        if (assignedIds.length > 0) return false;
+      } else if (categoryFilter !== 'all') {
+        if (!assignedIds.includes(categoryFilter)) return false;
+      }
+
+      if (q) {
+        const matchesMeta =
+          book.title.toLowerCase().includes(q) || book.author.toLowerCase().includes(q);
+        const matchesCategory = assignedIds.some((cid) =>
+          (categoryById.get(cid)?.name ?? '').toLowerCase().includes(q)
+        );
+        if (!matchesMeta && !matchesCategory) return false;
       }
       return true;
     });
-  }, [books, filter, search]);
+  }, [books, categories, categoryById, categoryFilter, filter, search]);
 
   const handleToggleStatus = async (
     book: Book,
@@ -104,22 +134,40 @@ export function BookManagement() {
       </div>
 
       {/* Search & Filter */}
-      <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-1 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 transition-colors focus-within:border-[#102447]/60 dark:border-[#253B5E] dark:bg-[#0F213D] dark:focus-within:border-[#C4A46B]/70 md:max-w-md">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="বইয়ের শিরোনাম বা লেখক খুঁজুন..."
-            aria-label="বই খুঁজুন"
-            className="min-h-[40px] flex-1 appearance-none bg-transparent px-3 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 dark:text-[#F1F5F9]"
-          />
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F8FA] text-[#64748B] dark:bg-[#0B1526] dark:text-[#94A3B8]">
-            <Search className="h-4 w-4" />
-          </span>
+      <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-1 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-1.5 transition-colors focus-within:border-[#102447]/60 dark:border-[#253B5E] dark:bg-[#0F213D] dark:focus-within:border-[#C4A46B]/70 md:max-w-md">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="শিরোনাম, লেখক বা বিভাগ খুঁজুন..."
+              aria-label="বই খুঁজুন"
+              className="min-h-[40px] flex-1 appearance-none bg-transparent px-3 text-[15px] text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 dark:text-[#F1F5F9]"
+            />
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F8FA] text-[#64748B] dark:bg-[#0B1526] dark:text-[#94A3B8]">
+              <Search className="h-4 w-4" />
+            </span>
+          </div>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="বিভাগ অনুযায়ী ফিল্টার"
+            className="min-h-[52px] rounded-2xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-medium text-[#0B192C] focus:border-[#102447]/60 focus:outline-none dark:border-[#253B5E] dark:bg-[#0F213D] dark:text-[#F1F5F9] sm:w-52"
+          >
+            <option value="all">সব বিভাগ</option>
+            <option value="uncategorized">বিভাগবিহীন</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+                {cat.active ? '' : ' (নিষ্ক্রিয়)'}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="w-full md:w-[340px]">
+        <div className="w-full lg:w-[320px]">
           <LiquidTabs<FilterTab>
             ariaLabel="বইয়ের প্রকাশনা ফিল্টার"
             value={filter}
@@ -191,6 +239,28 @@ export function BookManagement() {
                     {book.slug} · ভিউ {toBengaliNumber(book.viewsCount ?? 0)} · ডাউনলোড{' '}
                     {toBengaliNumber(book.downloadsCount ?? 0)}
                   </p>
+                  {(() => {
+                    const assigned = getBookCategoryIds(book, categories)
+                      .map((cid) => categoryById.get(cid))
+                      .filter((c): c is Category => Boolean(c));
+                    if (assigned.length === 0) return null;
+                    return (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {assigned.map((cat) => (
+                          <span
+                            key={cat.id}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                              cat.active
+                                ? 'bg-[#E8EEF7] text-[#102447] dark:bg-[#162C4E] dark:text-[#E2E8F0]'
+                                : 'bg-[#F1F5F9] text-[#64748B] dark:bg-[#0B1526] dark:text-[#94A3B8]'
+                            }`}
+                          >
+                            {cat.name}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

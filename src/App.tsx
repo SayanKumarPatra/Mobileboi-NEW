@@ -82,6 +82,9 @@ const BookManagement = lazy(() =>
 );
 const AddBook = lazy(() => import('./admin/AddBook.tsx').then((m) => ({ default: m.AddBook })));
 const EditBook = lazy(() => import('./admin/EditBook.tsx').then((m) => ({ default: m.EditBook })));
+const CategoryManagement = lazy(() =>
+  import('./admin/CategoryManagement.tsx').then((m) => ({ default: m.CategoryManagement }))
+);
 const HomepageManagement = lazy(() =>
   import('./admin/HomepageManagement.tsx').then((m) => ({ default: m.HomepageManagement }))
 );
@@ -201,6 +204,7 @@ function AppRouter() {
               <Route path="books" element={<BookManagement />} />
               <Route path="books/add" element={<AddBook />} />
               <Route path="books/:id/edit" element={<EditBook />} />
+              <Route path="categories" element={<CategoryManagement />} />
               <Route path="homepage" element={<HomepageManagement />} />
               <Route path="users" element={<UserManagement />} />
               <Route path="ads" element={<AdManagement />} />

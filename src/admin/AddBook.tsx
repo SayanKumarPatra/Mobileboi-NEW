@@ -1,6 +1,7 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { CategoryMultiSelect } from '../components/admin/CategoryMultiSelect.tsx';
 import { PdfUrlPreviewField } from '../components/admin/PdfUrlPreviewField.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { createBookInFirestore } from '../services/api.ts';
@@ -39,6 +40,7 @@ export function AddBook() {
   const [processingPdf, setProcessingPdf] = useState(false);
 
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
   const [chapters, setChapters] = useState<BookChapter[]>([]);
@@ -142,6 +144,7 @@ export function AddBook() {
         authorBio: authorBio.trim(),
         description: description.trim(),
         copyrightNote: copyrightNote.trim(),
+        categoryIds,
         pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
         fileSizeBytes: pdfSizeBytes ?? undefined,
         coverUrl: coverUrl.trim(),
@@ -229,6 +232,8 @@ export function AddBook() {
             className={inputClass}
           />
         </div>
+
+        <CategoryMultiSelect selectedIds={categoryIds} onChange={setCategoryIds} />
 
         {/* Cover Image: Direct Upload or HTTPS URL */}
         <div>

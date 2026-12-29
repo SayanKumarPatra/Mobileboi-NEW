@@ -3,6 +3,19 @@ export interface BookChapter {
   page: number;
 }
 
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  icon?: string;
+  imageUrl?: string;
+  color?: string;
+  orderIndex: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Book {
   id: number;
   slug: string;
@@ -13,7 +26,10 @@ export interface Book {
   authorBio?: string;
   authorAliases?: string[];
   description: string;
+  /** Legacy single category string retained for backward compatibility. */
   category?: string;
+  /** Dynamic database category IDs assigned to this book (one or multiple). */
+  categoryIds?: string[];
   coverKey: string;
   coverUrl: string;
   pdfKey: string;
@@ -191,6 +207,7 @@ export interface DownloadRecord {
 
 export interface HomeDataResponse {
   banners: BannerItem[];
+  categories?: Category[];
   popularBooks: Book[];
   newBooks: Book[];
   featuredBooks: Book[];

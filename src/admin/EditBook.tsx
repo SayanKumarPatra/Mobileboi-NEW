@@ -1,10 +1,12 @@
 import { ArrowLeft, FileText, ImagePlus, Link2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CategoryMultiSelect } from '../components/admin/CategoryMultiSelect.tsx';
 import { PdfUrlPreviewField } from '../components/admin/PdfUrlPreviewField.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
-import { fetchAdminBook, updateBookInFirestore } from '../services/api.ts';
+import { fetchAdminBook, fetchAdminCategories, updateBookInFirestore } from '../services/api.ts';
 import type { Book, BookChapter } from '../types/index.ts';
+import { getBookCategoryIds } from '../utils/categories.ts';
 import {
   compressImageToDataUrl,
   formatFileSizeLabel,
@@ -43,6 +45,7 @@ export function EditBook() {
   const [processingPdf, setProcessingPdf] = useState(false);
 
   const [publishMode, setPublishMode] = useState<PublishMode>('publish');
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
   const [chapters, setChapters] = useState<BookChapter[]>([]);
@@ -63,7 +66,10 @@ export function EditBook() {
     let active = true;
     const load = async () => {
       try {
-        const fetched = await fetchAdminBook(bookId);
+        const [fetched, allCats] = await Promise.all([
+          fetchAdminBook(bookId),
+          fetchAdminCategories().catch(() => []),
+        ]);
         if (!active) return;
         setBook(fetched);
         setTitle(fetched.title);
@@ -78,6 +84,7 @@ export function EditBook() {
         setPdfMode(fetched.pdfUrl.startsWith('http') ? 'url' : 'upload');
         setPdfSizeBytes(fetched.fileSizeBytes ?? null);
         setPublishMode(fetched.published ? 'publish' : 'draft');
+        setCategoryIds(getBookCategoryIds(fetched, allCats));
         setIsFeatured(fetched.isFeatured);
         setIsPopular(Boolean(fetched.isPopular));
         setChapters(Array.isArray(fetched.chapters) ? fetched.chapters : []);
@@ -173,6 +180,7 @@ export function EditBook() {
         authorBio: authorBio.trim(),
         description: description.trim(),
         copyrightNote: copyrightNote.trim(),
+        categoryIds,
         pageCount: Number.isFinite(parsedPages) && parsedPages > 0 ? parsedPages : null,
         fileSizeBytes: pdfSizeBytes ?? undefined,
         coverUrl: coverUrl.trim(),
@@ -286,6 +294,12 @@ export function EditBook() {
               className={inputClass}
             />
           </div>
+
+          <CategoryMultiSelect
+            selectedIds={categoryIds}
+            onChange={setCategoryIds}
+            legacyCategory={book.category}
+          />
 
           {/* Cover Image */}
           <div>

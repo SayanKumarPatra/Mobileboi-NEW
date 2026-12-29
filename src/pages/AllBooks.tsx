@@ -5,9 +5,15 @@ import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
-import { fetchPublicAds, fetchPublicBooks, getCachedAds } from '../services/api.ts';
-import type { AdSlotConfig, Book, SortOrder } from '../types/index.ts';
-import { getSubjectCategoryById } from '../utils/categories.ts';
+import {
+  fetchPublicAds,
+  fetchPublicBooks,
+  getCachedActiveCategories,
+  getCachedAds,
+  subscribeCategories,
+} from '../services/api.ts';
+import type { AdSlotConfig, Book, Category, SortOrder } from '../types/index.ts';
+import { resolveCategoryByIdOrSlug } from '../utils/categories.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 
 const PAGE_SIZE = 12;
@@ -63,11 +69,21 @@ export function AllBooks() {
   const [error, setError] = useState('');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [ads, setAds] = useState<AdSlotConfig | null>(() => getCachedAds());
+  const [categories, setCategories] = useState<Category[]>(
+    () => getCachedActiveCategories() ?? []
+  );
 
   useEffect(() => {
     void fetchPublicAds()
       .then((nextAds) => setAds(nextAds))
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    return subscribeCategories(
+      (list) => setCategories(list),
+      { activeOnly: true }
+    );
   }, []);
 
   // Save scroll position on unmount so Back navigation returns cleanly to the same row
@@ -227,7 +243,10 @@ export function AllBooks() {
     [books]
   );
 
-  const activeCategoryDef = getSubjectCategoryById(activeCategory);
+  const activeCategoryDef = useMemo(() => {
+    const resolved = resolveCategoryByIdOrSlug(categories, activeCategory);
+    return resolved && resolved.active ? resolved : null;
+  }, [categories, activeCategory]);
   const sortLabel =
     sortOrder === 'popular' ? 'জনপ্রিয়' : sortOrder === 'oldest' ? 'পুরোনো' : 'নতুন বই';
 
@@ -236,7 +255,7 @@ export function AllBooks() {
       <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-            {activeAuthor ? activeAuthor : activeCategoryDef ? activeCategoryDef.label : 'বই খুঁজুন'}
+            {activeAuthor ? activeAuthor : activeCategoryDef ? activeCategoryDef.name : 'বই খুঁজুন'}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
@@ -303,7 +322,7 @@ export function AllBooks() {
               onClick={handleClearCategory}
               className="inline-flex items-center gap-1 rounded-lg bg-[#E8EEF7] px-2.5 py-1 font-medium text-[#102447] hover:bg-[#DCE6F4] dark:bg-[#13223A] dark:text-[#E2E8F0]"
             >
-              <span className="max-w-[180px] truncate">{activeCategoryDef.label}</span>
+              <span className="max-w-[180px] truncate">{activeCategoryDef.name}</span>
               <X className="h-3 w-3 shrink-0" />
             </button>
           )}

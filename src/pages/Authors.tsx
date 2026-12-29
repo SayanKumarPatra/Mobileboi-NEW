@@ -1,7 +1,13 @@
 import { ArrowLeft, ChevronRight, Search, User, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getCachedPublishedBooks, subscribePublishedBooks } from '../services/api.ts';
+import {
+  getCachedActiveCategories,
+  getCachedPublishedBooks,
+  subscribeCategories,
+  subscribePublishedBooks,
+} from '../services/api.ts';
+import type { Book, Category } from '../types/index.ts';
 import {
   buildAuthorsList,
   filterAuthors,
@@ -52,12 +58,17 @@ export function Authors() {
     }
   });
   const [debouncedQuery, setDebouncedQuery] = useState(searchQuery);
-  const [authors, setAuthors] = useState<AuthorSummary[] | null>(() => {
-    const cached = getCachedPublishedBooks();
-    return cached ? buildAuthorsList(cached) : null;
-  });
+  const [books, setBooks] = useState<Book[] | null>(() => getCachedPublishedBooks());
+  const [categories, setCategories] = useState<Category[]>(
+    () => getCachedActiveCategories() ?? []
+  );
   const [loadError, setLoadError] = useState(false);
   const [entered, setEntered] = useState(false);
+
+  const authors = useMemo<AuthorSummary[] | null>(
+    () => (books ? buildAuthorsList(books, categories) : null),
+    [books, categories]
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 250);
@@ -86,24 +97,32 @@ export function Authors() {
     }
   }, [searchQuery]);
 
-  // Single live subscription reusing existing published books metadata (no per-author requests)
+  // Single live subscription reusing existing published books & active categories metadata
   useEffect(() => {
     let active = true;
-    const unsubscribe = subscribePublishedBooks(
-      (books) => {
+    const unsubscribeBooks = subscribePublishedBooks(
+      (nextBooks) => {
         if (!active) return;
         setLoadError(false);
-        setAuthors(buildAuthorsList(books));
+        setBooks(nextBooks);
       },
       () => {
         if (!active) return;
         setLoadError(true);
-        setAuthors([]);
+        setBooks([]);
       }
+    );
+    const unsubscribeCats = subscribeCategories(
+      (nextCats) => {
+        if (!active) return;
+        setCategories(nextCats);
+      },
+      { activeOnly: true }
     );
     return () => {
       active = false;
-      unsubscribe();
+      unsubscribeBooks();
+      unsubscribeCats();
     };
   }, []);
 

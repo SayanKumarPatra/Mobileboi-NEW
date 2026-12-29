@@ -32,34 +32,105 @@ function DownloadCover({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+function PdfDownloadIcon() {
+  return (
+    <svg
+      viewBox="0 0 112 104"
+      fill="none"
+      aria-hidden="true"
+      className="h-[88px] w-[96px] sm:h-[96px] sm:w-[104px]"
+    >
+      {/* Subtle top-right corner rays */}
+      <path d="M84 13L88 6" stroke="#9AA8B8" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M92 22L100 18" stroke="#9AA8B8" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M94 34L103 34" stroke="#9AA8B8" strokeWidth="3.5" strokeLinecap="round" />
+
+      {/* Folded-corner document outline */}
+      <path
+        d="M32 14H66L84 32V82C84 87.5228 79.5228 92 74 92H32C26.4772 92 22 87.5228 22 82V24C22 18.4772 26.4772 14 32 14Z"
+        stroke="#8B9BAC"
+        strokeWidth="3.8"
+        strokeLinejoin="round"
+        className="fill-transparent dark:stroke-[#94A3B8]"
+      />
+      <path
+        d="M66 14V26C66 29.3137 68.6863 32 72 32H84"
+        stroke="#8B9BAC"
+        strokeWidth="3.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="dark:stroke-[#94A3B8]"
+      />
+
+      {/* Red PDF badge */}
+      <rect x="10" y="45" width="42" height="22" rx="5" fill="#DC4437" />
+      <text
+        x="31"
+        y="60.5"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="13.5"
+        fontWeight="700"
+        fontFamily="Inter, system-ui, sans-serif"
+        letterSpacing="0.03em"
+      >
+        PDF
+      </text>
+
+      {/* Download arrow & tray */}
+      <path
+        d="M64 49V69"
+        stroke="#78889A"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        className="dark:stroke-[#CBD5E1]"
+      />
+      <path
+        d="M55.5 61.5L64 70L72.5 61.5"
+        stroke="#78889A"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="dark:stroke-[#CBD5E1]"
+      />
+      <path
+        d="M55 79H73"
+        stroke="#78889A"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        className="dark:stroke-[#CBD5E1]"
+      />
+    </svg>
+  );
+}
+
 export function Downloads() {
   const { downloads, removeDownloadRecord } = useAppState();
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 py-4 sm:px-6 sm:py-6">
-      <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-        ডাউনলোড তালিকা
-      </h1>
-      <p className="mt-0.5 text-[13px] leading-[1.55] text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
-        আপনার ডাউনলোড করা PDF বইগুলোর ইতিহাস (মূল ফাইল ব্রাউজারের ডাউনলোড ফোল্ডারে সংরক্ষিত থাকে)
-      </p>
+    <div className="mx-auto max-w-[960px] px-4 pt-3.5 pb-6 sm:px-6 sm:pt-5 sm:pb-8">
+      <div className="w-fit">
+        <h1 className="text-[22px] font-bold leading-[1.25] tracking-[-0.01em] text-[#0B192C] sm:text-[25px] dark:text-white">
+          ডাউনলোড তালিকা
+        </h1>
+        <div
+          aria-hidden="true"
+          className="mt-1.5 h-[3px] w-[142px] rounded-full bg-[linear-gradient(90deg,#1689F5_0%,rgba(22,137,245,0.45)_58%,rgba(22,137,245,0)_100%)]"
+        />
+      </div>
 
       {downloads.length === 0 ? (
-        <div className="mt-6 rounded-[18px] border border-[#E2E8F0] bg-white p-10 text-center shadow-[0_2px_8px_rgba(17,36,64,0.04)] dark:border-[#24395A] dark:bg-[#13223A]">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[16px] bg-[#112440]/[0.06] text-[#112440] dark:bg-white/10 dark:text-[#F4C542]">
-            <Download className="h-7 w-7" strokeWidth={1.8} />
-          </div>
-          <h2 className="mt-3.5 text-[17px] font-bold text-[#101828] sm:text-lg dark:text-white">
-            আপনার ডাউনলোড করা বই এখানে দেখা যাবে।
-          </h2>
-          <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            যেকোনো বইয়ের পাতা থেকে PDF ডাউনলোড করলে সেটি এই তালিকায় যুক্ত হবে।
+        <div className="flex flex-col items-center justify-center px-2 pt-10 pb-8 text-center sm:pt-14 sm:pb-12">
+          <PdfDownloadIcon />
+          <p className="mt-4 text-[16px] font-medium leading-[1.45] text-[#101828] sm:text-[17px] dark:text-[#E2E8F0]">
+            এখনো কোনো বই ডাউনলোড করা হয়নি।
           </p>
           <Link
             to="/explore"
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
+            className="mt-6 inline-flex min-h-[46px] min-w-[164px] items-center justify-center gap-2 rounded-[14px] bg-[#112440] px-6 py-2.5 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#233C5E] active:scale-[0.98]"
           >
-            বই খুঁজুন
+            <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={2.1} aria-hidden="true" />
+            <span>বই খুঁজুন</span>
           </Link>
         </div>
       ) : (

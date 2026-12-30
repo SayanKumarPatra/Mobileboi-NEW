@@ -7,6 +7,7 @@ import { fetchNotifications, getCachedNotifications } from '../../services/api.t
 import type { AppNotification } from '../../types/index.ts';
 import { formatBengaliDate } from '../../utils/format.ts';
 import {
+  GUEST_PROFILE_AVATAR_FIT_STYLE,
   getDefaultProfileAvatar,
   getProfileAvatarSrc,
   getProfileAvatarWebpSrc,
@@ -157,7 +158,7 @@ export function PublicHeader() {
                 const avatarWebp = getProfileAvatarWebpSrc(user);
                 const fallbackSrc = getDefaultProfileAvatar(user);
                 return (
-                  <picture className="block h-[24px] w-[24px] shrink-0 sm:h-[26px] sm:w-[26px]">
+                  <picture className="block h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full ring-1 ring-[#112440]/10 sm:h-[26px] sm:w-[26px]">
                     {avatarWebp && <source srcSet={avatarWebp} type="image/webp" />}
                     <img
                       key={avatarSrc}
@@ -173,7 +174,8 @@ export function PublicHeader() {
                           img.src = fallbackSrc;
                         }
                       }}
-                      className="h-full w-full rounded-full bg-[#FDF7EA] object-cover object-center ring-1 ring-[#112440]/10 select-none"
+                      style={!user ? GUEST_PROFILE_AVATAR_FIT_STYLE : undefined}
+                      className="h-full w-full bg-[#FDF7EA] object-cover object-center select-none"
                     />
                   </picture>
                 );

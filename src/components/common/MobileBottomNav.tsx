@@ -90,8 +90,10 @@ function buildLiquidBarPath(width: number): { full: string; topRim: string; wave
   return { full, topRim, waveHalf: hw };
 }
 
-/** Crisp custom SVG icons matching the attached reference image pixel-for-pixel. */
+/** Crisp rounded outline SVG icons aligned with MobileBoi's reference navigation bar style. */
 function renderItemIcon(item: FloatingNavItem, active: boolean, className: string) {
+  const strokeWidth = active ? '2.1' : '1.9';
+
   if (item.customIcon === 'home') {
     return (
       <svg
@@ -101,8 +103,11 @@ function renderItemIcon(item: FloatingNavItem, active: boolean, className: strin
         aria-hidden="true"
       >
         <path
-          d="M11.1 3.35a1.4 1.4 0 0 1 1.8 0l7.45 6.38c.46.4.65.98.65 1.54V18.5A2.5 2.5 0 0 1 18.5 21h-3.65a.85.85 0 0 1-.85-.85v-4.25a2 2 0 0 0-4 0v4.25a.85.85 0 0 1-.85.85H5.5A2.5 2.5 0 0 1 3 18.5v-7.23c0-.56.19-1.14.65-1.54l7.45-6.38Z"
-          fill="currentColor"
+          d="M10.55 4.45Q12 3.25 13.45 4.45L18.8 8.95Q20 9.95 20 11.5V17.7Q20 20.1 17.6 20.1H15.3Q14.6 20.1 14.6 19.4V16.6A2.6 2.6 0 0 0 9.4 16.6V19.4Q9.4 20.1 8.7 20.1H6.4Q4 20.1 4 17.7V11.5Q4 9.95 5.2 8.95Z"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );
@@ -119,15 +124,18 @@ function renderItemIcon(item: FloatingNavItem, active: boolean, className: strin
         <circle
           cx="10.8"
           cy="10.8"
-          r="6.6"
+          r="5.9"
           stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
         <path
-          d="M15.85 15.85 20.1 20.1"
+          d="M15.25 15.25 19.6 19.6"
           stroke="currentColor"
-          strokeWidth={active ? '2.55' : '2.25'}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );
@@ -154,23 +162,32 @@ function renderItemIcon(item: FloatingNavItem, active: boolean, className: strin
         aria-hidden="true"
       >
         <path
-          d="M12 4.3v10.1"
+          d="M13.3 3.7H7.9A2.4 2.4 0 0 0 5.5 6.1V17.9A2.4 2.4 0 0 0 7.9 20.3H16.1A2.4 2.4 0 0 0 18.5 17.9V9.1Q18.5 8.45 18.05 8L14.2 4.15Q13.75 3.7 13.3 3.7Z"
           stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
-          strokeLinecap="round"
-        />
-        <path
-          d="m7.9 10.6 4.1 4.2 4.1-4.2"
-          stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
         <path
-          d="M4.6 16.3v1.2a2.2 2.2 0 0 0 2.2 2.2h10.4a2.2 2.2 0 0 0 2.2-2.2v-1.2"
+          d="M13.3 3.9V7.1A1.8 1.8 0 0 0 15.1 8.9H18.3"
           stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M12 10.9V16.6"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M9.45 14.15 12 16.7 14.55 14.15"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );
@@ -186,23 +203,26 @@ function renderItemIcon(item: FloatingNavItem, active: boolean, className: strin
       >
         <circle
           cx="12"
-          cy="8.1"
-          r="3.8"
+          cy="7.9"
+          r="3.6"
           stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
         <path
-          d="M5.2 19.6c0-3.25 3.04-5.4 6.8-5.4s6.8 2.15 6.8 5.4"
+          d="M5.2 19.6c.8-3.2 3.55-5.05 6.8-5.05s6 1.85 6.8 5.05"
           stroke="currentColor"
-          strokeWidth={active ? '2.5' : '2.25'}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );
   }
 
   const FallbackIcon = item.icon;
-  return <FallbackIcon className={className} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true" />;
+  return <FallbackIcon className={className} strokeWidth={active ? 2.1 : 1.9} aria-hidden="true" />;
 }
 
 interface SpringState {

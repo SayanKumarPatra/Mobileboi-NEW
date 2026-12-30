@@ -1,9 +1,16 @@
+import type { CSSProperties } from 'react';
 import type { ReaderUser } from '../types/index.ts';
 
-/** Guest mode default profile avatar (emoji wearing glasses holding a teal book). */
+/** Guest mode default profile avatar (minimal rounded bearded silhouette on soft blue circle). */
 export const GUEST_PROFILE_AVATAR =
-  '/assets/aistudio/046177e5-969a-4358-a80a-cdd4d5b5c7ed_3187ea9b.png';
-export const GUEST_PROFILE_AVATAR_WEBP = '/assets/aistudio/guest-avatar.webp';
+  '/assets/aistudio/file_00000000991c9211b720dcada943feba_bf39c80f.png';
+export const GUEST_PROFILE_AVATAR_WEBP = '';
+
+/** Centers the attached Guest avatar circle edge-to-edge inside circular avatar frames without white margin. */
+export const GUEST_PROFILE_AVATAR_FIT_STYLE: CSSProperties = {
+  transform: 'scale(1.15) translate(-0.89%, -4.41%)',
+  transformOrigin: '50% 50%',
+};
 
 /** Registered/logged-in user default profile avatar (waving character in dark green sweater). */
 export const REGISTERED_PROFILE_AVATAR =
@@ -45,9 +52,9 @@ export function getProfileAvatarSrc(user: ReaderUser | null | undefined): string
   return REGISTERED_PROFILE_AVATAR;
 }
 
-/** Returns companion WebP source only when rendering a default built-in avatar. */
+/** Returns companion WebP source only when rendering a built-in avatar that has a WebP asset. */
 export function getProfileAvatarWebpSrc(user: ReaderUser | null | undefined): string | null {
-  if (!user) return GUEST_PROFILE_AVATAR_WEBP;
+  if (!user) return GUEST_PROFILE_AVATAR_WEBP || null;
   const candidate = (user as UserWithOptionalPhoto).photoUrl ?? (user as UserWithOptionalPhoto).avatarUrl;
   if (typeof candidate === 'string' && isSafeAvatarUrl(candidate)) {
     return null;

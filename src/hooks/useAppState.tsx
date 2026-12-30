@@ -26,7 +26,10 @@ import { mergeVisitedPages } from '../utils/readingProgress.ts';
 const ONBOARDING_KEY = 'mobileboi_onboarding_done';
 const GUEST_KEY = 'mobileboi_guest_mode';
 const THEME_KEY = 'mobileboi_theme';
+const LANGUAGE_KEY = 'mobileboi_language';
 const LIBRARY_KEY = 'mobileboi_library_v1';
+
+export type AppLanguage = 'bn' | 'en';
 
 interface LocalLibraryState {
   savedSlugs: string[];
@@ -143,6 +146,10 @@ interface AppContextValue {
   toggleTheme: () => void;
   setTheme: (next: 'light' | 'dark') => void;
 
+  // Language
+  language: AppLanguage;
+  setLanguage: (next: AppLanguage) => void;
+
   // Reader User Auth
   user: ReaderUser | null;
   authChecked: boolean;
@@ -204,6 +211,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
+  const [language, setLanguageState] = useState<AppLanguage>(() => {
+    try {
+      return localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'bn';
+    } catch {
+      return 'bn';
+    }
+  });
+
   const [user, setUser] = useState<ReaderUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [library, setLibrary] = useState<LocalLibraryState>(readLocalLibrary);
@@ -243,6 +258,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [theme]);
+
+  // Apply active language on <html lang="...">
+  useEffect(() => {
+    document.documentElement.lang = language;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
 
   // Persist local library for Guest Mode & fast debounced RTDB sync for signed-in users
   useEffect(() => {
@@ -533,6 +558,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const setLanguage = useCallback((next: AppLanguage) => {
+    setLanguageState(next);
+  }, []);
+
   const contextValue = useMemo<AppContextValue>(
     () => ({
       hasCompletedOnboarding,
@@ -542,6 +571,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       theme,
       toggleTheme,
       setTheme,
+      language,
+      setLanguage,
       user,
       authChecked,
       login,
@@ -568,6 +599,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       theme,
       toggleTheme,
       setTheme,
+      language,
+      setLanguage,
       user,
       authChecked,
       login,

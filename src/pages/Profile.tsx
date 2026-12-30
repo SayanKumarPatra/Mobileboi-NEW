@@ -24,10 +24,10 @@ import { Link } from 'react-router-dom';
 import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
-import { useAppState } from '../hooks/useAppState.tsx';
-import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
+import { useAppState, type AppLanguage } from '../hooks/useAppState.tsx';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
+  GUEST_PROFILE_AVATAR_FIT_STYLE,
   getDefaultProfileAvatar,
   getProfileAvatarSrc,
   getProfileAvatarWebpSrc,
@@ -38,19 +38,35 @@ import {
   getPagesReadCount,
 } from '../utils/readingProgress.ts';
 
+function formatReadingDurationEn(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  if (safe < 60) return safe > 0 ? `${safe} sec` : '';
+  const totalMinutes = Math.floor(safe / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  return `${totalMinutes} min`;
+}
+
 export function Profile() {
-  const { settings } = useSiteSettings();
   // App install row stays permanently visible (shows "ইনস্টল করা হয়েছে" once installed)
   const {
     user,
     theme,
     toggleTheme,
+    language,
+    setLanguage,
     logout,
     updateName,
     readingHistory,
     downloads,
     showToast,
   } = useAppState();
+
+  const isEn = language === 'en';
+  const fmtNum = (n: number) => (isEn ? String(n) : toBengaliNumber(n));
 
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name ?? '');
@@ -81,9 +97,17 @@ export function Profile() {
       completedBooks,
       totalPagesRead,
       avgProgress,
-      totalReadingTimeLabel: formatReadingDurationBn(totalSec),
+      totalReadingTimeLabel: isEn
+        ? formatReadingDurationEn(totalSec)
+        : formatReadingDurationBn(totalSec),
     };
-  }, [readingHistory]);
+  }, [readingHistory, isEn]);
+
+  const handleLanguageChange = (next: AppLanguage) => {
+    if (next === language) return;
+    setLanguage(next);
+    showToast(next === 'en' ? 'Language changed to English' : 'ভাষা বাংলা নির্বাচন করা হয়েছে');
+  };
 
   const handleSaveName = async (e: FormEvent) => {
     e.preventDefault();
@@ -105,25 +129,25 @@ export function Profile() {
 
   const supportLinks = [
     {
-      label: 'আমাদের সম্পর্কে',
+      label: isEn ? 'About Us' : 'আমাদের সম্পর্কে',
       icon: Info,
       iconColorClass: 'text-[#6366F1] dark:text-[#818CF8]',
       to: '/about',
     },
     {
-      label: 'যোগাযোগ ও সহায়তা',
+      label: isEn ? 'Contact & Support' : 'যোগাযোগ ও সহায়তা',
       icon: HelpCircle,
       iconColorClass: 'text-[#2563EB] dark:text-[#60A5FA]',
       to: '/contact',
     },
     {
-      label: 'গোপনীয়তা নীতি',
+      label: isEn ? 'Privacy Policy' : 'গোপনীয়তা নীতি',
       icon: Shield,
       iconColorClass: 'text-[#0D9488] dark:text-[#2DD4BF]',
       to: '/about#privacy',
     },
     {
-      label: 'ব্যবহারের শর্তাবলি',
+      label: isEn ? 'Terms & Conditions' : 'ব্যবহারের শর্তাবলি',
       icon: FileText,
       iconColorClass: 'text-[#64748B] dark:text-[#94A3B8]',
       to: '/about#copyright',
@@ -133,7 +157,7 @@ export function Profile() {
   return (
     <div className="mx-auto max-w-[780px] overflow-x-clip px-3 pt-2 pb-2 sm:px-5 sm:pt-4 sm:pb-5">
       <h1 className="text-[17px] font-bold leading-tight tracking-[-0.01em] text-[#101828] sm:text-[21px] dark:text-white">
-        প্রোফাইল
+        {isEn ? 'Profile' : 'প্রোফাইল'}
       </h1>
 
       {/* A. Profile Card — Clean, Compact, Unified Default Avatar for Guest & Registered */}
@@ -151,7 +175,7 @@ export function Profile() {
                   <img
                     key={avatarSrc}
                     src={avatarSrc}
-                    alt={user ? user.name : 'গেস্ট পাঠক'}
+                    alt={user ? user.name : isEn ? 'Guest Reader' : 'গেস্ট পাঠক'}
                     width={80}
                     height={80}
                     decoding="async"
@@ -162,6 +186,7 @@ export function Profile() {
                         img.src = fallbackSrc;
                       }
                     }}
+                    style={!user ? GUEST_PROFILE_AVATAR_FIT_STYLE : undefined}
                     className="h-full w-full object-cover object-center select-none"
                   />
                 </picture>
@@ -173,17 +198,19 @@ export function Profile() {
             /* Guest User State */
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[17.5px] font-bold leading-[1.2] text-[#0F172A] sm:text-[19.5px] dark:text-white">
-                গেস্ট পাঠক
+                {isEn ? 'Guest Reader' : 'গেস্ট পাঠক'}
               </h2>
               <p className="mt-0.5 text-[11.5px] leading-[1.35] text-[#475569] sm:text-[12.5px] dark:text-[#CBD5E1]">
-                আপনার পড়ার তথ্য এই ডিভাইসে সংরক্ষিত হচ্ছে
+                {isEn
+                  ? 'Your reading data is saved on this device'
+                  : 'আপনার পড়ার তথ্য এই ডিভাইসে সংরক্ষিত হচ্ছে'}
               </p>
               <Link
                 to="/auth"
                 className="mt-2 inline-flex min-h-[30px] items-center gap-1.5 rounded-full bg-[#0E2440] px-3.5 py-1 text-[11.5px] font-semibold whitespace-nowrap text-white transition-colors duration-150 ease-out hover:bg-[#1B385C] active:scale-[0.98] sm:min-h-[32px] sm:text-[12px] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8]"
               >
                 <UserPlus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                <span>লগইন / অ্যাকাউন্ট তৈরি</span>
+                <span>{isEn ? 'Login / Create Account' : 'লগইন / অ্যাকাউন্ট তৈরি'}</span>
               </Link>
             </div>
           ) : (
@@ -198,7 +225,7 @@ export function Profile() {
                   <svg
                     viewBox="3 1.12 18 18"
                     className="h-[16px] w-[16px] shrink-0 sm:h-[17px] sm:w-[17px]"
-                    aria-label="নিবন্ধিত অ্যাকাউন্ট"
+                    aria-label={isEn ? 'Registered account' : 'নিবন্ধিত অ্যাকাউন্ট'}
                     role="img"
                   >
                     <path
@@ -223,10 +250,18 @@ export function Profile() {
                     setNameInput(user.name);
                     setEditing((prev) => !prev);
                   }}
-                  aria-label={editing ? 'সম্পাদনা বাতিল করুন' : 'প্রোফাইল সম্পাদনা'}
+                  aria-label={
+                    editing
+                      ? isEn
+                        ? 'Cancel editing'
+                        : 'সম্পাদনা বাতিল করুন'
+                      : isEn
+                        ? 'Edit profile'
+                        : 'প্রোফাইল সম্পাদনা'
+                  }
                   className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#334155] transition-colors duration-150 ease-out hover:bg-[#F8FAFC] active:scale-[0.97] sm:px-3 sm:text-[11.5px] dark:border-[#334E73] dark:bg-[#0F1E36] dark:text-[#E2E8F0] dark:hover:bg-[#172B49]"
                 >
-                  <span>{editing ? 'বাতিল' : 'সম্পাদনা'}</span>
+                  <span>{editing ? (isEn ? 'Cancel' : 'বাতিল') : isEn ? 'Edit' : 'সম্পাদনা'}</span>
                   <Pencil className="h-3 w-3 shrink-0" strokeWidth={2} />
                 </button>
               </div>
@@ -242,7 +277,7 @@ export function Profile() {
                     className="h-3 w-3 shrink-0 fill-[#F59E0B] text-[#F59E0B]"
                     strokeWidth={2}
                   />
-                  <span>ফ্রি অ্যাকাউন্ট</span>
+                  <span>{isEn ? 'Free Account' : 'ফ্রি অ্যাকাউন্ট'}</span>
                 </span>
               </div>
             </div>
@@ -258,8 +293,8 @@ export function Profile() {
               type="text"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              placeholder="আপনার নাম লিখুন"
-              aria-label="আপনার নাম"
+              placeholder={isEn ? 'Enter your name' : 'আপনার নাম লিখুন'}
+              aria-label={isEn ? 'Your name' : 'আপনার নাম'}
               className="min-h-[38px] flex-1 rounded-[9px] border border-[#CBD5E1] bg-white px-2.5 text-[13px] text-[#0B192C] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 dark:border-[#334E73] dark:bg-[#0B1526] dark:text-white"
             />
             <div className="flex gap-1.5">
@@ -268,14 +303,20 @@ export function Profile() {
                 disabled={saving || !nameInput.trim()}
                 className="min-h-[38px] flex-1 shrink-0 rounded-[9px] bg-[#0E2440] px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-60 sm:flex-none dark:bg-[#2563EB]"
               >
-                {saving ? 'সংরক্ষণ...' : 'সংরক্ষণ'}
+                {saving
+                  ? isEn
+                    ? 'Saving...'
+                    : 'সংরক্ষণ...'
+                  : isEn
+                    ? 'Save'
+                    : 'সংরক্ষণ'}
               </button>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
                 className="min-h-[38px] shrink-0 rounded-[9px] border border-[#CBD5E1] bg-white px-3 text-[12.5px] font-medium text-[#475569] dark:border-[#334E73] dark:bg-transparent dark:text-[#CBD5E1]"
               >
-                বাতিল
+                {isEn ? 'Cancel' : 'বাতিল'}
               </button>
             </div>
           </form>
@@ -283,14 +324,15 @@ export function Profile() {
       </section>
 
       {/* B. Reading Statistics — Compact Asymmetric 2-column Pastel Bento Layout */}
-      <section aria-label="পড়ার পরিসংখ্যান" className="mt-2.5 sm:mt-3.5">
+      <section aria-label={isEn ? 'Reading Statistics' : 'পড়ার পরিসংখ্যান'} className="mt-2.5 sm:mt-3.5">
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <h2 className="text-[14.5px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
-            পড়ার পরিসংখ্যান
+            {isEn ? 'Reading Statistics' : 'পড়ার পরিসংখ্যান'}
           </h2>
           {stats.totalReadingTimeLabel && (
             <span className="text-[10.5px] font-medium text-[#64748B] tabular-nums sm:text-[11px] dark:text-[#94A3B8]">
-              মোট সময়: {stats.totalReadingTimeLabel}
+              {isEn ? 'Total time: ' : 'মোট সময়: '}
+              {stats.totalReadingTimeLabel}
             </span>
           )}
         </div>
@@ -309,7 +351,7 @@ export function Profile() {
                     strokeWidth={2.2}
                   />
                   <span className="truncate text-[11px] font-semibold leading-[1.2] text-[#1E293B] min-[375px]:text-[12px] sm:text-[13px] dark:text-[#CBD5E1]">
-                    পড়ার অগ্রগতি
+                    {isEn ? 'Reading Progress' : 'পড়ার অগ্রগতি'}
                   </span>
                 </span>
                 <ChevronRight
@@ -319,7 +361,7 @@ export function Profile() {
               </div>
 
               <p className="mt-1.5 text-[24px] font-bold leading-none tracking-[-0.02em] text-[#0F172A] tabular-nums sm:mt-2 sm:text-[28px] dark:text-white">
-                {toBengaliNumber(stats.avgProgress)}%
+                {fmtNum(stats.avgProgress)}%
               </p>
             </div>
 
@@ -331,7 +373,9 @@ export function Profile() {
                 />
               </div>
               <p className="mt-1.5 truncate text-[10px] font-medium leading-[1.25] text-[#334155] tabular-nums min-[375px]:text-[10.5px] sm:text-[11.5px] dark:text-[#CBD5E1]">
-                মোট {toBengaliNumber(stats.totalPagesRead)} পৃষ্ঠা পড়া হয়েছে
+                {isEn
+                  ? `${fmtNum(stats.totalPagesRead)} pages read`
+                  : `মোট ${fmtNum(stats.totalPagesRead)} পৃষ্ঠা পড়া হয়েছে`}
               </p>
             </div>
           </Link>
@@ -343,15 +387,17 @@ export function Profile() {
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-[11px] font-medium leading-[1.2] text-[#334155] min-[375px]:text-[11.5px] sm:text-[12.5px] dark:text-[#CBD5E1]">
-                মোট পড়া বই
+                {isEn ? 'Books Started' : 'মোট পড়া বই'}
               </span>
               <button
                 type="button"
-                aria-label="মোট পড়া বই সম্পর্কে তথ্য"
+                aria-label={isEn ? 'Info about books started' : 'মোট পড়া বই সম্পর্কে তথ্য'}
                 onClick={(e) =>
                   handleStatInfo(
                     e,
-                    `আপনি এ পর্যন্ত ${toBengaliNumber(stats.totalBooksRead)}টি বই পড়া শুরু করেছেন`
+                    isEn
+                      ? `You have started reading ${fmtNum(stats.totalBooksRead)} books`
+                      : `আপনি এ পর্যন্ত ${fmtNum(stats.totalBooksRead)}টি বই পড়া শুরু করেছেন`
                   )
                 }
                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
@@ -364,7 +410,7 @@ export function Profile() {
                 <BookOpen className="h-[13px] w-[13px] sm:h-[14px] sm:w-[14px]" strokeWidth={2.2} />
               </span>
               <p className="truncate text-[19px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[22px] dark:text-white">
-                {toBengaliNumber(stats.totalBooksRead)}
+                {fmtNum(stats.totalBooksRead)}
               </p>
             </div>
           </Link>
@@ -376,15 +422,17 @@ export function Profile() {
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-[11px] font-medium leading-[1.2] text-[#334155] min-[375px]:text-[11.5px] sm:text-[12.5px] dark:text-[#CBD5E1]">
-                বর্তমানে পড়ছেন
+                {isEn ? 'Reading Now' : 'বর্তমানে পড়ছেন'}
               </span>
               <button
                 type="button"
-                aria-label="বর্তমানে পড়ছেন সম্পর্কে তথ্য"
+                aria-label={isEn ? 'Info about reading now' : 'বর্তমানে পড়ছেন সম্পর্কে তথ্য'}
                 onClick={(e) =>
                   handleStatInfo(
                     e,
-                    `আপনার ${toBengaliNumber(stats.currentlyReading)}টি বই এখনো চলমান আছে`
+                    isEn
+                      ? `You currently have ${fmtNum(stats.currentlyReading)} books in progress`
+                      : `আপনার ${fmtNum(stats.currentlyReading)}টি বই এখনো চলমান আছে`
                   )
                 }
                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
@@ -397,7 +445,7 @@ export function Profile() {
                 <Clock className="h-[13px] w-[13px] sm:h-[14px] sm:w-[14px]" strokeWidth={2.2} />
               </span>
               <p className="truncate text-[19px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[22px] dark:text-white">
-                {toBengaliNumber(stats.currentlyReading)}
+                {fmtNum(stats.currentlyReading)}
               </p>
             </div>
           </Link>
@@ -409,15 +457,17 @@ export function Profile() {
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-[11px] font-medium leading-[1.2] text-[#334155] min-[375px]:text-[11.5px] sm:text-[12.5px] dark:text-[#CBD5E1]">
-                মোট ডাউনলোড
+                {isEn ? 'Downloads' : 'মোট ডাউনলোড'}
               </span>
               <button
                 type="button"
-                aria-label="মোট ডাউনলোড সম্পর্কে তথ্য"
+                aria-label={isEn ? 'Info about downloads' : 'মোট ডাউনলোড সম্পর্কে তথ্য'}
                 onClick={(e) =>
                   handleStatInfo(
                     e,
-                    `আপনি মোট ${toBengaliNumber(downloads.length)}টি বই ডাউনলোড করেছেন`
+                    isEn
+                      ? `You have downloaded ${fmtNum(downloads.length)} books`
+                      : `আপনি মোট ${fmtNum(downloads.length)}টি বই ডাউনলোড করেছেন`
                   )
                 }
                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
@@ -430,7 +480,7 @@ export function Profile() {
                 <Download className="h-[13px] w-[13px] sm:h-[14px] sm:w-[14px]" strokeWidth={2.3} />
               </span>
               <p className="truncate text-[19px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[22px] dark:text-white">
-                {toBengaliNumber(downloads.length)}
+                {fmtNum(downloads.length)}
               </p>
             </div>
           </Link>
@@ -442,15 +492,17 @@ export function Profile() {
           >
             <div className="flex items-center justify-between gap-1">
               <span className="truncate text-[11px] font-medium leading-[1.2] text-[#334155] min-[375px]:text-[11.5px] sm:text-[12.5px] dark:text-[#CBD5E1]">
-                সম্পূর্ণ পড়া বই
+                {isEn ? 'Completed' : 'সম্পূর্ণ পড়া বই'}
               </span>
               <button
                 type="button"
-                aria-label="সম্পূর্ণ পড়া বই সম্পর্কে তথ্য"
+                aria-label={isEn ? 'Info about completed books' : 'সম্পূর্ণ পড়া বই সম্পর্কে তথ্য'}
                 onClick={(e) =>
                   handleStatInfo(
                     e,
-                    `আপনি মোট ${toBengaliNumber(stats.completedBooks)}টি বই সম্পূর্ণ পড়েছেন`
+                    isEn
+                      ? `You have completed ${fmtNum(stats.completedBooks)} books`
+                      : `আপনি মোট ${fmtNum(stats.completedBooks)}টি বই সম্পূর্ণ পড়েছেন`
                   )
                 }
                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:text-[#475569] dark:hover:text-white"
@@ -463,7 +515,7 @@ export function Profile() {
                 <BookOpenCheck className="h-[13px] w-[13px] sm:h-[14px] sm:w-[14px]" strokeWidth={2.2} />
               </span>
               <p className="truncate text-[19px] font-bold leading-none text-[#0F172A] tabular-nums sm:text-[22px] dark:text-white">
-                {toBengaliNumber(stats.completedBooks)}
+                {fmtNum(stats.completedBooks)}
               </p>
             </div>
           </Link>
@@ -473,25 +525,64 @@ export function Profile() {
       <hr aria-hidden="true" className="my-3 border-0 border-t border-dashed border-[#CBD5E1] sm:my-4 dark:border-[#24395A]" />
 
       {/* C. Settings (Real working settings only) */}
-      <section aria-label="সেটিংস">
+      <section aria-label={isEn ? 'Settings' : 'সেটিংস'}>
         <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
-          সেটিংস
+          {isEn ? 'Settings' : 'সেটিংস'}
         </h2>
         <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
           <ProfileMenuRow
-            label="থিম পরিবর্তন"
+            label={isEn ? 'Appearance' : 'থিম পরিবর্তন'}
             icon={theme === 'dark' ? Sun : Moon}
             iconColorClass={theme === 'dark' ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#64748B]'}
-            meta={theme === 'dark' ? 'ডার্ক মোড' : 'লাইট মোড'}
+            meta={
+              theme === 'dark'
+                ? isEn
+                  ? 'Dark Mode'
+                  : 'ডার্ক মোড'
+                : isEn
+                  ? 'Light Mode'
+                  : 'লাইট মোড'
+            }
             onClick={toggleTheme}
             isLast={false}
           />
 
           <ProfileMenuRow
-            label="ভাষা"
+            label={isEn ? 'Language' : 'ভাষা'}
             icon={Globe}
             iconColorClass="text-[#6366F1] dark:text-[#818CF8]"
-            meta={`বাংলা · ${settings.siteName}`}
+            meta={
+              <div
+                role="group"
+                aria-label={isEn ? 'Select language' : 'ভাষা নির্বাচন করুন'}
+                className="inline-flex items-center rounded-full bg-[#F1F5F9] p-[2px] dark:bg-[#0B1526]"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleLanguageChange('bn')}
+                  aria-pressed={language === 'bn'}
+                  className={`rounded-full px-2.5 py-[3px] text-[11px] font-semibold leading-tight whitespace-nowrap transition-colors duration-150 ${
+                    language === 'bn'
+                      ? 'bg-[#0E2440] text-white shadow-xs dark:bg-[#2563EB]'
+                      : 'text-[#475569] hover:text-[#0B192C] dark:text-[#CBD5E1] dark:hover:text-white'
+                  }`}
+                >
+                  বাংলা
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLanguageChange('en')}
+                  aria-pressed={language === 'en'}
+                  className={`rounded-full px-2.5 py-[3px] text-[11px] font-semibold leading-tight whitespace-nowrap transition-colors duration-150 ${
+                    language === 'en'
+                      ? 'bg-[#0E2440] text-white shadow-xs dark:bg-[#2563EB]'
+                      : 'text-[#475569] hover:text-[#0B192C] dark:text-[#CBD5E1] dark:hover:text-white'
+                  }`}
+                >
+                  English
+                </button>
+              </div>
+            }
             isLast={false}
           />
 
@@ -502,14 +593,14 @@ export function Profile() {
       </section>
 
       {/* E. Support & Policies */}
-      <section aria-label="সহায়তা ও তথ্য" className="mt-2.5 sm:mt-3.5">
+      <section aria-label={isEn ? 'Support & Info' : 'সহায়তা ও তথ্য'} className="mt-2.5 sm:mt-3.5">
         <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
-          সহায়তা ও তথ্য
+          {isEn ? 'Support & Info' : 'সহায়তা ও তথ্য'}
         </h2>
         <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
           {supportLinks.map((item, index) => (
             <ProfileMenuRow
-              key={item.label}
+              key={item.to}
               label={item.label}
               icon={item.icon}
               iconColorClass={item.iconColorClass}
@@ -528,7 +619,7 @@ export function Profile() {
           className="mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#DC2626]/25 bg-white px-4 py-1.5 text-[13px] font-semibold text-[#DC2626] transition-colors duration-150 ease-out hover:bg-[#DC2626]/8 active:bg-[#DC2626]/12 dark:bg-[#13223A] dark:text-[#F87171] dark:hover:bg-[#DC2626]/15"
         >
           <LogOut className="h-[16px] w-[16px]" strokeWidth={1.9} />
-          <span>লগআউট করুন</span>
+          <span>{isEn ? 'Log Out' : 'লগআউট করুন'}</span>
         </button>
       )}
     </div>

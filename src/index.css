@@ -1303,4 +1303,62 @@ h4 {
     position: relative;
     z-index: 2;
   }
+
+  /* Subtle silky golden shimmer sweep for footer Buy Me a Coffee button */
+  .mb-coffee-shimmer {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .mb-coffee-shimmer::after {
+    content: '';
+    position: absolute;
+    inset-block: -20%;
+    left: 0;
+    width: 58%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      rgba(253, 230, 138, 0) 0%,
+      rgba(245, 197, 99, 0.16) 24%,
+      rgba(254, 240, 178, 0.44) 50%,
+      rgba(245, 197, 99, 0.16) 76%,
+      rgba(253, 230, 138, 0) 100%
+    );
+    transform: translate3d(-125%, 0, 0) skewX(-22deg);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: mb-coffee-shine-sweep 4s ease-in-out infinite;
+  }
+
+  @keyframes mb-coffee-shine-sweep {
+    0% {
+      transform: translate3d(-125%, 0, 0) skewX(-22deg);
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    52% {
+      transform: translate3d(205%, 0, 0) skewX(-22deg);
+      opacity: 1;
+    }
+    58% {
+      transform: translate3d(220%, 0, 0) skewX(-22deg);
+      opacity: 0;
+    }
+    100% {
+      transform: translate3d(220%, 0, 0) skewX(-22deg);
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-coffee-shimmer::after {
+      animation: none;
+      opacity: 0;
+    }
+  }
 }

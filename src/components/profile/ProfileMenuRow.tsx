@@ -32,7 +32,7 @@ export function ProfileMenuRow({
   isLast = false,
 }: ProfileMenuRowProps) {
   const isInteractive = Boolean((to || onClick) && !disabled);
-  const outerClass = `flex w-full items-center gap-3 px-3.5 text-left transition-colors duration-150 ease-out ${
+  const outerClass = `flex w-full items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out ${
     isInteractive
       ? 'cursor-pointer hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]'
       : disabled
@@ -43,14 +43,14 @@ export function ProfileMenuRow({
   const inner = (
     <>
       <span
-        className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] ${
+        className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] ${
           iconBgClass ?? 'bg-[#F1F5F9] dark:bg-white/10'
         }`}
       >
-        <Icon className={`h-[18px] w-[18px] ${iconColorClass}`} strokeWidth={1.9} />
+        <Icon className={`h-[17px] w-[17px] ${iconColorClass}`} strokeWidth={1.9} />
       </span>
       <div
-        className={`flex min-h-[52px] min-w-0 flex-1 items-center justify-between gap-2.5 py-2 sm:min-h-[54px] sm:py-2.5 ${
+        className={`flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 py-1 sm:min-h-[45px] ${
           isLast ? '' : 'border-b border-[#EEF2F6] dark:border-[#223552]'
         }`}
       >
@@ -70,11 +70,11 @@ export function ProfileMenuRow({
         </div>
 
         {(meta !== undefined && meta !== null) || showChevron ? (
-          <span className="inline-flex shrink-0 items-center gap-2 text-[13px] font-medium text-[#64748B] tabular-nums sm:text-[13.5px] dark:text-[#94A3B8]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-[#64748B] tabular-nums sm:text-[13.5px] dark:text-[#94A3B8]">
             {meta}
             {showChevron && (
               <ChevronRight
-                className="h-[17px] w-[17px] shrink-0 text-[#334155] dark:text-[#94A3B8]"
+                className="h-[16px] w-[16px] shrink-0 text-[#334155] dark:text-[#94A3B8]"
                 strokeWidth={2}
               />
             )}

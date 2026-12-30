@@ -563,11 +563,11 @@ export function Profile() {
         </div>
       </section>
 
-      <hr aria-hidden="true" className="my-3 border-0 border-t border-dashed border-[#CBD5E1] sm:my-4 dark:border-[#24395A]" />
+      <hr aria-hidden="true" className="my-2.5 border-0 border-t border-dashed border-[#CBD5E1] sm:my-3 dark:border-[#24395A]" />
 
       {/* C. Settings (Real working settings only) */}
       <section aria-label={isEn ? 'Settings' : 'সেটিংস'}>
-        <h2 className="mb-2 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
+        <h2 className="mb-1.5 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
           {isEn ? 'Settings' : 'সেটিংস'}
         </h2>
         <div className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-[#24395A] dark:bg-[#13223A]">
@@ -660,8 +660,8 @@ export function Profile() {
       </section>
 
       {/* E. Info & Support (Accessible to both Guest and Registered users) */}
-      <section aria-label={isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'} className="mt-4 sm:mt-5">
-        <h2 className="mb-2 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
+      <section aria-label={isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'} className="mt-2.5 sm:mt-3">
+        <h2 className="mb-1.5 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
           {isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'}
         </h2>
         <div className="relative">
@@ -752,7 +752,7 @@ export function Profile() {
       </section>
 
       {user && (
-        <div className="mt-3 overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:mt-3.5 dark:border-[#24395A] dark:bg-[#13223A]">
+        <div className="mt-2 overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:mt-2.5 dark:border-[#24395A] dark:bg-[#13223A]">
           <ProfileMenuRow
             label={isEn ? 'Log Out' : 'লগআউট করুন'}
             icon={LogOut}

@@ -168,17 +168,17 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       type="button"
       onClick={() => void handleCheckUpdate()}
       disabled={status === 'checking'}
-      className="flex w-full cursor-pointer items-center gap-3 px-3.5 text-left transition-colors duration-150 ease-out hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] disabled:cursor-default disabled:opacity-80 dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
+      className="flex w-full cursor-pointer items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] disabled:cursor-default disabled:opacity-80 dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
     >
-      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-[#EBF3FF] dark:bg-[#3B82F6]/20">
+      <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-[#EBF3FF] dark:bg-[#3B82F6]/20">
         {status === 'latest' ? (
           <CheckCircle2
-            className="h-[18px] w-[18px] text-[#059669] dark:text-[#34D399]"
+            className="h-[17px] w-[17px] text-[#059669] dark:text-[#34D399]"
             strokeWidth={1.9}
           />
         ) : (
           <RefreshCw
-            className={`h-[18px] w-[18px] text-[#2563EB] dark:text-[#60A5FA] ${
+            className={`h-[17px] w-[17px] text-[#2563EB] dark:text-[#60A5FA] ${
               status === 'checking' ? 'animate-spin' : ''
             }`}
             strokeWidth={1.9}
@@ -187,7 +187,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       </span>
 
       <span
-        className={`flex min-h-[52px] min-w-0 flex-1 items-center justify-between gap-2.5 py-2 sm:min-h-[54px] sm:py-2.5 ${
+        className={`flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 py-1 sm:min-h-[45px] ${
           isLast ? '' : 'border-b border-[#EEF2F6] dark:border-[#223552]'
         }`}
       >
@@ -195,7 +195,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
           {isEn ? 'App Update' : 'অ্যাপ আপডেট'}
         </span>
 
-        <span className="inline-flex shrink-0 items-center gap-2 text-[13px] font-medium sm:text-[13.5px]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium sm:text-[13.5px]">
           {status === 'available' ? (
             <span className="mb-text-shimmer-gold font-semibold">
               {isEn ? 'Update Ready' : 'আপডেট আছে'}
@@ -214,7 +214,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
             </span>
           )}
           <ChevronRight
-            className="h-[17px] w-[17px] shrink-0 text-[#334155] dark:text-[#94A3B8]"
+            className="h-[16px] w-[16px] shrink-0 text-[#334155] dark:text-[#94A3B8]"
             strokeWidth={2}
           />
         </span>

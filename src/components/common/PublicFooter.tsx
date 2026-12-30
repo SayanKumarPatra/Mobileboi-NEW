@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
+import { copyDonationUpiId } from '../../utils/donation.ts';
 import { formatNumberByLang } from '../../utils/format.ts';
 import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
 import { VisitorCounter } from './VisitorCounter.tsx';
@@ -13,7 +14,6 @@ const BADGE_HABAJABA_SRC = '/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg';
 const BADGE_HABAJABA_WEBP = '/assets/aistudio/badge-habajaba.webp';
 const BADGE_SAYAN_SRC = '/assets/aistudio/IMG_20261228_135901_b0ef0151.png';
 const BADGE_SAYAN_WEBP = '/assets/aistudio/badge-sayan.webp';
-const DONATION_UPI_ID = 'BHARATPE2D0I0H4R5P81095@unitype';
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
@@ -79,34 +79,7 @@ export function PublicFooter() {
   };
 
   const handleCopyUpi = async () => {
-    let copied = false;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(DONATION_UPI_ID);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-
-    if (!copied) {
-      try {
-        const input = document.createElement('input');
-        input.value = DONATION_UPI_ID;
-        input.setAttribute('readonly', '');
-        input.style.position = 'fixed';
-        input.style.top = '-9999px';
-        input.style.opacity = '0';
-        document.body.appendChild(input);
-        input.focus();
-        input.select();
-        copied = document.execCommand('copy');
-        document.body.removeChild(input);
-      } catch {
-        copied = false;
-      }
-    }
-
+    const copied = await copyDonationUpiId();
     showSnackbar(copied ? 'copied' : 'error');
   };
 

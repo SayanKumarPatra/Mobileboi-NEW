@@ -2,13 +2,15 @@ import {
   AlertCircle,
   BookOpen,
   BookOpenCheck,
+  CheckCircle2,
   ChevronRight,
   Clock,
+  Coffee,
   Crown,
   Download,
   FileText,
   Globe,
-  HelpCircle,
+  Heart,
   Info,
   LogOut,
   Mail,
@@ -18,13 +20,15 @@ import {
   Sun,
   TrendingUp,
   UserPlus,
+  X,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState, type AppLanguage } from '../hooks/useAppState.tsx';
+import { copyDonationUpiId } from '../utils/donation.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
   GUEST_PROFILE_AVATAR_FIT_STYLE,
@@ -71,6 +75,36 @@ export function Profile() {
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
+  const [supportNotice, setSupportNotice] = useState<'hidden' | 'copied' | 'error'>('hidden');
+  const supportTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (supportTimerRef.current !== null) {
+        window.clearTimeout(supportTimerRef.current);
+      }
+    };
+  }, []);
+
+  const hideSupportNotice = () => {
+    if (supportTimerRef.current !== null) {
+      window.clearTimeout(supportTimerRef.current);
+      supportTimerRef.current = null;
+    }
+    setSupportNotice('hidden');
+  };
+
+  const handleSupportCopy = async () => {
+    const copied = await copyDonationUpiId();
+    if (supportTimerRef.current !== null) {
+      window.clearTimeout(supportTimerRef.current);
+    }
+    setSupportNotice(copied ? 'copied' : 'error');
+    supportTimerRef.current = window.setTimeout(() => {
+      setSupportNotice('hidden');
+      supportTimerRef.current = null;
+    }, 6500);
+  };
 
   const stats = useMemo(() => {
     const totalBooksRead = readingHistory.length;
@@ -135,12 +169,6 @@ export function Profile() {
       to: '/about',
     },
     {
-      label: isEn ? 'Contact & Support' : 'যোগাযোগ ও সহায়তা',
-      icon: HelpCircle,
-      iconColorClass: 'text-[#2563EB] dark:text-[#60A5FA]',
-      to: '/contact',
-    },
-    {
       label: isEn ? 'Privacy Policy' : 'গোপনীয়তা নীতি',
       icon: Shield,
       iconColorClass: 'text-[#0D9488] dark:text-[#2DD4BF]',
@@ -151,6 +179,12 @@ export function Profile() {
       icon: FileText,
       iconColorClass: 'text-[#64748B] dark:text-[#94A3B8]',
       to: '/terms-and-conditions',
+    },
+    {
+      label: isEn ? 'Contact Us' : 'যোগাযোগ করুন',
+      icon: Mail,
+      iconColorClass: 'text-[#2563EB] dark:text-[#60A5FA]',
+      to: '/contact',
     },
   ];
 
@@ -592,23 +626,97 @@ export function Profile() {
         </div>
       </section>
 
-      {/* E. Support & Policies */}
-      <section aria-label={isEn ? 'Support & Info' : 'সহায়তা ও তথ্য'} className="mt-2.5 sm:mt-3.5">
+      {/* E. Info & Support (Accessible to both Guest and Registered users) */}
+      <section aria-label={isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'} className="mt-2.5 sm:mt-3.5">
         <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
-          {isEn ? 'Support & Info' : 'সহায়তা ও তথ্য'}
+          {isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'}
         </h2>
-        <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
-          {supportLinks.map((item, index) => (
+        <div className="relative">
+          {supportNotice !== 'hidden' && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`animate-popover-up absolute inset-x-0 bottom-[calc(100%+10px)] z-50 flex w-full items-start gap-2.5 rounded-[12px] border px-3 py-2.5 text-white shadow-[0_12px_32px_rgba(6,16,32,0.45)] sm:left-auto sm:right-0 sm:w-[380px] ${
+                supportNotice === 'copied'
+                  ? 'border-[#F5C563]/60 bg-[#0F223D]'
+                  : 'border-[#DC2626]/60 bg-[#7F1D1D]'
+              }`}
+            >
+              {supportNotice === 'copied' ? (
+                <>
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5C563]/15 ring-1 ring-[#F5C563]/45">
+                    <CheckCircle2
+                      className="h-4 w-4 text-[#F5C563]"
+                      strokeWidth={2.3}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="flex items-center gap-1.5 text-[12.5px] font-bold leading-[1.3] text-[#FDE68A]">
+                      <span>{isEn ? 'UPI ID Copied!' : 'UPI ID কপি হয়েছে!'}</span>
+                      <Coffee
+                        className="h-3.5 w-3.5 shrink-0 text-[#F5C563]"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                    </p>
+                    <p className="mt-1 text-[11px] leading-[1.48] text-[#E2E8F0]">
+                      {isEn
+                        ? 'Sir/Madam, please paste the copied UPI ID into any UPI app on your phone to support us.'
+                        : 'স্যার/ম্যাডাম, আপনার মোবাইলে থাকা যেকোনো UPI অ্যাপে কপি করা UPI ID টি পেস্ট করে আমাদেরকে সহযোগিতা করুন।'}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <p className="flex-1 text-left text-[11.5px] font-medium leading-[1.45] text-white">
+                  {isEn
+                    ? 'Could not copy the UPI ID. Please try again.'
+                    : 'UPI ID কপি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={hideSupportNotice}
+                aria-label={isEn ? 'Close notification' : 'বার্তা বন্ধ করুন'}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#CBD5E1] transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </button>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
+            {supportLinks.map((item) => (
+              <ProfileMenuRow
+                key={item.to}
+                label={item.label}
+                icon={item.icon}
+                iconColorClass={item.iconColorClass}
+                to={item.to}
+                showChevron
+                isLast={false}
+              />
+            ))}
+
             <ProfileMenuRow
-              key={item.to}
-              label={item.label}
-              icon={item.icon}
-              iconColorClass={item.iconColorClass}
-              to={item.to}
-              showChevron
-              isLast={index === supportLinks.length - 1}
+              label={isEn ? 'Support Us' : 'সহযোগিতা করুন'}
+              icon={Heart}
+              iconColorClass="text-[#EF4444] dark:text-[#F87171]"
+              onClick={() => void handleSupportCopy()}
+              meta={
+                <span className="mb-coffee-shimmer inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-[#D9A738]/80 bg-[#10243B] px-2 py-[4px] text-[10.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] dark:border-[#F5C563]/80 dark:bg-[#19304C]">
+                  <Coffee
+                    className="h-[11px] w-[11px] shrink-0 text-[#F5C563]"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <span>Buy Me a Coffee</span>
+                </span>
+              }
+              isLast
             />
-          ))}
+          </div>
         </div>
       </section>
 

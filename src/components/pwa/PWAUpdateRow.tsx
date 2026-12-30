@@ -9,7 +9,8 @@ interface PWAUpdateRowProps {
 type UpdateStatus = 'idle' | 'checking' | 'available' | 'latest';
 
 export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
-  const { showToast } = useAppState();
+  const { showToast, language } = useAppState();
+  const isEn = language === 'en';
   const [status, setStatus] = useState<UpdateStatus>('idle');
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const reloadingRef = useRef(false);
@@ -79,7 +80,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
 
   const applyWaitingUpdate = (worker: ServiceWorker) => {
     setStatus('checking');
-    showToast('নতুন আপডেট প্রয়োগ হচ্ছে...');
+    showToast(isEn ? 'Applying new update...' : 'নতুন আপডেট প্রয়োগ হচ্ছে...');
     worker.postMessage({ type: 'SKIP_WAITING' });
     // Safety fallback if controllerchange doesn't fire within 3s
     window.setTimeout(() => {
@@ -99,7 +100,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
     }
 
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-      showToast('আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
+      showToast(isEn ? 'Your app is up to date' : 'আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
       setStatus('latest');
       return;
     }
@@ -109,7 +110,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (!reg) {
         setStatus('latest');
-        showToast('আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
+        showToast(isEn ? 'Your app is up to date' : 'আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
         return;
       }
 
@@ -118,7 +119,11 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       if (reg.waiting) {
         waitingWorkerRef.current = reg.waiting;
         setStatus('available');
-        showToast('নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন');
+        showToast(
+          isEn
+            ? 'New update available — tap again to update'
+            : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
+        );
         return;
       }
 
@@ -137,16 +142,24 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
         if (reg.waiting) {
           waitingWorkerRef.current = reg.waiting;
           setStatus('available');
-          showToast('নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন');
+          showToast(
+            isEn
+              ? 'New update available — tap again to update'
+              : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
+          );
           return;
         }
       }
 
       setStatus('latest');
-      showToast('আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
+      showToast(isEn ? 'Your app is up to date' : 'আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
     } catch {
       setStatus('idle');
-      showToast('আপডেট চেক করা যায়নি, পরে আবার চেষ্টা করুন');
+      showToast(
+        isEn
+          ? 'Could not check for updates, please try again later'
+          : 'আপডেট চেক করা যায়নি, পরে আবার চেষ্টা করুন'
+      );
     }
   };
 
@@ -179,24 +192,24 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
         }`}
       >
         <span className="truncate text-[13.5px] font-medium leading-[1.3] text-[#0B192C] sm:text-[14px] dark:text-white">
-          অ্যাপ আপডেট
+          {isEn ? 'App Update' : 'অ্যাপ আপডেট'}
         </span>
 
         {status === 'available' ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#C4A56B] px-2 py-0.5 text-[11px] font-semibold text-[#102446]">
-            আপডেট আছে
+            {isEn ? 'Update Ready' : 'আপডেট আছে'}
           </span>
         ) : status === 'latest' ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-            সর্বশেষ
+            {isEn ? 'Up to date' : 'সর্বশেষ'}
           </span>
         ) : status === 'checking' ? (
           <span className="shrink-0 text-[11.5px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-            চেক হচ্ছে...
+            {isEn ? 'Checking...' : 'চেক হচ্ছে...'}
           </span>
         ) : (
           <span className="inline-flex shrink-0 items-center rounded-md bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:bg-[#1E3A8A]/40 dark:text-[#93C5FD]">
-            চেক করুন
+            {isEn ? 'Check' : 'চেক করুন'}
           </span>
         )}
       </span>

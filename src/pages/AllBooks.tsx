@@ -5,6 +5,7 @@ import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
+import { useAppState } from '../hooks/useAppState.tsx';
 import {
   fetchPublicAds,
   fetchPublicBooks,
@@ -14,7 +15,7 @@ import {
 } from '../services/api.ts';
 import type { AdSlotConfig, Book, Category, SortOrder } from '../types/index.ts';
 import { resolveCategoryByIdOrSlug } from '../utils/categories.ts';
-import { toBengaliNumber } from '../utils/format.ts';
+import { formatNumberByLang } from '../utils/format.ts';
 
 const PAGE_SIZE = 12;
 const ALLBOOKS_SCROLL_KEY = 'mobileboi_allbooks_scroll_y';
@@ -40,6 +41,8 @@ function makeQueryCacheKey(
 }
 
 export function AllBooks() {
+  const { language } = useAppState();
+  const isEn = language === 'en';
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -160,14 +163,20 @@ export function AllBooks() {
         setPage(res.page);
       } catch (err) {
         if (!silent) {
-          setError(err instanceof Error ? err.message : 'বইয়ের তালিকা লোড করা যায়নি।');
+          setError(
+            err instanceof Error
+              ? err.message
+              : isEn
+                ? 'Could not load books.'
+                : 'বইয়ের তালিকা লোড করা যায়নি।'
+          );
         }
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    []
+    [isEn]
   );
 
   useEffect(() => {
@@ -269,26 +278,53 @@ export function AllBooks() {
     const resolved = resolveCategoryByIdOrSlug(categories, activeCategory);
     return resolved && resolved.active ? resolved : null;
   }, [categories, activeCategory]);
-  const sortLabel =
-    sortOrder === 'popular' ? 'জনপ্রিয়' : sortOrder === 'oldest' ? 'পুরোনো' : 'নতুন বই';
+  const sortLabel = isEn
+    ? sortOrder === 'popular'
+      ? 'Popular'
+      : sortOrder === 'oldest'
+        ? 'Oldest'
+        : 'Latest'
+    : sortOrder === 'popular'
+      ? 'জনপ্রিয়'
+      : sortOrder === 'oldest'
+        ? 'পুরোনো'
+        : 'নতুন বই';
+
+  const totalFmt = formatNumberByLang(total, language);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-6">
       <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-            {activeAuthor ? activeAuthor : activeCategoryDef ? activeCategoryDef.name : 'বই খুঁজুন'}
+            {activeAuthor
+              ? activeAuthor
+              : activeCategoryDef
+                ? activeCategoryDef.name
+                : isEn
+                  ? 'Explore Books'
+                  : 'বই খুঁজুন'}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
-              ? 'বইয়ের তালিকা সংগ্রহ করা হচ্ছে...'
+              ? isEn
+                ? 'Loading books...'
+                : 'বইয়ের তালিকা সংগ্রহ করা হচ্ছে...'
               : activeQuery
-                ? `“${activeQuery}” এর জন্য ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                ? isEn
+                  ? `${totalFmt} ${total === 1 ? 'book' : 'books'} found for “${activeQuery}”`
+                  : `“${activeQuery}” এর জন্য ${totalFmt}টি বই পাওয়া গেছে`
                 : activeAuthor
-                  ? `এই লেখকের ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
+                  ? isEn
+                    ? `${totalFmt} ${total === 1 ? 'book' : 'books'} by this author`
+                    : `এই লেখকের ${totalFmt}টি বই পাওয়া গেছে`
                   : activeCategoryDef
-                    ? `এই বিষয়ে ${toBengaliNumber(total)}টি বই পাওয়া গেছে`
-                    : `মোট ${toBengaliNumber(total)}টি বই উপলব্ধ`}
+                    ? isEn
+                      ? `${totalFmt} ${total === 1 ? 'book' : 'books'} in this category`
+                      : `এই বিষয়ে ${totalFmt}টি বই পাওয়া গেছে`
+                    : isEn
+                      ? `${totalFmt} ${total === 1 ? 'book' : 'books'} available`
+                      : `মোট ${totalFmt}টি বই উপলব্ধ`}
           </p>
         </div>
       </div>
@@ -302,10 +338,10 @@ export function AllBooks() {
           onSubmit={handleSearchSubmit}
           onClear={handleClearSearch}
           onFilterClick={() => setFilterSheetOpen(true)}
-          filterAriaLabel={`সাজানোর ক্রম: ${sortLabel}`}
+          filterAriaLabel={isEn ? `Sort order: ${sortLabel}` : `সাজানোর ক্রম: ${sortLabel}`}
           filterActive={sortOrder !== 'latest'}
-          placeholder="বইয়ের নাম বা লেখক খুঁজুন..."
-          ariaLabel="বই অনুসন্ধান করুন"
+          placeholder={isEn ? 'Search book title or author...' : 'বইয়ের নাম বা লেখক খুঁজুন...'}
+          ariaLabel={isEn ? 'Search books' : 'বই অনুসন্ধান করুন'}
           showSubmitButton
           suggestions={suggestions}
           className="md:max-w-lg"
@@ -313,13 +349,13 @@ export function AllBooks() {
 
         <div className="hidden w-full shrink-0 md:block md:w-[320px]">
           <LiquidTabs<SortOrder>
-            ariaLabel="বই সাজানোর ক্রম"
+            ariaLabel={isEn ? 'Sort books' : 'বই সাজানোর ক্রম'}
             value={sortOrder}
             onChange={(next) => applyParams(activeQuery, next)}
             options={[
-              { value: 'latest', label: 'নতুন বই' },
-              { value: 'popular', label: 'জনপ্রিয়' },
-              { value: 'oldest', label: 'পুরোনো' },
+              { value: 'latest', label: isEn ? 'Latest' : 'নতুন বই' },
+              { value: 'popular', label: isEn ? 'Popular' : 'জনপ্রিয়' },
+              { value: 'oldest', label: isEn ? 'Oldest' : 'পুরোনো' },
             ]}
           />
         </div>
@@ -358,7 +394,9 @@ export function AllBooks() {
               <X className="h-3 w-3 shrink-0" />
             </button>
           )}
-          <span className="md:hidden">ক্রম: {sortLabel}</span>
+          <span className="md:hidden">
+            {isEn ? `Sort: ${sortLabel}` : `ক্রম: ${sortLabel}`}
+          </span>
         </div>
       )}
 
@@ -367,7 +405,7 @@ export function AllBooks() {
         <div
           className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
           aria-busy="true"
-          aria-label="বই লোড হচ্ছে"
+          aria-label={isEn ? 'Loading books' : 'বই লোড হচ্ছে'}
         >
           {[1, 2, 3, 4, 5, 6].map((idx) => (
             <div
@@ -405,7 +443,7 @@ export function AllBooks() {
             className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
           >
             <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
-            <span>আবার চেষ্টা করুন</span>
+            <span>{isEn ? 'Try Again' : 'আবার চেষ্টা করুন'}</span>
           </button>
         </div>
       ) : books.length === 0 ? (
@@ -414,14 +452,26 @@ export function AllBooks() {
             <BookOpen className="h-7 w-7" strokeWidth={1.8} />
           </div>
           <h2 className="mt-3.5 text-[17px] font-bold text-[#101828] sm:text-lg dark:text-white">
-            {activeQuery ? 'কোনো অনুসন্ধান ফলাফল পাওয়া যায়নি।' : 'কোনো বই পাওয়া যায়নি।'}
+            {activeQuery
+              ? isEn
+                ? 'No search results found.'
+                : 'কোনো অনুসন্ধান ফলাফল পাওয়া যায়নি।'
+              : isEn
+                ? 'No books found.'
+                : 'কোনো বই পাওয়া যায়নি।'}
           </h2>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
             {activeAuthor && !activeQuery
-              ? 'এই লেখকের বর্তমানে কোনো বই উপলব্ধ নেই।'
+              ? isEn
+                ? 'No books are available for this author right now.'
+                : 'এই লেখকের বর্তমানে কোনো বই উপলব্ধ নেই।'
               : activeCategoryDef && !activeQuery
-                ? 'এই বিষয়ে বর্তমানে কোনো বই যুক্ত হয়নি।'
-                : 'অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।'}
+                ? isEn
+                  ? 'No books have been added to this category yet.'
+                  : 'এই বিষয়ে বর্তমানে কোনো বই যুক্ত হয়নি।'
+                : isEn
+                  ? 'Try searching with another book title or author name.'
+                  : 'অন্য কোনো শিরোনাম বা লেখকের নাম দিয়ে চেষ্টা করুন।'}
           </p>
           {(activeQuery || activeCategoryDef || activeAuthor) && (
             <button
@@ -435,7 +485,7 @@ export function AllBooks() {
               }
               className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
             >
-              সব বই দেখুন
+              {isEn ? 'View All Books' : 'সব বই দেখুন'}
             </button>
           )}
         </div>
@@ -467,7 +517,13 @@ export function AllBooks() {
                 }
                 className="min-h-[44px] w-full max-w-xs rounded-[12px] border border-[#E2E8F0] bg-white px-6 py-2.5 text-sm font-semibold text-[#112440] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] disabled:opacity-60 dark:border-[#24395A] dark:bg-[#13223A] dark:text-white dark:hover:bg-white/5"
               >
-                {loadingMore ? 'লোড হচ্ছে...' : 'আরও বই দেখুন'}
+                {loadingMore
+                  ? isEn
+                    ? 'Loading...'
+                    : 'লোড হচ্ছে...'
+                  : isEn
+                    ? 'Load More Books'
+                    : 'আরও বই দেখুন'}
               </button>
             </div>
           )}
@@ -480,7 +536,7 @@ export function AllBooks() {
           className="fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-[2px] md:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="সাজানোর ক্রম নির্বাচন করুন"
+          aria-label={isEn ? 'Choose sort order' : 'সাজানোর ক্রম নির্বাচন করুন'}
           onClick={() => setFilterSheetOpen(false)}
         >
           <div
@@ -488,13 +544,13 @@ export function AllBooks() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[#CBD5E1] dark:bg-[#334E73]" />
-            <h2 className="text-[17px] font-bold">বই সাজানোর ক্রম</h2>
+            <h2 className="text-[17px] font-bold">{isEn ? 'Sort Books' : 'বই সাজানোর ক্রম'}</h2>
             <div className="mt-4 space-y-2.5">
               {(
                 [
-                  { value: 'latest', label: 'সর্বশেষ প্রকাশিত' },
-                  { value: 'popular', label: 'জনপ্রিয় বই' },
-                  { value: 'oldest', label: 'পুরোনো থেকে নতুন' },
+                  { value: 'latest', label: isEn ? 'Latest Published' : 'সর্বশেষ প্রকাশিত' },
+                  { value: 'popular', label: isEn ? 'Popular Books' : 'জনপ্রিয় বই' },
+                  { value: 'oldest', label: isEn ? 'Oldest First' : 'পুরোনো থেকে নতুন' },
                 ] as const
               ).map((opt) => {
                 const selected = sortOrder === opt.value;

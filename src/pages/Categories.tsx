@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, FolderOpen, Search, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAppState } from '../hooks/useAppState.tsx';
 import {
   getCachedActiveCategories,
   getCachedPublishedBooks,
@@ -18,7 +19,7 @@ import {
   normalizeCategoryColor,
   renderCategoryIcon,
 } from '../utils/categoryIcons.tsx';
-import { toBengaliNumber } from '../utils/format.ts';
+import { formatNumberByLang } from '../utils/format.ts';
 
 interface CategoryCardPalette {
   iconColor: string;
@@ -107,6 +108,8 @@ function getCategoryCardPalette(cat: Category): CategoryCardPalette {
 
 export function Categories() {
   const navigate = useNavigate();
+  const { language } = useAppState();
+  const isEn = language === 'en';
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [categories, setCategories] = useState<Category[]>(
@@ -126,13 +129,15 @@ export function Categories() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = 'বিষয়ভিত্তিক বই — MOBILE BOI';
+    document.title = isEn ? 'Categories — MOBILE BOI' : 'বিষয়ভিত্তিক বই — MOBILE BOI';
     const raf = window.requestAnimationFrame(() => setEntered(true));
     return () => {
       window.cancelAnimationFrame(raf);
-      document.title = 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
+      document.title = isEn
+        ? 'MOBILE BOI — World of Knowledge in Your Hands'
+        : 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
     };
-  }, []);
+  }, [isEn]);
 
   // Live subscription to active dynamic categories from Firebase RTDB
   useEffect(() => {
@@ -202,13 +207,13 @@ export function Categories() {
           <button
             type="button"
             onClick={handleBack}
-            aria-label="পিছনে ফিরে যান"
+            aria-label={isEn ? 'Go back' : 'পিছনে ফিরে যান'}
             className="-ml-2 inline-flex h-10 w-10 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[#12263D] transition-colors hover:bg-[#E2E8F0]/70 active:scale-95 dark:text-[#F1F5F9] dark:hover:bg-white/10"
           >
             <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
           </button>
           <h1 className="min-w-0 truncate text-[19px] font-bold leading-[1.2] text-[#12263D] sm:text-[20px] dark:text-[#F1F5F9]">
-            বিষয়ভিত্তিক বই
+            {isEn ? 'Categories' : 'বিষয়ভিত্তিক বই'}
           </h1>
         </div>
 
@@ -224,8 +229,8 @@ export function Categories() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="বিষয় খুঁজুন..."
-              aria-label="বিষয় খুঁজুন"
+              placeholder={isEn ? 'Search categories...' : 'বিষয় খুঁজুন...'}
+              aria-label={isEn ? 'Search categories' : 'বিষয় খুঁজুন'}
               autoComplete="off"
               className="min-w-0 flex-1 bg-transparent pl-2 text-[13.5px] text-[#12263D] placeholder:text-[#64748B] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
             />
@@ -233,7 +238,7 @@ export function Categories() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="সার্চ মুছে ফেলুন"
+                aria-label={isEn ? 'Clear search' : 'সার্চ মুছে ফেলুন'}
                 className="-mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#12263D] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -262,7 +267,9 @@ export function Categories() {
         ) : catError ? (
           <div className="px-4 py-10 text-center">
             <p className="text-[14px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-              বিভাগের তালিকা এই মুহূর্তে লোড করা যায়নি।
+              {isEn
+                ? 'Could not load categories right now.'
+                : 'বিভাগের তালিকা এই মুহূর্তে লোড করা যায়নি।'}
             </p>
           </div>
         ) : filteredCategories.length === 0 ? (
@@ -272,13 +279,17 @@ export function Categories() {
             </div>
             <p className="mt-2.5 text-[14px] font-medium text-[#64748B] dark:text-[#94A3B8]">
               {categories.length === 0
-                ? 'এখনো কোনো সক্রিয় বিভাগ যুক্ত হয়নি।'
-                : 'কোনো বিষয় পাওয়া যায়নি।'}
+                ? isEn
+                  ? 'No active categories added yet.'
+                  : 'এখনো কোনো সক্রিয় বিভাগ যুক্ত হয়নি।'
+                : isEn
+                  ? 'No categories found.'
+                  : 'কোনো বিষয় পাওয়া যায়নি।'}
             </p>
           </div>
         ) : (
           <ul
-            aria-label="বিষয় তালিকা"
+            aria-label={isEn ? 'Categories list' : 'বিষয় তালিকা'}
             className="mt-2.5 grid grid-cols-2 gap-[7px] px-3 sm:gap-[8px] min-[390px]:px-3.5 sm:px-4"
           >
             {filteredCategories.map((cat) => {
@@ -342,7 +353,10 @@ export function Categories() {
                             strokeWidth={1.85}
                             aria-hidden="true"
                           />
-                          <span>{toBengaliNumber(count)}টি বই</span>
+                          <span>
+                            {formatNumberByLang(count, language)}{' '}
+                            {isEn ? (count === 1 ? 'book' : 'books') : 'টি বই'}
+                          </span>
                         </span>
                       )}
                     </span>

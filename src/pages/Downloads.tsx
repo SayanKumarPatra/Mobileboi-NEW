@@ -105,13 +105,14 @@ function PdfDownloadIcon() {
 }
 
 export function Downloads() {
-  const { downloads, removeDownloadRecord } = useAppState();
+  const { downloads, removeDownloadRecord, language } = useAppState();
+  const isEn = language === 'en';
 
   return (
     <div className="mx-auto max-w-[960px] px-4 pt-3.5 pb-6 sm:px-6 sm:pt-5 sm:pb-8">
       <div className="w-fit">
         <h1 className="text-[22px] font-bold leading-[1.25] tracking-[-0.01em] text-[#0B192C] sm:text-[25px] dark:text-white">
-          ডাউনলোড তালিকা
+          {isEn ? 'Downloads' : 'ডাউনলোড তালিকা'}
         </h1>
         <div
           aria-hidden="true"
@@ -123,14 +124,14 @@ export function Downloads() {
         <div className="flex flex-col items-center justify-center px-2 pt-10 pb-8 text-center sm:pt-14 sm:pb-12">
           <PdfDownloadIcon />
           <p className="mt-4 text-[16px] font-medium leading-[1.45] text-[#101828] sm:text-[17px] dark:text-[#E2E8F0]">
-            এখনো কোনো বই ডাউনলোড করা হয়নি।
+            {isEn ? 'No books downloaded yet.' : 'এখনো কোনো বই ডাউনলোড করা হয়নি।'}
           </p>
           <Link
             to="/explore"
             className="mt-6 inline-flex min-h-[46px] min-w-[164px] items-center justify-center gap-2 rounded-[14px] bg-[#112440] px-6 py-2.5 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#233C5E] active:scale-[0.98]"
           >
             <Download className="h-[18px] w-[18px] shrink-0" strokeWidth={2.1} aria-hidden="true" />
-            <span>বই খুঁজুন</span>
+            <span>{isEn ? 'Explore Books' : 'বই খুঁজুন'}</span>
           </Link>
         </div>
       ) : (
@@ -163,19 +164,19 @@ export function Downloads() {
                   className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-[#E2E8F0] px-3.5 text-[12.5px] font-medium whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:flex-none dark:border-[#24395A] dark:text-white dark:hover:bg-white/10"
                 >
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
-                  <span>পড়ুন</span>
+                  <span>{isEn ? 'Read' : 'পড়ুন'}</span>
                 </Link>
                 <Link
                   to={`/book/${encodeURIComponent(item.slug)}`}
                   className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-[#112440] px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:flex-none"
                 >
                   <RotateCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
-                  <span>আবার</span>
+                  <span>{isEn ? 'Again' : 'আবার'}</span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => removeDownloadRecord(item.slug)}
-                  aria-label="তালিকা থেকে সরান"
+                  aria-label={isEn ? 'Remove from list' : 'তালিকা থেকে সরান'}
                   className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[12px] border border-[#DC2626]/25 text-[#DC2626] transition-all duration-150 hover:bg-[#DC2626]/10 active:scale-[0.97]"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.9} />

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useAppState } from '../../hooks/useAppState.tsx';
 
 interface ComingSoonBookCardProps {
   categoryName?: string;
@@ -10,10 +11,21 @@ const WHITE_FULL_LOGO_WEBP = '/assets/aistudio/logo-white.webp';
 export const ComingSoonBookCard = memo(function ComingSoonBookCard({
   categoryName,
 }: ComingSoonBookCardProps) {
+  const { language } = useAppState();
+  const isEn = language === 'en';
+
   return (
     <div className="h-full min-w-0">
       <article
-        aria-label={categoryName ? `${categoryName} — নতুন বই শীঘ্রই আসছে` : 'নতুন বই শীঘ্রই আসছে'}
+        aria-label={
+          isEn
+            ? categoryName
+              ? `${categoryName} — new books coming soon`
+              : 'New books coming soon'
+            : categoryName
+              ? `${categoryName} — নতুন বই শীঘ্রই আসছে`
+              : 'নতুন বই শীঘ্রই আসছে'
+        }
         className="mb-card flex h-full min-w-0 flex-col rounded-[11px] p-1.5 sm:rounded-[14px] sm:p-2.5"
       >
         {/* Hardcover book-styled placeholder matching exact BookCard aspect ratio */}
@@ -58,10 +70,10 @@ export const ComingSoonBookCard = memo(function ComingSoonBookCard({
         {/* Text area matching BookCard spacing so row cards align neatly */}
         <div className="mt-1.5 flex flex-1 flex-col px-0.5 pb-0.5 sm:mt-2.5">
           <p className="line-clamp-2 text-[11.5px] font-semibold leading-[1.3] text-[#334155] sm:text-[15px] sm:leading-[1.42] dark:text-[#CBD5E1]">
-            শীঘ্রই আসছে
+            {isEn ? 'Coming Soon' : 'শীঘ্রই আসছে'}
           </p>
           <p className="mt-0.5 line-clamp-1 text-[10.5px] leading-[1.3] text-[#64748B] sm:text-[12.5px] sm:leading-[1.45] dark:text-[#94A3B8]">
-            {categoryName || 'নতুন বই যুক্ত হচ্ছে'}
+            {categoryName || (isEn ? 'More books on the way' : 'নতুন বই যুক্ত হচ্ছে')}
           </p>
         </div>
       </article>

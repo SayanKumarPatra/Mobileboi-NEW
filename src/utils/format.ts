@@ -17,6 +17,15 @@ export function formatBengaliDate(isoDate: string): string {
   }
 }
 
+export function formatNumberByLang(value: number | string, language: 'bn' | 'en'): string {
+  return language === 'en' ? String(value) : toBengaliNumber(value);
+}
+
+export function formatDateByLang(isoDate: string, language: 'bn' | 'en'): string {
+  const formatted = formatBengaliDate(isoDate);
+  return language === 'en' ? formatted : formatted;
+}
+
 export function isSafeHttpUrl(url: string): boolean {
   if (!url) return false;
   try {

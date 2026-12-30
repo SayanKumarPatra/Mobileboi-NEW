@@ -1,5 +1,6 @@
 import { Clock, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useAppState } from '../../hooks/useAppState.tsx';
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -36,16 +37,24 @@ export function SearchBar({
   onSubmit,
   onClear,
   onFilterClick,
-  filterAriaLabel = 'ফিল্টার ও সাজানোর ক্রম',
+  filterAriaLabel,
   filterActive = false,
-  placeholder = 'বই বা লেখকের নাম খুঁজুন...',
-  ariaLabel = 'বই অনুসন্ধান',
+  placeholder,
+  ariaLabel,
   surface = 'light',
   showSubmitButton = false,
   suggestions = [],
   inputRef,
   className = '',
 }: SearchBarProps) {
+  const { language } = useAppState();
+  const isEn = language === 'en';
+  const resolvedFilterAriaLabel =
+    filterAriaLabel ?? (isEn ? 'Filters and sort order' : 'ফিল্টার ও সাজানোর ক্রম');
+  const resolvedPlaceholder =
+    placeholder ?? (isEn ? 'Search books or authors...' : 'বই বা লেখকের নাম খুঁজুন...');
+  const resolvedAriaLabel = ariaLabel ?? (isEn ? 'Search books' : 'বই অনুসন্ধান');
+
   const containerRef = useRef<HTMLDivElement>(null);
   const internalInputRef = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? internalInputRef;
@@ -121,7 +130,7 @@ export function SearchBar({
       <form
         onSubmit={handleFormSubmit}
         role="search"
-        aria-label={ariaLabel}
+        aria-label={resolvedAriaLabel}
         className={`flex h-[40px] w-full items-center gap-1.5 rounded-[12px] pl-3 pr-1 transition-all duration-200 ease-in-out sm:h-[50px] sm:gap-2.5 sm:rounded-[15px] sm:pl-4 sm:pr-2 ${formSurfaceClass}`}
       >
         <Search
@@ -147,8 +156,8 @@ export function SearchBar({
               ref.current?.blur();
             }
           }}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
+          placeholder={resolvedPlaceholder}
+          aria-label={resolvedAriaLabel}
           aria-expanded={hasDropdownContent}
           aria-controls={hasDropdownContent ? listboxId : undefined}
           className={`h-full min-w-0 flex-1 appearance-none bg-transparent text-[12.5px] leading-[1.35] focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 sm:text-[15px] ${
@@ -162,7 +171,7 @@ export function SearchBar({
           <button
             type="button"
             onClick={handleClear}
-            aria-label="খোঁজার লেখা মুছুন"
+            aria-label={isEn ? 'Clear search' : 'খোঁজার লেখা মুছুন'}
             className={`inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] transition-all duration-150 active:scale-[0.95] sm:h-[40px] sm:w-[40px] sm:rounded-[10px] ${
               surface === 'navy'
                 ? 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#101828]'
@@ -180,7 +189,7 @@ export function SearchBar({
               setFocused(false);
               onFilterClick();
             }}
-            aria-label={filterAriaLabel}
+            aria-label={resolvedFilterAriaLabel}
             className={`relative inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[8px] transition-all duration-150 active:scale-[0.95] sm:h-[40px] sm:w-[40px] sm:rounded-[10px] ${
               filterActive
                 ? 'bg-[#112440]/10 text-[#112440] dark:bg-[#F4C542]/20 dark:text-[#F4C542]'
@@ -204,7 +213,7 @@ export function SearchBar({
             type="submit"
             className="hidden h-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#112440] px-4 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:inline-flex"
           >
-            খুঁজুন
+            {isEn ? 'Search' : 'খুঁজুন'}
           </button>
         )}
       </form>
@@ -214,14 +223,14 @@ export function SearchBar({
         <div
           id={listboxId}
           role="region"
-          aria-label="সাম্প্রতিক অনুসন্ধান ও পরামর্শ"
+          aria-label={isEn ? 'Recent searches and suggestions' : 'সাম্প্রতিক অনুসন্ধান ও পরামর্শ'}
           className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[min(52vh,320px)] overflow-y-auto overscroll-contain rounded-[14px] border border-[#E2E8F0] bg-white py-1.5 shadow-[0_10px_28px_rgba(17,36,64,0.12)] dark:border-[#24395A] dark:bg-[#13223A]"
         >
           {visibleRecent.length > 0 && (
             <div>
               <div className="flex items-center justify-between px-3 py-1.5">
                 <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                  সাম্প্রতিক অনুসন্ধান
+                  {isEn ? 'Recent searches' : 'সাম্প্রতিক অনুসন্ধান'}
                 </span>
                 <button
                   type="button"
@@ -230,7 +239,7 @@ export function SearchBar({
                   className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#102447] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <Trash2 className="h-3 w-3" />
-                  <span>মুছুন</span>
+                  <span>{isEn ? 'Clear' : 'মুছুন'}</span>
                 </button>
               </div>
               <ul>
@@ -250,7 +259,7 @@ export function SearchBar({
                     </button>
                     <button
                       type="button"
-                      aria-label={`${term} মুছুন`}
+                      aria-label={isEn ? `Remove ${term}` : `${term} মুছুন`}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setRecent(removeRecentSearch(term))}
                       className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#94A3B8] hover:bg-[#F1F5F9] hover:text-[#0B192C] dark:hover:bg-white/10 dark:hover:text-white"
@@ -271,7 +280,7 @@ export function SearchBar({
             <div>
               <div className="px-3 py-1.5">
                 <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                  পরামর্শিত বই
+                  {isEn ? 'Suggested books' : 'পরামর্শিত বই'}
                 </span>
               </div>
               <ul>

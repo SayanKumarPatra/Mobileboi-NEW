@@ -43,7 +43,8 @@ function setLastSeenNotifId(id: string): void {
 
 export function PublicHeader() {
   const { settings } = useSiteSettings();
-  const { user } = useAppState();
+  const { user, language } = useAppState();
+  const isEn = language === 'en';
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>(
     () => getCachedNotifications() ?? []
@@ -54,6 +55,16 @@ export function PublicHeader() {
     const newestKey = String(cached[0].id || cached[0].createdAt || '');
     return Boolean(newestKey && newestKey !== getLastSeenNotifId());
   });
+
+  const desktopNav = isEn
+    ? [
+        { to: '/', label: 'Home', end: true },
+        { to: '/explore', label: 'Explore', end: false },
+        { to: '/library', label: 'Library', end: false },
+        { to: '/downloads', label: 'Downloads', end: false },
+        { to: '/profile', label: 'Profile', end: false },
+      ]
+    : DESKTOP_NAV;
 
   // Check real active notifications once on mount to decide honest unread indicator (served from cache when fresh)
   useEffect(() => {
@@ -99,13 +110,13 @@ export function PublicHeader() {
           <Link
             to="/"
             className="inline-flex min-w-0 shrink-0 items-center rounded-[11px] py-0.5 focus-visible:outline-2 focus-visible:outline-white sm:py-1"
-            aria-label={`${settings.siteName} হোম পেজ`}
+            aria-label={isEn ? `${settings.siteName} home page` : `${settings.siteName} হোম পেজ`}
           >
             <BrandLogo siteName={settings.siteName} logoUrl={settings.siteLogoUrl} variant="navy-bg" compact />
           </Link>
 
-          <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-6 lg:gap-7 md:flex">
-            {DESKTOP_NAV.map((item) => (
+          <nav aria-label={isEn ? 'Main navigation' : 'প্রধান নেভিগেশন'} className="hidden items-center gap-6 lg:gap-7 md:flex">
+            {desktopNav.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -136,7 +147,15 @@ export function PublicHeader() {
             <button
               type="button"
               onClick={() => setNotifOpen(true)}
-              aria-label={hasUnread ? 'নতুন নোটিফিকেশন দেখুন' : 'নোটিফিকেশন দেখুন'}
+              aria-label={
+                isEn
+                  ? hasUnread
+                    ? 'View new notifications'
+                    : 'View notifications'
+                  : hasUnread
+                    ? 'নতুন নোটিফিকেশন দেখুন'
+                    : 'নোটিফিকেশন দেখুন'
+              }
               className="relative inline-flex h-[36px] w-[36px] items-center justify-center rounded-[10px] border border-white/15 bg-[#233C5E]/85 text-white shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#233C5E] active:scale-[0.96] sm:h-[42px] sm:w-[42px] sm:rounded-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
               <Bell className="h-[18px] w-[18px] sm:h-[21px] sm:w-[21px]" strokeWidth={1.85} />
@@ -150,7 +169,15 @@ export function PublicHeader() {
 
             <Link
               to={user ? '/profile' : '/auth'}
-              aria-label={user ? 'প্রোফাইল' : 'লগইন বা গেস্ট অ্যাকাউন্ট'}
+              aria-label={
+                isEn
+                  ? user
+                    ? 'Profile'
+                    : 'Login or Guest account'
+                  : user
+                    ? 'প্রোফাইল'
+                    : 'লগইন বা গেস্ট অ্যাকাউন্ট'
+              }
               className="inline-flex h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-[10px] bg-white px-1.5 text-[#112440] shadow-[0_2px_6px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out hover:bg-[#F5F7FA] active:scale-[0.96] sm:h-[42px] sm:min-w-[42px] sm:gap-2 sm:rounded-[13px] sm:pr-3.5 sm:pl-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4C542]"
             >
               {(() => {
@@ -163,7 +190,7 @@ export function PublicHeader() {
                     <img
                       key={avatarSrc}
                       src={avatarSrc}
-                      alt={user ? user.name : 'গেস্ট পাঠক'}
+                      alt={user ? user.name : isEn ? 'Guest reader' : 'গেস্ট পাঠক'}
                       width={26}
                       height={26}
                       decoding="async"
@@ -181,7 +208,7 @@ export function PublicHeader() {
                 );
               })()}
               <span className="hidden max-w-[96px] truncate text-[13px] font-semibold sm:inline">
-                {user ? user.name.split(' ')[0] : 'লগইন'}
+                {user ? user.name.split(' ')[0] : isEn ? 'Login' : 'লগইন'}
               </span>
             </Link>
           </div>
@@ -194,7 +221,7 @@ export function PublicHeader() {
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-start sm:justify-end sm:p-5"
           role="dialog"
           aria-modal="true"
-          aria-label="নোটিফিকেশন তালিকা"
+          aria-label={isEn ? 'Notifications list' : 'নোটিফিকেশন তালিকা'}
           onClick={() => setNotifOpen(false)}
         >
           <div
@@ -205,12 +232,12 @@ export function PublicHeader() {
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3 dark:border-[#24395A]">
               <h2 className="flex items-center gap-2 text-[17px] font-bold">
                 <Bell className="h-[19px] w-[19px] text-[#112440] dark:text-[#F4C542]" strokeWidth={1.9} />
-                <span>নোটিফিকেশন</span>
+                <span>{isEn ? 'Notifications' : 'নোটিফিকেশন'}</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
-                aria-label="বন্ধ করুন"
+                aria-label={isEn ? 'Close' : 'বন্ধ করুন'}
                 className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-[12px] text-[#64748B] transition-colors hover:bg-[#F5F7FA] hover:text-[#101828] active:scale-[0.97] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-5 w-5" strokeWidth={1.9} />
@@ -223,7 +250,9 @@ export function PublicHeader() {
                     <Bell className="h-6 w-6" strokeWidth={1.75} />
                   </div>
                   <p className="mt-3 text-sm text-[#64748B] dark:text-[#94A3B8]">
-                    এই মুহূর্তে কোনো নতুন নোটিফিকেশন নেই।
+                    {isEn
+                      ? 'No new notifications right now.'
+                      : 'এই মুহূর্তে কোনো নতুন নোটিফিকেশন নেই।'}
                   </p>
                 </div>
               ) : (

@@ -3,7 +3,7 @@ import { memo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
 import type { Book } from '../../types/index.ts';
-import { toBengaliNumber } from '../../utils/format.ts';
+import { formatNumberByLang } from '../../utils/format.ts';
 
 interface BookCardProps {
   book: Book;
@@ -11,7 +11,8 @@ interface BookCardProps {
 }
 
 export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookCardProps) {
-  const { savedSlugs, toggleSaved } = useAppState();
+  const { savedSlugs, toggleSaved, language } = useAppState();
+  const isEn = language === 'en';
   const cardRef = useRef<HTMLDivElement>(null);
   const rectRef = useRef<DOMRect | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
@@ -86,8 +87,24 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
       type="button"
       onClick={handleBookmarkClick}
       aria-pressed={isSaved}
-      aria-label={isSaved ? `${book.title} সংরক্ষিত থেকে সরান` : `${book.title} সংরক্ষিত করুন`}
-      title={isSaved ? 'সংরক্ষিত থেকে সরান' : 'সংরক্ষিত করুন'}
+      aria-label={
+        isEn
+          ? isSaved
+            ? `Remove ${book.title} from saved`
+            : `Save ${book.title}`
+          : isSaved
+            ? `${book.title} সংরক্ষিত থেকে সরান`
+            : `${book.title} সংরক্ষিত করুন`
+      }
+      title={
+        isEn
+          ? isSaved
+            ? 'Remove from saved'
+            : 'Save book'
+          : isSaved
+            ? 'সংরক্ষিত থেকে সরান'
+            : 'সংরক্ষিত করুন'
+      }
       className={`inline-flex shrink-0 items-center justify-center rounded-full transition-all duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] ${
         isSaved
           ? 'bg-[#112440] text-[#F4C542] shadow-[0_2px_6px_rgba(17,36,64,0.28)] dark:bg-[#F4C542] dark:text-[#0B192C]'
@@ -133,7 +150,10 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
           {hasDownloads && (
             <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#64748B] tabular-nums sm:mt-1.5 sm:text-[12px] dark:text-[#94A3B8]">
               <Download className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.85} />
-              <span>{toBengaliNumber(book.downloadsCount!)} ডাউনলোড</span>
+              <span>
+                {formatNumberByLang(book.downloadsCount!, language)}{' '}
+                {isEn ? 'downloads' : 'ডাউনলোড'}
+              </span>
             </p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-3 sm:gap-2">
@@ -142,13 +162,13 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
               className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-[10px] bg-[#112440] px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:min-h-[40px] sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:py-2 sm:text-[13px]"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.9} />
-              <span>বই পড়ুন</span>
+              <span>{isEn ? 'Read Book' : 'বই পড়ুন'}</span>
             </Link>
             <Link
               to={detailUrl}
               className="inline-flex min-h-[34px] items-center justify-center rounded-[10px] border border-[#E2E8F0] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.97] sm:min-h-[40px] sm:rounded-[12px] sm:px-3.5 sm:py-2 sm:text-[13px] dark:border-[#24395A] dark:text-[#E2E8F0] dark:hover:bg-white/10"
             >
-              বিস্তারিত
+              {isEn ? 'Details' : 'বিস্তারিত'}
             </Link>
           </div>
         </div>
@@ -194,7 +214,7 @@ export const BookCard = memo(function BookCard({ book, variant = 'grid' }: BookC
           {hasDownloads && (
             <p className="mt-auto inline-flex items-center gap-1 pt-1 text-[10px] leading-none text-[#64748B] tabular-nums sm:pt-1.5 sm:text-[11.5px] dark:text-[#94A3B8]">
               <Download className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" strokeWidth={1.85} />
-              <span>{toBengaliNumber(book.downloadsCount!)}</span>
+              <span>{formatNumberByLang(book.downloadsCount!, language)}</span>
             </p>
           )}
         </div>

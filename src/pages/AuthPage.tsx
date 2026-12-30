@@ -18,7 +18,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { requestPasswordHelp } from '../services/api.ts';
-import { toBengaliNumber } from '../utils/format.ts';
+import { formatNumberByLang } from '../utils/format.ts';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
@@ -30,7 +30,8 @@ const AUTH_HERO_PNG_SRC = '/assets/aistudio/image_dcb6019c.png';
 export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
+  const { language, login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
+  const isEn = language === 'en';
 
   const rawFrom = (location.state as { from?: unknown } | null)?.from;
   const redirectTo =
@@ -80,7 +81,9 @@ export function AuthPage() {
     setInfoMessage('');
     const cleanEmail = email.trim();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('সঠিক নিবন্ধিত ইমেইল ঠিকানা লিখুন।');
+      setError(
+        isEn ? 'Please enter a valid registered email address.' : 'সঠিক নিবন্ধিত ইমেইল ঠিকানা লিখুন।'
+      );
       return;
     }
     setSubmitting(true);
@@ -91,7 +94,13 @@ export function AuthPage() {
       setResendCooldown(60);
     } catch (err) {
       setForgotSuccess(false);
-      setError(err instanceof Error ? err.message : 'রিসেট লিংক পাঠানো যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Could not send reset link.'
+            : 'রিসেট লিংক পাঠানো যায়নি।'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -110,7 +119,13 @@ export function AuthPage() {
       await loginWithGoogle();
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google সাইন-ইন সম্পন্ন করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Could not complete Google sign-in.'
+            : 'Google সাইন-ইন সম্পন্ন করা যায়নি।'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -123,15 +138,19 @@ export function AuthPage() {
 
     if (mode === 'register') {
       if (!name.trim()) {
-        setError('আপনার নাম লিখুন।');
+        setError(isEn ? 'Please enter your name.' : 'আপনার নাম লিখুন।');
         return;
       }
       if (password.length < 6) {
-        setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+        setError(
+          isEn
+            ? 'Password must be at least 6 characters.'
+            : 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+        );
         return;
       }
       if (password !== confirmPassword) {
-        setError('পাসওয়ার্ড দুটি মিলছে না।');
+        setError(isEn ? 'Passwords do not match.' : 'পাসওয়ার্ড দুটি মিলছে না।');
         return;
       }
     }
@@ -152,7 +171,13 @@ export function AuthPage() {
       }
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'প্রবেশ সম্পন্ন করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Could not sign in.'
+            : 'প্রবেশ সম্পন্ন করা যায়নি।'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -160,10 +185,16 @@ export function AuthPage() {
 
   const headerLabel =
     mode === 'forgot'
-      ? 'পাসওয়ার্ড রিসেট'
+      ? isEn
+        ? 'Reset Password'
+        : 'পাসওয়ার্ড রিসেট'
       : mode === 'login'
-        ? 'অ্যাকাউন্টে প্রবেশ'
-        : 'নতুন অ্যাকাউন্ট';
+        ? isEn
+          ? 'Sign In'
+          : 'অ্যাকাউন্টে প্রবেশ'
+        : isEn
+          ? 'Create Account'
+          : 'নতুন অ্যাকাউন্ট';
 
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-gradient-to-b from-[#102B50] via-[#071C36] to-[#06172D] text-white">
@@ -212,7 +243,15 @@ export function AuthPage() {
             <button
               type="button"
               onClick={() => (mode === 'forgot' ? switchMode('login') : navigate(-1))}
-              aria-label={mode === 'forgot' ? 'লগইনে ফিরে যান' : 'পিছনে ফিরে যান'}
+              aria-label={
+                mode === 'forgot'
+                  ? isEn
+                    ? 'Back to login'
+                    : 'লগইনে ফিরে যান'
+                  : isEn
+                    ? 'Go back'
+                    : 'পিছনে ফিরে যান'
+              }
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white backdrop-blur-sm transition-all duration-150 hover:bg-white/20 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-white"
             >
               <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -227,7 +266,7 @@ export function AuthPage() {
           <div className="mb-auth-logo mt-2.5 flex justify-center min-[390px]:mt-3 sm:mt-4">
             <Link
               to="/"
-              aria-label="মোবাইল বই হোম পেজ"
+              aria-label={isEn ? 'Mobile Boi Home Page' : 'মোবাইল বই হোম পেজ'}
               className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-white"
             >
               <picture className="block">
@@ -260,11 +299,13 @@ export function AuthPage() {
                     <CheckCircle2 className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
                   </div>
                   <h1 className="mt-3 text-[21px] font-bold leading-[1.35] text-[#10243E] min-[390px]:text-[23px]">
-                    অনুরোধ সম্পন্ন হয়েছে!
+                    {isEn ? 'Request Sent!' : 'অনুরোধ সম্পন্ন হয়েছে!'}
                   </h1>
                   <p className="mx-auto mt-2 max-w-[340px] text-[13.5px] leading-[1.6] text-[#475569]">
                     {infoMessage ||
-                      'যদি এই ইমেইল ঠিকানায় আপনার অ্যাকাউন্ট নিবন্ধিত থাকে, তাহলে পাসওয়ার্ড পুনরায় সেট করার লিংক পাঠানো হবে।'}
+                      (isEn
+                        ? 'If an account is registered with this email address, a password reset link will be sent to your inbox.'
+                        : 'যদি এই ইমেইল ঠিকানায় আপনার অ্যাকাউন্ট নিবন্ধিত থাকে, তাহলে পাসওয়ার্ড পুনরায় সেট করার লিংক পাঠানো হবে।')}
                   </p>
 
                   {error && (
@@ -289,14 +330,26 @@ export function AuthPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <h2 className="text-[15px] font-bold leading-[1.35] text-[#B91C1C]">
-                          ইমেইল খুঁজে পাচ্ছেন না?
+                          {isEn ? "Can't find the email?" : 'ইমেইল খুঁজে পাচ্ছেন না?'}
                         </h2>
                         <p className="mt-1 text-[14px] leading-[1.6] text-[#7F1D1D]">
-                          আপনার Inbox,{' '}
-                          <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
-                            Spam (স্প্যাম)
-                          </span>{' '}
-                          এবং Junk ফোল্ডার চেক করুন।
+                          {isEn ? (
+                            <>
+                              Please check your Inbox,{' '}
+                              <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                                Spam
+                              </span>{' '}
+                              and Junk folders.
+                            </>
+                          ) : (
+                            <>
+                              আপনার Inbox,{' '}
+                              <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                                Spam (স্প্যাম)
+                              </span>{' '}
+                              এবং Junk ফোল্ডার চেক করুন।
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -315,10 +368,16 @@ export function AuthPage() {
                     )}
                     <span>
                       {submitting
-                        ? 'লিংক পাঠানো হচ্ছে...'
+                        ? isEn
+                          ? 'Sending link...'
+                          : 'লিংক পাঠানো হচ্ছে...'
                         : resendCooldown > 0
-                          ? `পুনরায় লিংক পাঠান (${toBengaliNumber(resendCooldown)} সেকেন্ড)`
-                          : 'পুনরায় লিংক পাঠান'}
+                          ? isEn
+                            ? `Resend link (${formatNumberByLang(resendCooldown, language)}s)`
+                            : `পুনরায় লিংক পাঠান (${formatNumberByLang(resendCooldown, language)} সেকেন্ড)`
+                          : isEn
+                            ? 'Resend link'
+                            : 'পুনরায় লিংক পাঠান'}
                     </span>
                   </button>
 
@@ -328,17 +387,19 @@ export function AuthPage() {
                     className="mt-2.5 inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[46px]"
                   >
                     <ArrowLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-                    <span>লগইনে ফিরে যান</span>
+                    <span>{isEn ? 'Back to Login' : 'লগইনে ফিরে যান'}</span>
                   </button>
                 </div>
               ) : (
                 <>
                   <h1 className="text-center text-[22px] font-bold leading-[1.35] min-[390px]:text-[24px]">
-                    <span className="text-[#10243E]">পাসওয়ার্ড</span>{' '}
-                    <span className="text-[#2563EB]">ভুলে গেছেন?</span>
+                    <span className="text-[#10243E]">{isEn ? 'Forgot' : 'পাসওয়ার্ড'}</span>{' '}
+                    <span className="text-[#2563EB]">{isEn ? 'Password?' : 'ভুলে গেছেন?'}</span>
                   </h1>
                   <p className="mx-auto mt-2 max-w-[330px] text-center text-[13px] leading-[1.58] text-[#64748B] min-[390px]:text-[13.5px] sm:mt-2.5 sm:max-w-[360px]">
-                    আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন। পাসওয়ার্ড পুনরায় সেট করার জন্য আপনার ইমেইলে একটি নিরাপদ লিংক পাঠানো হবে।
+                    {isEn
+                      ? 'Enter your registered email address. We will send you a secure link to reset your password.'
+                      : 'আপনার নিবন্ধিত ইমেইল ঠিকানা লিখুন। পাসওয়ার্ড পুনরায় সেট করার জন্য আপনার ইমেইলে একটি নিরাপদ লিংক পাঠানো হবে।'}
                   </p>
 
                   <form onSubmit={handleForgotSubmit} className="mt-4">
@@ -356,7 +417,7 @@ export function AuthPage() {
                         htmlFor="forgot-email"
                         className="mb-1.5 block text-[13.5px] font-semibold text-[#10243E]"
                       >
-                        ইমেইল ঠিকানা
+                        {isEn ? 'Email Address' : 'ইমেইল ঠিকানা'}
                       </label>
                       <div className="relative flex h-[46px] items-center rounded-[11px] border border-[#D8E0EB] bg-[#F5F7FA] transition-all duration-[190ms] focus-within:border-[#2563EB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#2563EB]/15 sm:h-[48px]">
                         <span className="pointer-events-none flex shrink-0 items-center pl-3.5">
@@ -374,7 +435,9 @@ export function AuthPage() {
                           autoFocus
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="আপনার নিবন্ধিত ইমেইল লিখুন"
+                          placeholder={
+                            isEn ? 'Enter your registered email' : 'আপনার নিবন্ধিত ইমেইল লিখুন'
+                          }
                           className="h-full w-full min-w-0 bg-transparent pr-3.5 text-[14px] text-[#10243E] placeholder:text-[#64748B] focus:outline-none"
                         />
                       </div>
@@ -392,10 +455,16 @@ export function AuthPage() {
                       )}
                       <span>
                         {submitting
-                          ? 'লিংক পাঠানো হচ্ছে...'
+                          ? isEn
+                            ? 'Sending link...'
+                            : 'লিংক পাঠানো হচ্ছে...'
                           : resendCooldown > 0
-                            ? `আবার চেষ্টা করুন (${toBengaliNumber(resendCooldown)} সেকেন্ড)`
-                            : 'পাসওয়ার্ড রিসেট লিংক পাঠান'}
+                            ? isEn
+                              ? `Try again (${formatNumberByLang(resendCooldown, language)}s)`
+                              : `আবার চেষ্টা করুন (${formatNumberByLang(resendCooldown, language)} সেকেন্ড)`
+                            : isEn
+                              ? 'Send Password Reset Link'
+                              : 'পাসওয়ার্ড রিসেট লিংক পাঠান'}
                       </span>
                     </button>
                   </form>
@@ -413,14 +482,26 @@ export function AuthPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <h2 className="text-[15px] font-bold leading-[1.35] text-[#B91C1C]">
-                          গুরুত্বপূর্ণ নির্দেশনা
+                          {isEn ? 'Important Note' : 'গুরুত্বপূর্ণ নির্দেশনা'}
                         </h2>
                         <p className="mt-1 text-[14px] leading-[1.6] text-[#7F1D1D]">
-                          রিসেট লিংকসহ ইমেইলটি কখনও কখনও আপনার ইমেইলের{' '}
-                          <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
-                            Spam (স্প্যাম)
-                          </span>{' '}
-                          বা Junk ফোল্ডারে চলে যেতে পারে। ইনবক্সে ইমেইল না পেলে অনুগ্রহ করে Spam ফোল্ডারটি অবশ্যই চেক করুন।
+                          {isEn ? (
+                            <>
+                              The reset email may sometimes land in your{' '}
+                              <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                                Spam
+                              </span>{' '}
+                              or Junk folder. If you do not see it in your inbox, please check Spam.
+                            </>
+                          ) : (
+                            <>
+                              রিসেট লিংকসহ ইমেইলটি কখনও কখনও আপনার ইমেইলের{' '}
+                              <span className="inline-block rounded-md bg-[#DC2626] px-1.5 py-0.5 text-[12.5px] font-bold leading-none text-white">
+                                Spam (স্প্যাম)
+                              </span>{' '}
+                              বা Junk ফোল্ডারে চলে যেতে পারে। ইনবক্সে ইমেইল না পেলে অনুগ্রহ করে Spam ফোল্ডারটি অবশ্যই চেক করুন।
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -432,7 +513,7 @@ export function AuthPage() {
                     className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10243E] sm:h-[46px]"
                   >
                     <ArrowLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-                    <span>লগইনে ফিরে যান</span>
+                    <span>{isEn ? 'Back to Login' : 'লগইনে ফিরে যান'}</span>
                   </button>
                 </>
               )}
@@ -442,7 +523,9 @@ export function AuthPage() {
               {/* Smooth Sliding Segmented Tab */}
               <div
                 role="tablist"
-                aria-label="লগইন বা নতুন অ্যাকাউন্ট নির্বাচন"
+                aria-label={
+                  isEn ? 'Choose login or new account' : 'লগইন বা নতুন অ্যাকাউন্ট নির্বাচন'
+                }
                 className="relative grid h-[44px] grid-cols-2 rounded-[14px] bg-[#E8EEF7] p-1"
               >
                 <span
@@ -462,7 +545,7 @@ export function AuthPage() {
                   }`}
                 >
                   <User className="h-3.5 w-3.5 shrink-0 min-[360px]:h-4 min-[360px]:w-4" aria-hidden="true" />
-                  <span>লগইন</span>
+                  <span>{isEn ? 'Login' : 'লগইন'}</span>
                 </button>
 
                 <button
@@ -475,7 +558,7 @@ export function AuthPage() {
                   }`}
                 >
                   <UserPlus className="h-3.5 w-3.5 shrink-0 min-[360px]:h-4 min-[360px]:w-4" aria-hidden="true" />
-                  <span>নতুন অ্যাকাউন্ট</span>
+                  <span>{isEn ? 'Register' : 'নতুন অ্যাকাউন্ট'}</span>
                 </button>
               </div>
 
@@ -517,7 +600,7 @@ export function AuthPage() {
                       htmlFor="auth-name"
                       className="pointer-events-none absolute top-1/2 left-[38px] -translate-y-1/2 rounded px-1 text-[14px] text-[#64748B] transition-all duration-[190ms] ease-out peer-focus:top-0 peer-focus:left-3 peer-focus:bg-white peer-focus:text-[11px] peer-focus:font-medium peer-focus:text-[#10243E] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-medium peer-[:not(:placeholder-shown)]:text-[#475569] peer-[:-webkit-autofill]:top-0 peer-[:-webkit-autofill]:left-3 peer-[:-webkit-autofill]:bg-white peer-[:-webkit-autofill]:text-[11px]"
                     >
-                      আপনার নাম
+                      {isEn ? 'Your Name' : 'আপনার নাম'}
                     </label>
                   </div>
                 )}
@@ -541,7 +624,7 @@ export function AuthPage() {
                     htmlFor="auth-email"
                     className="pointer-events-none absolute top-1/2 left-[38px] -translate-y-1/2 rounded px-1 text-[14px] text-[#64748B] transition-all duration-[190ms] ease-out peer-focus:top-0 peer-focus:left-3 peer-focus:bg-white peer-focus:text-[11px] peer-focus:font-medium peer-focus:text-[#10243E] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-medium peer-[:not(:placeholder-shown)]:text-[#475569] peer-[:-webkit-autofill]:top-0 peer-[:-webkit-autofill]:left-3 peer-[:-webkit-autofill]:bg-white peer-[:-webkit-autofill]:text-[11px]"
                   >
-                    ইমেইল ঠিকানা
+                    {isEn ? 'Email Address' : 'ইমেইল ঠিকানা'}
                   </label>
                 </div>
 
@@ -565,12 +648,20 @@ export function AuthPage() {
                     htmlFor="auth-password"
                     className="pointer-events-none absolute top-1/2 left-[38px] -translate-y-1/2 rounded px-1 text-[14px] text-[#64748B] transition-all duration-[190ms] ease-out peer-focus:top-0 peer-focus:left-3 peer-focus:bg-white peer-focus:text-[11px] peer-focus:font-medium peer-focus:text-[#10243E] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-medium peer-[:not(:placeholder-shown)]:text-[#475569] peer-[:-webkit-autofill]:top-0 peer-[:-webkit-autofill]:left-3 peer-[:-webkit-autofill]:bg-white peer-[:-webkit-autofill]:text-[11px]"
                   >
-                    পাসওয়ার্ড
+                    {isEn ? 'Password' : 'পাসওয়ার্ড'}
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                    aria-label={
+                      showPassword
+                        ? isEn
+                          ? 'Hide password'
+                          : 'পাসওয়ার্ড লুকান'
+                        : isEn
+                          ? 'Show password'
+                          : 'পাসওয়ার্ড দেখুন'
+                    }
                     className="absolute top-1/2 right-1 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#475569] transition-colors duration-150 hover:bg-[#E2E8F0]/60 hover:text-[#10243E] active:scale-[0.94]"
                   >
                     {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
@@ -598,7 +689,7 @@ export function AuthPage() {
                       htmlFor="auth-confirm"
                       className="pointer-events-none absolute top-1/2 left-[38px] -translate-y-1/2 rounded px-1 text-[14px] text-[#64748B] transition-all duration-[190ms] ease-out peer-focus:top-0 peer-focus:left-3 peer-focus:bg-white peer-focus:text-[11px] peer-focus:font-medium peer-focus:text-[#10243E] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-medium peer-[:not(:placeholder-shown)]:text-[#475569] peer-[:-webkit-autofill]:top-0 peer-[:-webkit-autofill]:left-3 peer-[:-webkit-autofill]:bg-white peer-[:-webkit-autofill]:text-[11px]"
                     >
-                      পাসওয়ার্ড নিশ্চিত করুন
+                      {isEn ? 'Confirm Password' : 'পাসওয়ার্ড নিশ্চিত করুন'}
                     </label>
                   </div>
                 )}
@@ -622,14 +713,14 @@ export function AuthPage() {
                       >
                         <Check className="h-3 w-3 stroke-[3]" />
                       </span>
-                      <span>আমাকে মনে রাখুন</span>
+                      <span>{isEn ? 'Remember me' : 'আমাকে মনে রাখুন'}</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
                       className="min-h-[34px] whitespace-nowrap font-semibold text-[#10243E] underline decoration-[#10243E]/45 underline-offset-4 transition-colors duration-150 hover:decoration-[#10243E]"
                     >
-                      পাসওয়ার্ড ভুলে গেছেন?
+                      {isEn ? 'Forgot password?' : 'পাসওয়ার্ড ভুলে গেছেন?'}
                     </button>
                   </div>
                 )}
@@ -641,10 +732,16 @@ export function AuthPage() {
                 >
                   <span>
                     {submitting
-                      ? 'অপেক্ষা করুন...'
+                      ? isEn
+                        ? 'Please wait...'
+                        : 'অপেক্ষা করুন...'
                       : mode === 'login'
-                        ? 'লগইন করুন'
-                        : 'অ্যাকাউন্ট তৈরি করুন'}
+                        ? isEn
+                          ? 'Sign In'
+                          : 'লগইন করুন'
+                        : isEn
+                          ? 'Create Account'
+                          : 'অ্যাকাউন্ট তৈরি করুন'}
                   </span>
                   {!submitting && <ArrowRight className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />}
                 </button>
@@ -653,7 +750,9 @@ export function AuthPage() {
               {/* Divider */}
               <div className="my-3.5 flex items-center gap-3">
                 <span className="h-[1px] flex-1 bg-[#D8E0EB]" />
-                <span className="text-[12.5px] font-medium text-[#64748B]">অথবা</span>
+                <span className="text-[12.5px] font-medium text-[#64748B]">
+                  {isEn ? 'OR' : 'অথবা'}
+                </span>
                 <span className="h-[1px] flex-1 bg-[#D8E0EB]" />
               </div>
 
@@ -683,7 +782,7 @@ export function AuthPage() {
                       d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
                     />
                   </svg>
-                  <span>Google দিয়ে চালিয়ে যান</span>
+                  <span>{isEn ? 'Continue with Google' : 'Google দিয়ে চালিয়ে যান'}</span>
                 </button>
 
                 <button
@@ -692,7 +791,7 @@ export function AuthPage() {
                   className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-[12px] border border-[#D8E0EB] bg-[#E8EEF7] px-4 text-[14px] font-semibold whitespace-nowrap text-[#10243E] transition-all duration-150 hover:bg-[#DCE6F5] active:scale-[0.98] sm:h-[46px]"
                 >
                   <User className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                  <span>অ্যাকাউন্ট ছাড়াই ব্যবহার করুন</span>
+                  <span>{isEn ? 'Continue as Guest' : 'অ্যাকাউন্ট ছাড়াই ব্যবহার করুন'}</span>
                 </button>
               </div>
             </>

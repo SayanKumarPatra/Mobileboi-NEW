@@ -176,6 +176,21 @@ h4 {
   animation: mb-toast-in 200ms ease-in-out both;
 }
 
+@keyframes mb-popover-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-up {
+  animation: mb-popover-up 200ms ease-out both;
+}
+
 @keyframes mb-fade-slide-up {
   from {
     opacity: 0;

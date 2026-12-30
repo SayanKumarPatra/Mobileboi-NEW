@@ -6,8 +6,8 @@ import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { fetchPublicBooks, getCachedPublishedBooks } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
-import { toBengaliNumber } from '../utils/format.ts';
-import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
+import { formatNumberByLang } from '../utils/format.ts';
+import { formatReadingDuration, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
 type LibraryTab = 'saved' | 'reading';
 
@@ -17,7 +17,8 @@ function parseTab(raw: string | null): LibraryTab {
 }
 
 export function Library() {
-  const { savedSlugs, readingHistory } = useAppState();
+  const { savedSlugs, readingHistory, language } = useAppState();
+  const isEn = language === 'en';
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseTab(searchParams.get('tab'));
   const [allBooks, setAllBooks] = useState<Book[]>(() => getCachedPublishedBooks() ?? []);
@@ -56,13 +57,15 @@ export function Library() {
             <BookOpen className="h-7 w-7" strokeWidth={1.8} />
           </div>
           <p className="mt-3.5 text-sm text-[#64748B] dark:text-[#94A3B8]">
-            এখনো কোনো বই পড়া শুরু করা হয়নি।
+            {isEn
+              ? 'You have not started reading any book yet.'
+              : 'এখনো কোনো বই পড়া শুরু করা হয়নি।'}
           </p>
           <Link
             to="/explore"
             className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
           >
-            বই পড়া শুরু করুন
+            {isEn ? 'Start Reading' : 'বই পড়া শুরু করুন'}
           </Link>
         </div>
       );
@@ -72,7 +75,7 @@ export function Library() {
       <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
         {readingHistory.map((item) => {
           const pct = getHonestProgressPercent(item);
-          const durationLabel = formatReadingDurationBn(item.activeDurationSeconds);
+          const durationLabel = formatReadingDuration(item.activeDurationSeconds, language);
           return (
             <div key={item.slug} className="mb-card flex min-w-0 items-center gap-3.5 rounded-[18px] p-3.5 sm:gap-4 sm:p-4">
               <Link
@@ -101,11 +104,12 @@ export function Library() {
                 </div>
                 <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-[1.4] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
                   <span className="whitespace-nowrap font-semibold text-[#112440] dark:text-[#F4C542]">
-                    {toBengaliNumber(pct)}% পড়া হয়েছে
+                    {formatNumberByLang(pct, language)}% {isEn ? 'read' : 'পড়া হয়েছে'}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    পৃষ্ঠা {toBengaliNumber(item.currentPage)}/{toBengaliNumber(item.totalPages)}
+                    {isEn ? 'Page' : 'পৃষ্ঠা'} {formatNumberByLang(item.currentPage, language)}/
+                    {formatNumberByLang(item.totalPages, language)}
                   </span>
                   {durationLabel && (
                     <>
@@ -117,7 +121,9 @@ export function Library() {
               </div>
               <Link
                 to={`/read/${encodeURIComponent(item.slug)}`}
-                aria-label={`${item.title} পড়া চালিয়ে যান`}
+                aria-label={
+                  isEn ? `Continue reading ${item.title}` : `${item.title} পড়া চালিয়ে যান`
+                }
                 className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] bg-[#112440] text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
               >
                 <BookOpen className="h-[20px] w-[20px]" strokeWidth={1.9} />
@@ -132,20 +138,22 @@ export function Library() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-6">
       <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-        আমার লাইব্রেরি
+        {isEn ? 'My Library' : 'আমার লাইব্রেরি'}
       </h1>
       <p className="mt-0.5 text-[13px] text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
-        সংরক্ষিত বই এবং পড়ার অগ্রগতি এক জায়গায়
+        {isEn
+          ? 'Your saved books and reading progress in one place'
+          : 'সংরক্ষিত বই এবং পড়ার অগ্রগতি এক জায়গায়'}
       </p>
 
       <div className="mt-4 max-w-md">
         <LiquidTabs<LibraryTab>
-          ariaLabel="লাইব্রেরি ট্যাব"
+          ariaLabel={isEn ? 'Library tabs' : 'লাইব্রেরি ট্যাব'}
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'saved', label: 'সংরক্ষিত' },
-            { value: 'reading', label: 'পড়া চলছে' },
+            { value: 'saved', label: isEn ? 'Saved' : 'সংরক্ষিত' },
+            { value: 'reading', label: isEn ? 'Reading' : 'পড়া চলছে' },
           ]}
         />
       </div>
@@ -171,13 +179,15 @@ export function Library() {
                 <BookOpen className="h-7 w-7" strokeWidth={1.8} />
               </div>
               <p className="mt-3.5 text-sm text-[#64748B] dark:text-[#94A3B8]">
-                এখনো কোনো বই লাইব্রেরিতে সংরক্ষণ করা হয়নি।
+                {isEn
+                  ? 'No books saved to your library yet.'
+                  : 'এখনো কোনো বই লাইব্রেরিতে সংরক্ষণ করা হয়নি।'}
               </p>
               <Link
                 to="/explore"
                 className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-[#112440] px-5 py-2 text-sm font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
               >
-                বই খুঁজুন
+                {isEn ? 'Explore Books' : 'বই খুঁজুন'}
               </Link>
             </div>
           ) : (

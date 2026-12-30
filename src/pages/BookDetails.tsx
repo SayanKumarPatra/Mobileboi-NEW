@@ -17,7 +17,7 @@ import {
   trackBookDownloadCount,
 } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
-import { toBengaliNumber } from '../utils/format.ts';
+import { formatNumberByLang } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
 
@@ -31,7 +31,8 @@ export function BookDetails() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, savedSlugs, toggleSaved, recordDownload, showToast } = useAppState();
+  const { user, savedSlugs, toggleSaved, recordDownload, showToast, language } = useAppState();
+  const isEn = language === 'en';
 
   const initialBook = slug ? getCachedBookBySlug(slug) : null;
   const [book, setBook] = useState<Book | null>(initialBook);
@@ -94,7 +95,13 @@ export function BookDetails() {
       })
       .catch((err) => {
         if (active && !cached) {
-          setError(err instanceof Error ? err.message : 'বইয়ের তথ্য পাওয়া যায়নি।');
+          setError(
+            err instanceof Error
+              ? err.message
+              : isEn
+                ? 'Could not find book details.'
+                : 'বইয়ের তথ্য পাওয়া যায়নি।'
+          );
         }
       })
       .finally(() => {
@@ -102,9 +109,11 @@ export function BookDetails() {
       });
     return () => {
       active = false;
-      document.title = 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
+      document.title = isEn
+        ? 'MOBILE BOI — World of Knowledge in Your Hands'
+        : 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
     };
-  }, [slug]);
+  }, [slug, isEn]);
 
   const handleShare = async () => {
     if (!book) return;
@@ -126,9 +135,9 @@ export function BookDetails() {
     }
     try {
       await navigator.clipboard.writeText(url);
-      showToast('বইয়ের লিংক কপি করা হয়েছে');
+      showToast(isEn ? 'Book link copied' : 'বইয়ের লিংক কপি করা হয়েছে');
     } catch {
-      showToast('লিংক কপি করা যায়নি');
+      showToast(isEn ? 'Could not copy link' : 'লিংক কপি করা যায়নি');
     }
   };
 
@@ -175,7 +184,9 @@ export function BookDetails() {
   if (error || !book) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold text-[#0B192C] dark:text-white">বইটি পাওয়া যায়নি</h1>
+        <h1 className="text-xl font-semibold text-[#0B192C] dark:text-white">
+          {isEn ? 'Book not found' : 'বইটি পাওয়া যায়নি'}
+        </h1>
         {error && (
           <p className="mt-2 text-sm leading-[1.6] text-[#64748B] dark:text-[#94A3B8]">{error}</p>
         )}
@@ -183,7 +194,7 @@ export function BookDetails() {
           to="/explore"
           className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#102447] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#17365D]"
         >
-          সব বই দেখুন
+          {isEn ? 'View All Books' : 'সব বই দেখুন'}
         </Link>
       </div>
     );
@@ -201,11 +212,14 @@ export function BookDetails() {
 
   const metadataItems: Array<{ label: string; value: string; mono?: boolean }> = [];
   if (book.pageCount && book.pageCount > 0) {
-    metadataItems.push({ label: 'পৃষ্ঠা', value: toBengaliNumber(book.pageCount) });
+    metadataItems.push({
+      label: isEn ? 'Pages' : 'পৃষ্ঠা',
+      value: formatNumberByLang(book.pageCount, language),
+    });
   }
-  metadataItems.push({ label: 'ফরম্যাট', value: book.fileFormat || 'PDF' });
+  metadataItems.push({ label: isEn ? 'Format' : 'ফরম্যাট', value: book.fileFormat || 'PDF' });
   if (sizeLabel) {
-    metadataItems.push({ label: 'আকার', value: sizeLabel, mono: true });
+    metadataItems.push({ label: isEn ? 'Size' : 'আকার', value: sizeLabel, mono: true });
   }
 
   return (
@@ -217,7 +231,7 @@ export function BookDetails() {
         className="inline-flex min-h-[44px] items-center gap-1.5 pr-2 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#102447] dark:text-[#94A3B8] dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4 shrink-0" />
-        <span>পিছনে</span>
+        <span>{isEn ? 'Back' : 'পিছনে'}</span>
       </button>
 
       {/* Main Split directly on natural page background (zero card/box/blue backdrop) */}
@@ -302,7 +316,7 @@ export function BookDetails() {
                 className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
                 strokeWidth={1.9}
               />
-              <span className="truncate">পড়া শুরু করুন</span>
+              <span className="truncate">{isEn ? 'Start Reading' : 'পড়া শুরু করুন'}</span>
             </StarBorder>
 
             {user ? (
@@ -330,14 +344,18 @@ export function BookDetails() {
                   className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
                   strokeWidth={1.9}
                 />
-                <span className="truncate">ডাউনলোড করুন</span>
+                <span className="truncate">{isEn ? 'Download' : 'ডাউনলোড করুন'}</span>
               </StarBorder>
             ) : (
               <StarBorder
                 as="button"
                 type="button"
                 onClick={() => setShowAuthGate(true)}
-                aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
+                aria-label={
+                  isEn
+                    ? 'Login or register to download'
+                    : 'ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন'
+                }
                 duration={2}
                 direction="counterclockwise"
                 stars={6}
@@ -355,7 +373,7 @@ export function BookDetails() {
                   className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
                   strokeWidth={1.9}
                 />
-                <span className="truncate">ডাউনলোড করুন</span>
+                <span className="truncate">{isEn ? 'Download' : 'ডাউনলোড করুন'}</span>
               </StarBorder>
             )}
 
@@ -364,11 +382,23 @@ export function BookDetails() {
               onClick={() => toggleSaved(book.slug)}
               aria-pressed={savedSlugs.includes(book.slug)}
               aria-label={
-                savedSlugs.includes(book.slug)
-                  ? 'সংরক্ষিত থেকে সরান'
-                  : 'সংরক্ষিত তালিকায় যোগ করুন'
+                isEn
+                  ? savedSlugs.includes(book.slug)
+                    ? 'Remove from saved'
+                    : 'Add to saved'
+                  : savedSlugs.includes(book.slug)
+                    ? 'সংরক্ষিত থেকে সরান'
+                    : 'সংরক্ষিত তালিকায় যোগ করুন'
               }
-              title={savedSlugs.includes(book.slug) ? 'সংরক্ষিত থেকে সরান' : 'সংরক্ষিত করুন'}
+              title={
+                isEn
+                  ? savedSlugs.includes(book.slug)
+                    ? 'Remove from saved'
+                    : 'Save book'
+                  : savedSlugs.includes(book.slug)
+                    ? 'সংরক্ষিত থেকে সরান'
+                    : 'সংরক্ষিত করুন'
+              }
               className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[11px] border transition-all duration-150 active:scale-[0.98] sm:h-[46px] sm:w-[46px] sm:rounded-[12px] ${
                 savedSlugs.includes(book.slug)
                   ? 'border-[#112440] bg-[#112440] text-[#F4C542] dark:border-[#F4C542] dark:bg-[#F4C542] dark:text-[#0B192C]'
@@ -385,8 +415,8 @@ export function BookDetails() {
             <button
               type="button"
               onClick={() => void handleShare()}
-              aria-label="বইটি শেয়ার করুন"
-              title="শেয়ার করুন"
+              aria-label={isEn ? 'Share this book' : 'বইটি শেয়ার করুন'}
+              title={isEn ? 'Share' : 'শেয়ার করুন'}
               className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[11px] border border-[#CBD5E1] bg-white text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] sm:h-[46px] sm:w-[46px] sm:rounded-[12px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
             >
               <Share2 className="h-[17px] w-[17px]" strokeWidth={1.9} />
@@ -404,7 +434,7 @@ export function BookDetails() {
                 id="book-desc-heading"
                 className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
-                বই সম্পর্কে
+                {isEn ? 'About This Book' : 'বই সম্পর্কে'}
               </h2>
               <p className="mt-0.5 whitespace-pre-line text-[14px] leading-[1.5] text-[#334155] sm:text-[14.5px] sm:leading-[1.58] dark:text-[#CBD5E1]">
                 {book.description.trim()}
@@ -418,7 +448,7 @@ export function BookDetails() {
                 id="book-author-heading"
                 className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
-                লেখক পরিচিতি
+                {isEn ? 'About the Author' : 'লেখক পরিচিতি'}
               </h2>
               <p className="whitespace-pre-line text-[14px] leading-[1.48] text-[#334155] sm:text-[14.5px] sm:leading-[1.55] dark:text-[#CBD5E1]">
                 {book.authorBio?.trim()}
@@ -432,7 +462,7 @@ export function BookDetails() {
                 id="book-toc-heading"
                 className="text-[15.5px] font-semibold leading-[1.25] text-[#0B192C] sm:text-[17px] dark:text-white"
               >
-                সূচিপত্র
+                {isEn ? 'Table of Contents' : 'সূচিপত্র'}
               </h2>
               <ul className="mt-1 divide-y divide-[#E2E8F0] text-[13.5px] sm:text-[14px] dark:divide-[#24395A]">
                 {book.chapters?.map((ch, idx) => (
@@ -442,7 +472,7 @@ export function BookDetails() {
                   >
                     <span className="min-w-0 leading-[1.4]">{ch.title}</span>
                     <span className="shrink-0 whitespace-nowrap font-mono text-[12px] text-[#64748B] tabular-nums dark:text-[#94A3B8]">
-                      পৃষ্ঠা {toBengaliNumber(ch.page)}
+                      {isEn ? 'Page' : 'পৃষ্ঠা'} {formatNumberByLang(ch.page, language)}
                     </span>
                   </li>
                 ))}
@@ -457,7 +487,7 @@ export function BookDetails() {
                 className="inline-flex items-center gap-1.5 text-[15px] font-semibold leading-[1.2] text-[#0B192C] sm:text-[16px] dark:text-white"
               >
                 <FileText className="h-[15px] w-[15px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
-                <span>কপিরাইট তথ্য</span>
+                <span>{isEn ? 'Copyright Info' : 'কপিরাইট তথ্য'}</span>
               </h2>
               <p className="text-[13px] leading-[1.45] text-[#475569] sm:text-[13.5px] dark:text-[#94A3B8]">
                 {book.copyrightNote?.trim()}
@@ -470,7 +500,9 @@ export function BookDetails() {
       {/* Related Books */}
       {related.length > 0 && (
         <section className="mt-4 border-t border-[#E2E8F0] pt-3.5 sm:mt-6 sm:pt-4 dark:border-[#24395A]">
-          <h2 className="mb-section-title mb-2.5">সম্পর্কিত বই</h2>
+          <h2 className="mb-section-title mb-2.5">
+            {isEn ? 'Related Books' : 'সম্পর্কিত বই'}
+          </h2>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {related.map((item) => (
               <BookCard key={item.id} book={item} />

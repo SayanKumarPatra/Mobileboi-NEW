@@ -1,6 +1,7 @@
 import { Lock, LogIn, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useAppState } from '../../hooks/useAppState.tsx';
 
 interface DownloadAuthModalProps {
   open: boolean;
@@ -18,6 +19,8 @@ export function DownloadAuthModal({
   onClose,
 }: DownloadAuthModalProps) {
   const location = useLocation();
+  const { language } = useAppState();
+  const isEn = language === 'en';
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const exitTimerRef = useRef<number | null>(null);
@@ -107,7 +110,7 @@ export function DownloadAuthModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={isEn ? 'Close' : 'বন্ধ করুন'}
             className="absolute top-1 right-1 inline-flex h-[44px] w-[44px] items-center justify-center rounded-full text-white/85 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#C4A56B]"
           >
             <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/12 transition-colors hover:bg-white/20">
@@ -129,7 +132,7 @@ export function DownloadAuthModal({
                 id="download-auth-sheet-title"
                 className="text-[15.5px] font-bold leading-[1.25] text-white min-[375px]:text-[16.5px]"
               >
-                ডাউনলোড করতে লগইন করুন
+                {isEn ? 'Login to Download' : 'ডাউনলোড করতে লগইন করুন'}
               </h2>
               {bookTitle && (
                 <p className="mt-0.5 truncate text-[11px] font-medium text-[#C4A56B]/95">
@@ -140,7 +143,9 @@ export function DownloadAuthModal({
                 id="download-auth-sheet-desc"
                 className="mt-0.5 text-[12px] leading-[1.42] text-[#CBD5E1] min-[375px]:text-[12.5px]"
               >
-                আপনি আগে রেজিস্ট্রেশন বা লগইন করুন। নাহলে আপনি ডাউনলোড করতে পারবেন না।
+                {isEn
+                  ? 'Please register or log in first. Otherwise, you will not be able to download.'
+                  : 'আপনি আগে রেজিস্ট্রেশন বা লগইন করুন। নাহলে আপনি ডাউনলোড করতে পারবেন না।'}
               </p>
             </div>
           </div>
@@ -154,7 +159,7 @@ export function DownloadAuthModal({
               className="inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#C4A56B] px-2.5 text-[12px] font-bold whitespace-nowrap text-[#102446] transition-colors hover:bg-[#CEB17A] active:scale-[0.98] min-[360px]:text-[12.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <LogIn className="h-[15px] w-[15px] shrink-0" strokeWidth={2.2} />
-              <span className="truncate">লগইন / রেজিস্ট্রেশন</span>
+              <span className="truncate">{isEn ? 'Login / Register' : 'লগইন / রেজিস্ট্রেশন'}</span>
             </Link>
 
             <button
@@ -162,7 +167,7 @@ export function DownloadAuthModal({
               onClick={onClose}
               className="inline-flex min-h-[44px] min-w-0 items-center justify-center rounded-full border border-[#CBD5E1]/50 bg-transparent px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4A56B]"
             >
-              বন্ধ করুন
+              {isEn ? 'Close' : 'বন্ধ করুন'}
             </button>
           </div>
         </div>

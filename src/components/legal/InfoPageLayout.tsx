@@ -1,6 +1,7 @@
 import { type LucideIcon } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppState } from '../../hooks/useAppState.tsx';
 
 interface InfoPageLayoutProps {
   icon: LucideIcon;
@@ -21,10 +22,13 @@ export function InfoPageLayout({
   children,
   footerNav,
 }: InfoPageLayoutProps) {
+  const { language } = useAppState();
+  const isEn = language === 'en';
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    document.title = `${pageTitle} — মোবাইল বই`;
-  }, [pageTitle]);
+    document.title = `${pageTitle} — ${isEn ? 'MobileBoi' : 'মোবাইল বই'}`;
+  }, [pageTitle, isEn]);
 
   return (
     <article className="mx-auto max-w-[840px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10">
@@ -42,7 +46,8 @@ export function InfoPageLayout({
             </p>
             {lastUpdated && (
               <p className="mt-1 text-[12px] font-medium text-[#64748B] sm:text-[12.5px] dark:text-[#94A3B8]">
-                সর্বশেষ আপডেট: {lastUpdated}
+                {isEn ? 'Last Updated: ' : 'সর্বশেষ আপডেট: '}
+                {lastUpdated}
               </p>
             )}
           </div>
@@ -55,7 +60,7 @@ export function InfoPageLayout({
 
       {footerNav && footerNav.length > 0 && (
         <nav
-          aria-label="সম্পর্কিত পেজ"
+          aria-label={isEn ? 'Related pages' : 'সম্পর্কিত পেজ'}
           className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#E2E8F0] pt-3.5 text-[14px] font-medium text-[#10243B] dark:border-[#24395A] dark:text-[#F4C542]"
         >
           {footerNav.map((item) => (

@@ -144,13 +144,13 @@ export function Profile() {
       label: isEn ? 'Privacy Policy' : 'গোপনীয়তা নীতি',
       icon: Shield,
       iconColorClass: 'text-[#0D9488] dark:text-[#2DD4BF]',
-      to: '/about#privacy',
+      to: '/privacy-policy',
     },
     {
       label: isEn ? 'Terms & Conditions' : 'ব্যবহারের শর্তাবলি',
       icon: FileText,
       iconColorClass: 'text-[#64748B] dark:text-[#94A3B8]',
-      to: '/about#copyright',
+      to: '/terms-and-conditions',
     },
   ];
 

@@ -30,8 +30,8 @@ import {
   normalizeCategoryColor,
   renderCategoryIcon,
 } from '../utils/categoryIcons.tsx';
-import { toBengaliNumber } from '../utils/format.ts';
-import { formatReadingDurationBn, getHonestProgressPercent } from '../utils/readingProgress.ts';
+import { formatNumberByLang } from '../utils/format.ts';
+import { formatReadingDuration, getHonestProgressPercent } from '../utils/readingProgress.ts';
 
 function hasValidCreatedAt(book: Book): boolean {
   if (!book.createdAt || typeof book.createdAt !== 'string') return false;
@@ -43,7 +43,8 @@ const HOME_SCROLL_STORAGE_KEY = 'mobileboi_home_scroll_y';
 
 export function Home() {
   const navigate = useNavigate();
-  const { readingHistory } = useAppState();
+  const { readingHistory, language } = useAppState();
+  const isEn = language === 'en';
   const [searchQuery, setSearchQuery] = useState('');
   const [homeData, setHomeData] = useState<HomeDataResponse | null>(() => getCachedHomeData());
   const [allPublishedBooks, setAllPublishedBooks] = useState<Book[]>(
@@ -59,7 +60,13 @@ export function Home() {
       const data = await fetchHomeData();
       setHomeData(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'হোম পেজের তথ্য লোড করা যায়নি।');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? 'Could not load home page data.'
+            : 'হোম পেজের তথ্য লোড করা যায়নি।'
+      );
     } finally {
       setLoading(false);
     }
@@ -224,7 +231,7 @@ export function Home() {
   const latestProgress = readingHistory[0];
   const progressPercent = latestProgress ? getHonestProgressPercent(latestProgress) : 0;
   const latestDurationLabel = latestProgress
-    ? formatReadingDurationBn(latestProgress.activeDurationSeconds)
+    ? formatReadingDuration(latestProgress.activeDurationSeconds, language)
     : '';
 
   const sections = homeData?.sections ?? [
@@ -255,7 +262,7 @@ export function Home() {
     if (totalLoadedBooks > 0) {
       items.push({
         key: 'all',
-        label: 'সকল বই',
+        label: isEn ? 'All Books' : 'সকল বই',
         iconSrc: '/assets/aistudio/Glossy_Purple_Open_Book_Icon_feab591c.png',
         iconWebpSrc: '/assets/aistudio/icon-all-books.webp',
         to: '/explore',
@@ -263,7 +270,7 @@ export function Home() {
     }
     items.push({
       key: 'subjects',
-      label: 'বিষয়ভিত্তিক',
+      label: isEn ? 'Categories' : 'বিষয়ভিত্তিক',
       iconSrc: '/assets/aistudio/Glossy_Orange_Collection_Grid_Icon_aab33d8b.png',
       iconWebpSrc: '/assets/aistudio/icon-subjects.webp',
       onClick: navigateToCategories,
@@ -271,7 +278,7 @@ export function Home() {
     if (uniqueAuthors.length > 0) {
       items.push({
         key: 'authors',
-        label: 'লেখক',
+        label: isEn ? 'Authors' : 'লেখক',
         iconSrc: '/assets/aistudio/Glossy_Blue_Author_Quill_Icon_23416037.png',
         iconWebpSrc: '/assets/aistudio/icon-authors.webp',
         onClick: navigateToAuthors,
@@ -280,7 +287,7 @@ export function Home() {
     if (homeData.popularBooks.length > 0) {
       items.push({
         key: 'popular',
-        label: 'জনপ্রিয়',
+        label: isEn ? 'Popular' : 'জনপ্রিয়',
         iconSrc: '/assets/aistudio/Glossy_Pink_Flame_Button_b7910672.png',
         iconWebpSrc: '/assets/aistudio/icon-popular.webp',
         to: '/explore?sort=popular',
@@ -289,7 +296,7 @@ export function Home() {
     if (datedNewBooks.length > 0) {
       items.push({
         key: 'new',
-        label: 'নতুন বই',
+        label: isEn ? 'New Books' : 'নতুন বই',
         icon: BookPlus,
         iconClass: 'text-[#EA580C] dark:text-[#FB923C]',
         to: '/explore?sort=latest',
@@ -298,7 +305,7 @@ export function Home() {
     if (readingHistory.length > 0) {
       items.push({
         key: 'reading',
-        label: 'পড়া চলছে',
+        label: isEn ? 'Reading' : 'পড়া চলছে',
         icon: Clock,
         iconClass: 'text-[#047857] dark:text-[#34D399]',
         to: '/library?tab=reading',
@@ -309,7 +316,7 @@ export function Home() {
     if (visibleItems.length === 0) return null;
 
     return (
-      <nav aria-label="দ্রুত নেভিগেশন" className="px-1 py-1 sm:px-0 sm:py-1.5">
+      <nav aria-label={isEn ? 'Quick navigation' : 'দ্রুত নেভিগেশন'} className="px-1 py-1 sm:px-0 sm:py-1.5">
         <div className="grid grid-cols-4 items-start gap-1 sm:gap-4">
           {visibleItems.map((item) => {
             const FallbackIcon = item.icon;
@@ -382,14 +389,16 @@ export function Home() {
       case 'continueReading':
         if (!latestProgress) return null;
         return (
-          <section key="continueReading" aria-label="পড়া চালিয়ে যান">
+          <section key="continueReading" aria-label={isEn ? 'Continue Reading' : 'পড়া চালিয়ে যান'}>
             <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
-              <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">পড়া চালিয়ে যান</h2>
+              <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">
+                {isEn ? 'Continue Reading' : 'পড়া চালিয়ে যান'}
+              </h2>
               <Link
                 to="/library?tab=reading"
                 className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
               >
-                <span>সব দেখুন</span>
+                <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
                 <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
               </Link>
             </div>
@@ -421,7 +430,7 @@ export function Home() {
                   aria-valuenow={progressPercent}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label="পড়ার অগ্রগতি"
+                  aria-label={isEn ? 'Reading progress' : 'পড়ার অগ্রগতি'}
                 >
                   <div
                     className="h-full rounded-full bg-[#112440] transition-all duration-300 ease-in-out dark:bg-[#F4C542]"
@@ -430,11 +439,14 @@ export function Home() {
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[10.5px] leading-[1.3] text-[#64748B] tabular-nums sm:mt-2 sm:gap-x-1.5 sm:text-[12px] sm:leading-[1.4] dark:text-[#94A3B8]">
                   <span className="whitespace-nowrap font-semibold text-[#112440] dark:text-[#F4C542]">
-                    {toBengaliNumber(progressPercent)}% পড়া হয়েছে
+                    {formatNumberByLang(progressPercent, language)}%{' '}
+                    {isEn ? 'read' : 'পড়া হয়েছে'}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    পৃষ্ঠা {toBengaliNumber(latestProgress.currentPage)}/{toBengaliNumber(latestProgress.totalPages)}
+                    {isEn ? 'Page' : 'পৃষ্ঠা'}{' '}
+                    {formatNumberByLang(latestProgress.currentPage, language)}/
+                    {formatNumberByLang(latestProgress.totalPages, language)}
                   </span>
                   {latestDurationLabel && (
                     <>
@@ -447,8 +459,8 @@ export function Home() {
 
               <Link
                 to={`/read/${encodeURIComponent(latestProgress.slug)}`}
-                aria-label="পড়া চালিয়ে যান"
-                title="পড়া চালিয়ে যান"
+                aria-label={isEn ? 'Continue Reading' : 'পড়া চালিয়ে যান'}
+                title={isEn ? 'Continue Reading' : 'পড়া চালিয়ে যান'}
                 className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#112440] text-white shadow-[0_2px_6px_rgba(17,36,64,0.16)] transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97] sm:h-[48px] sm:w-[48px] sm:rounded-[12px]"
               >
                 <BookOpen className="h-[18px] w-[18px] sm:h-[22px] sm:w-[22px]" strokeWidth={1.9} />
@@ -461,14 +473,16 @@ export function Home() {
         if (!homeData || homeData.popularBooks.length === 0) return null;
         return (
           <div key="popular" className="space-y-2.5 sm:space-y-4">
-            <section aria-label="জনপ্রিয় বই">
+            <section aria-label={isEn ? 'Popular Books' : 'জনপ্রিয় বই'}>
               <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
-                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">জনপ্রিয় বই</h2>
+                <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">
+                  {isEn ? 'Popular Books' : 'জনপ্রিয় বই'}
+                </h2>
                 <Link
                   to="/explore?sort=popular"
                   className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                 >
-                  <span>সব দেখুন</span>
+                  <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
                   <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                 </Link>
               </div>
@@ -494,15 +508,17 @@ export function Home() {
                 .slice(0, 6);
               if (liveCategories.length === 0) return null;
               return (
-                <section id="subject-categories" aria-label="বিষয়ভিত্তিক বই" className="scroll-mt-16">
+                <section id="subject-categories" aria-label={isEn ? 'Categories' : 'বিষয়ভিত্তিক বই'} className="scroll-mt-16">
                   <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-[14px]">
-                    <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">বিষয়ভিত্তিক বই</h2>
+                    <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">
+                      {isEn ? 'Categories' : 'বিষয়ভিত্তিক বই'}
+                    </h2>
                     <button
                       type="button"
                       onClick={navigateToCategories}
                       className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                     >
-                      <span>সব দেখুন</span>
+                      <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
                       <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                     </button>
                   </div>
@@ -557,18 +573,18 @@ export function Home() {
         return (
           <div key="newBooks" className="space-y-2.5 sm:space-y-5">
             {hasNewBooks && homeData && (
-              <section aria-label="নতুন যোগ হওয়া বই" className="space-y-1.5 sm:space-y-2.5">
+              <section aria-label={isEn ? 'Newly Added Books' : 'নতুন যোগ হওয়া বই'} className="space-y-1.5 sm:space-y-2.5">
                 <AdSlot ads={homeData.ads} placement="homeMidFeed" itemIndex={1} />
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2 sm:mb-3">
                     <h2 className="mb-section-title !text-[15px] sm:!text-[1.25rem]">
-                      নতুন যোগ হওয়া বই
+                      {isEn ? 'Newly Added Books' : 'নতুন যোগ হওয়া বই'}
                     </h2>
                     <Link
                       to="/explore?sort=latest"
                       className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                     >
-                      <span>সব দেখুন</span>
+                      <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
                       <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                     </Link>
                   </div>
@@ -591,7 +607,7 @@ export function Home() {
                     to={`/explore?category=${encodeURIComponent(category.slug || category.id)}`}
                     className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 text-[11.5px] font-semibold whitespace-nowrap text-[#233C5E] transition-colors hover:text-[#112440] sm:min-h-[36px] sm:gap-1 sm:text-[13px] dark:text-[#F4C542]"
                   >
-                    <span>সব দেখুন</span>
+                    <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
                     <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                   </Link>
                 </div>
@@ -616,8 +632,10 @@ export function Home() {
       case 'featured':
         if (!homeData || homeData.featuredBooks.length === 0) return null;
         return (
-          <section key="featured" aria-label="নির্বাচিত বই">
-            <h2 className="mb-section-title mb-1.5 !text-[15px] sm:mb-3 sm:!text-[1.25rem]">নির্বাচিত বই</h2>
+          <section key="featured" aria-label={isEn ? 'Featured Books' : 'নির্বাচিত বই'}>
+            <h2 className="mb-section-title mb-1.5 !text-[15px] sm:mb-3 sm:!text-[1.25rem]">
+              {isEn ? 'Featured Books' : 'নির্বাচিত বই'}
+            </h2>
             <div className="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2">
               {homeData.featuredBooks.map((book) => (
                 <BookCard key={book.id} book={book} variant="horizontal" />
@@ -651,9 +669,13 @@ export function Home() {
             onChange={setSearchQuery}
             onSubmit={handleSearch}
             onFilterClick={() => navigate('/explore')}
-            filterAriaLabel="ফিল্টার ও সব বই"
-            placeholder="বই, লেখক, বিষয় বা প্রকাশনী খুঁজুন..."
-            ariaLabel="বই অনুসন্ধান"
+            filterAriaLabel={isEn ? 'Filters and all books' : 'ফিল্টার ও সব বই'}
+            placeholder={
+              isEn
+                ? 'Search books, authors, categories...'
+                : 'বই, লেখক, বিষয় বা প্রকাশনী খুঁজুন...'
+            }
+            ariaLabel={isEn ? 'Search books' : 'বই অনুসন্ধান'}
             surface="navy"
             showSubmitButton
             suggestions={searchSuggestions}
@@ -666,7 +688,7 @@ export function Home() {
       <div className="bg-[#F5F7FA] pt-1 pb-3 sm:pt-1.5 sm:pb-6 dark:bg-[#0B1526]">
         <div className="mx-auto max-w-[1280px] space-y-2.5 px-3 sm:space-y-5 sm:px-6">
           {loading ? (
-            <div className="space-y-2 sm:space-y-4" aria-busy="true" aria-label="তথ্য লোড হচ্ছে">
+            <div className="space-y-2 sm:space-y-4" aria-busy="true" aria-label={isEn ? 'Loading content' : 'তথ্য লোড হচ্ছে'}>
               {/* Banner Skeleton */}
               <div className="mb-skeleton aspect-[2.75/1] max-h-[138px] w-full rounded-[10px] sm:aspect-auto sm:h-[205px] sm:max-h-none sm:rounded-[12px] md:h-[235px] lg:h-[260px]" />
 
@@ -716,7 +738,7 @@ export function Home() {
                     </div>
                     <div>
                       <h2 className="text-[15px] font-bold text-[#101828] sm:text-base dark:text-white">
-                        বইয়ের তালিকা লোড করা যায়নি
+                        {isEn ? 'Could not load books' : 'বইয়ের তালিকা লোড করা যায়নি'}
                       </h2>
                       <p className="mt-0.5 text-[13px] leading-relaxed text-[#64748B] sm:text-sm dark:text-[#94A3B8]">
                         {booksErrorMessage}
@@ -729,7 +751,7 @@ export function Home() {
                     className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[12px] bg-[#112440] px-4 py-2 text-[13.5px] font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
                   >
                     <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
-                    <span>আবার চেষ্টা করুন</span>
+                    <span>{isEn ? 'Try Again' : 'আবার চেষ্টা করুন'}</span>
                   </button>
                 </section>
               )}
@@ -741,10 +763,12 @@ export function Home() {
                     <BookOpen className="h-7 w-7" strokeWidth={1.8} />
                   </div>
                   <h2 className="mt-3.5 text-[18px] font-bold text-[#101828] dark:text-white">
-                    কোনো বই পাওয়া যায়নি।
+                    {isEn ? 'No books found.' : 'কোনো বই পাওয়া যায়নি।'}
                   </h2>
                   <p className="mx-auto mt-1 max-w-md text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
-                    নতুন বই যুক্ত হলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।
+                    {isEn
+                      ? 'New books will appear here automatically once added.'
+                      : 'নতুন বই যুক্ত হলে সেগুলো এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।'}
                   </p>
                   <button
                     type="button"
@@ -752,7 +776,7 @@ export function Home() {
                     className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[#112440] px-5 py-2 text-[13.5px] font-semibold text-white transition-all duration-150 hover:bg-[#233C5E] active:scale-[0.97]"
                   >
                     <RefreshCw className="h-4 w-4" strokeWidth={1.9} />
-                    <span>রিফ্রেশ করুন</span>
+                    <span>{isEn ? 'Refresh' : 'রিফ্রেশ করুন'}</span>
                   </button>
                 </section>
               )}

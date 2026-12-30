@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight, Search, User, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAppState } from '../hooks/useAppState.tsx';
 import {
   getCachedActiveCategories,
   getCachedPublishedBooks,
@@ -14,7 +15,7 @@ import {
   getAuthorBooksUrl,
   type AuthorSummary,
 } from '../utils/authors.ts';
-import { toBengaliNumber } from '../utils/format.ts';
+import { formatNumberByLang } from '../utils/format.ts';
 
 const AUTHORS_SEARCH_STORAGE_KEY = 'mobileboi_authors_search';
 const AUTHORS_SCROLL_STORAGE_KEY = 'mobileboi_authors_scroll_y';
@@ -50,6 +51,8 @@ function AuthorAvatar({ author }: { author: AuthorSummary }) {
 
 export function Authors() {
   const navigate = useNavigate();
+  const { language } = useAppState();
+  const isEn = language === 'en';
   const [searchQuery, setSearchQuery] = useState<string>(() => {
     try {
       return sessionStorage.getItem(AUTHORS_SEARCH_STORAGE_KEY) ?? '';
@@ -76,13 +79,15 @@ export function Authors() {
   }, [searchQuery]);
 
   useEffect(() => {
-    document.title = 'লেখক — MOBILE BOI';
+    document.title = isEn ? 'Authors — MOBILE BOI' : 'লেখক — MOBILE BOI';
     const raf = window.requestAnimationFrame(() => setEntered(true));
     return () => {
       window.cancelAnimationFrame(raf);
-      document.title = 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
+      document.title = isEn
+        ? 'MOBILE BOI — World of Knowledge in Your Hands'
+        : 'MOBILE BOI — জ্ঞানের জগৎ, এখন আপনার হাতে';
     };
-  }, []);
+  }, [isEn]);
 
   // Persist search text so returning from an author's books keeps the filter
   useEffect(() => {
@@ -186,13 +191,13 @@ export function Authors() {
           <button
             type="button"
             onClick={handleBack}
-            aria-label="পিছনে ফিরে যান"
+            aria-label={isEn ? 'Go back' : 'পিছনে ফিরে যান'}
             className="-ml-2 inline-flex h-10 w-10 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[#12263D] transition-colors hover:bg-[#E2E8F0]/70 active:scale-95 dark:text-[#F1F5F9] dark:hover:bg-white/10"
           >
             <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
           </button>
           <h1 className="min-w-0 truncate text-[19px] font-bold leading-[1.2] text-[#12263D] sm:text-[20px] dark:text-[#F1F5F9]">
-            লেখক
+            {isEn ? 'Authors' : 'লেখক'}
           </h1>
         </div>
 
@@ -208,8 +213,8 @@ export function Authors() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="লেখক খুঁজুন..."
-              aria-label="লেখক খুঁজুন"
+              placeholder={isEn ? 'Search authors...' : 'লেখক খুঁজুন...'}
+              aria-label={isEn ? 'Search authors' : 'লেখক খুঁজুন'}
               autoComplete="off"
               className="min-w-0 flex-1 bg-transparent pl-2 text-[13.5px] text-[#12263D] placeholder:text-[#64748B] focus:outline-none dark:text-[#F1F5F9] dark:placeholder:text-[#94A3B8]"
             />
@@ -217,7 +222,7 @@ export function Authors() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="সার্চ মুছে ফেলুন"
+                aria-label={isEn ? 'Clear search' : 'সার্চ মুছে ফেলুন'}
                 className="-mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#12263D] dark:text-[#94A3B8] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -230,7 +235,7 @@ export function Authors() {
         {authors === null ? (
           <ul
             aria-busy="true"
-            aria-label="লেখক তালিকা লোড হচ্ছে"
+            aria-label={isEn ? 'Loading authors' : 'লেখক তালিকা লোড হচ্ছে'}
             className="mx-3 mt-2.5 space-y-1.5 min-[390px]:mx-3.5 sm:mx-4"
           >
             {[1, 2, 3, 4, 5].map((i) => (
@@ -249,12 +254,12 @@ export function Authors() {
         ) : filteredAuthors.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <p className="text-[14px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-              কোনো লেখক পাওয়া যায়নি।
+              {isEn ? 'No authors found.' : 'কোনো লেখক পাওয়া যায়নি।'}
             </p>
           </div>
         ) : (
           <ul
-            aria-label="লেখক তালিকা"
+            aria-label={isEn ? 'Authors list' : 'লেখক তালিকা'}
             className="mx-3 mt-2.5 space-y-1.5 min-[390px]:mx-3.5 sm:mx-4"
           >
             {filteredAuthors.map((author) => {
@@ -282,7 +287,8 @@ export function Authors() {
                           )}
                           {showCount && (
                             <span className="whitespace-nowrap tabular-nums">
-                              {toBengaliNumber(author.bookCount)}টি বই
+                              {formatNumberByLang(author.bookCount, language)}{' '}
+                              {isEn ? (author.bookCount === 1 ? 'book' : 'books') : 'টি বই'}
                             </span>
                           )}
                         </span>

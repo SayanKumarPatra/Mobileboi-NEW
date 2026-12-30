@@ -1,5 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
+import { useAppState } from '../../hooks/useAppState.tsx';
 import { usePWAInstall } from '../../hooks/usePWAInstall.ts';
 import { PWAInstallGuideModal } from './PWAInstallButton.tsx';
 
@@ -21,6 +22,8 @@ function PlayTriangleIcon() {
 
 export function FooterAppDownloadBadge() {
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
+  const { language } = useAppState();
+  const isEn = language === 'en';
   const [showGuide, setShowGuide] = useState(false);
 
   const handleClick = () => {
@@ -35,12 +38,12 @@ export function FooterAppDownloadBadge() {
   if (isInstalled) {
     return (
       <span
-        aria-label="অ্যাপ ইনস্টল করা হয়েছে"
+        aria-label={isEn ? 'App installed' : 'অ্যাপ ইনস্টল করা হয়েছে'}
         className="inline-flex min-h-[44px] w-fit shrink-0 items-center"
       >
         <span className="inline-flex h-[30px] w-fit items-center gap-1.5 rounded-[6px] border border-emerald-400/40 bg-emerald-500/10 px-2.5 text-[12px] font-medium whitespace-nowrap text-emerald-100">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-          <span>ইনস্টল করা হয়েছে</span>
+          <span>{isEn ? 'Installed' : 'ইনস্টল করা হয়েছে'}</span>
         </span>
       </span>
     );
@@ -51,12 +54,12 @@ export function FooterAppDownloadBadge() {
       <button
         type="button"
         onClick={handleClick}
-        aria-label="অ্যাপ ইনস্টল করুন"
+        aria-label={isEn ? 'Install app' : 'অ্যাপ ইনস্টল করুন'}
         className="inline-flex min-h-[44px] w-fit shrink-0 items-center bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <span className="inline-flex h-[30px] w-fit items-center gap-1.5 rounded-[6px] border border-[#64748B] bg-transparent px-2.5 text-[12px] font-medium whitespace-nowrap text-white transition-colors duration-150 hover:border-white/80 hover:bg-white/5 active:scale-[0.97]">
           <PlayTriangleIcon />
-          <span>ইনস্টল করুন</span>
+          <span>{isEn ? 'Install App' : 'ইনস্টল করুন'}</span>
         </span>
       </button>
 

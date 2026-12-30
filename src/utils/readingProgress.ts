@@ -53,6 +53,25 @@ export function formatReadingDurationBn(seconds?: number): string {
   return `${toBengaliNumber(hours)} ঘণ্টা ${toBengaliNumber(remMins)} মিনিট`;
 }
 
+export function formatReadingDuration(seconds: number | undefined, language: 'bn' | 'en'): string {
+  if (language !== 'en') return formatReadingDurationBn(seconds);
+  if (!seconds || seconds <= 0) return '';
+  const totalSec = Math.floor(seconds);
+  if (totalSec < 60) {
+    return `${totalSec} sec`;
+  }
+  const mins = Math.floor(totalSec / 60);
+  if (mins < 60) {
+    return `${mins} min`;
+  }
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (remMins === 0) {
+    return `${hours} hr`;
+  }
+  return `${hours} hr ${remMins} min`;
+}
+
 /**
  * Deduplicates and merges newly confirmed visited page numbers with existing history.
  */

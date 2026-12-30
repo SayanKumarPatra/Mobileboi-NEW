@@ -952,7 +952,12 @@ async function startServer(): Promise<void> {
       return;
     }
     const clientHeader = String(req.get('x-mobileboi-client') || '').trim().toLowerCase();
-    if (clientHeader !== 'app') {
+    const requestedWith = String(req.get('x-requested-with') || '').trim().toLowerCase();
+    const isKnownAppClient =
+      clientHeader === 'app' ||
+      requestedWith === 'com.app.mobileboi' ||
+      requestedWith === 'com.mobileboi';
+    if (!isKnownAppClient) {
       res.status(403).json({
         code: 'APP_REQUIRED',
         error: 'বই ডাউনলোড করতে প্রথমে MobileBoi অ্যাপটি ইনস্টল করুন।',

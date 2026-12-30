@@ -20,6 +20,10 @@ export async function requestAuthorizedDownloadUrl(slug: string): Promise<Downlo
     return { ok: false, reason: 'app_required' };
   }
 
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady().catch(() => undefined);
+  }
+
   const currentUser = auth.currentUser;
   if (!currentUser) {
     return { ok: false, reason: 'auth_required' };

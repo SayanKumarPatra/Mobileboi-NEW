@@ -1,4 +1,4 @@
-import { CheckCircle2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, ChevronRight, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAppState } from '../../hooks/useAppState.tsx';
 
@@ -168,12 +168,12 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       type="button"
       onClick={() => void handleCheckUpdate()}
       disabled={status === 'checking'}
-      className="flex w-full items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] disabled:opacity-80 dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
+      className="flex w-full cursor-pointer items-center gap-3 px-3.5 text-left transition-colors duration-150 ease-out hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] disabled:cursor-default disabled:opacity-80 dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]"
     >
-      <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-[#EBF3FF] dark:bg-[#3B82F6]/20">
         {status === 'latest' ? (
           <CheckCircle2
-            className="h-[18px] w-[18px] text-emerald-600 dark:text-emerald-400"
+            className="h-[18px] w-[18px] text-[#059669] dark:text-[#34D399]"
             strokeWidth={1.9}
           />
         ) : (
@@ -187,31 +187,37 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       </span>
 
       <span
-        className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-2 py-1.5 sm:min-h-[42px] sm:py-2 ${
-          isLast ? '' : 'border-b border-[#E5E7EB] dark:border-[#24395A]'
+        className={`flex min-h-[52px] min-w-0 flex-1 items-center justify-between gap-2.5 py-2 sm:min-h-[54px] sm:py-2.5 ${
+          isLast ? '' : 'border-b border-[#EEF2F6] dark:border-[#223552]'
         }`}
       >
-        <span className="truncate text-[13.5px] font-medium leading-[1.3] text-[#0B192C] sm:text-[14px] dark:text-white">
+        <span className="truncate text-[14.5px] font-medium leading-[1.3] text-[#0F172A] sm:text-[15px] dark:text-white">
           {isEn ? 'App Update' : 'অ্যাপ আপডেট'}
         </span>
 
-        {status === 'available' ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#C4A56B] px-2 py-0.5 text-[11px] font-semibold text-[#102446]">
-            {isEn ? 'Update Ready' : 'আপডেট আছে'}
-          </span>
-        ) : status === 'latest' ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-            {isEn ? 'Up to date' : 'সর্বশেষ'}
-          </span>
-        ) : status === 'checking' ? (
-          <span className="shrink-0 text-[11.5px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-            {isEn ? 'Checking...' : 'চেক হচ্ছে...'}
-          </span>
-        ) : (
-          <span className="inline-flex shrink-0 items-center rounded-md bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] dark:bg-[#1E3A8A]/40 dark:text-[#93C5FD]">
-            {isEn ? 'Check' : 'চেক করুন'}
-          </span>
-        )}
+        <span className="inline-flex shrink-0 items-center gap-2 text-[13px] font-medium sm:text-[13.5px]">
+          {status === 'available' ? (
+            <span className="mb-text-shimmer-gold font-semibold">
+              {isEn ? 'Update Ready' : 'আপডেট আছে'}
+            </span>
+          ) : status === 'latest' ? (
+            <span className="font-medium text-[#059669] dark:text-[#34D399]">
+              {isEn ? 'Up to date' : 'সর্বশেষ'}
+            </span>
+          ) : status === 'checking' ? (
+            <span className="font-medium text-[#64748B] dark:text-[#94A3B8]">
+              {isEn ? 'Checking...' : 'চেক হচ্ছে...'}
+            </span>
+          ) : (
+            <span className="mb-text-shimmer-green font-semibold">
+              {isEn ? 'Check' : 'চেক করুন'}
+            </span>
+          )}
+          <ChevronRight
+            className="h-[17px] w-[17px] shrink-0 text-[#334155] dark:text-[#94A3B8]"
+            strokeWidth={2}
+          />
+        </span>
       </span>
     </button>
   );

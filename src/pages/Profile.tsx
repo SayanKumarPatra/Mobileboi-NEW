@@ -10,7 +10,6 @@ import {
   Download,
   FileText,
   Globe,
-  Heart,
   Info,
   LogOut,
   Mail,
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { LogoutConfirmModal } from '../components/profile/LogoutConfirmModal.tsx';
 import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
@@ -76,7 +76,10 @@ export function Profile() {
   const [nameInput, setNameInput] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
   const [supportNotice, setSupportNotice] = useState<'hidden' | 'copied' | 'error'>('hidden');
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const supportTimerRef = useRef<number | null>(null);
+  const appVersion =
+    typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim() ? __APP_VERSION__.trim() : '0.0.0';
 
   useEffect(() => {
     return () => {
@@ -165,25 +168,29 @@ export function Profile() {
     {
       label: isEn ? 'About Us' : 'আমাদের সম্পর্কে',
       icon: Info,
-      iconColorClass: 'text-[#6366F1] dark:text-[#818CF8]',
+      iconColorClass: 'text-[#6D28D9] dark:text-[#A78BFA]',
+      iconBgClass: 'bg-[#F3EEFF] dark:bg-[#7C3AED]/20',
       to: '/about',
     },
     {
       label: isEn ? 'Privacy Policy' : 'গোপনীয়তা নীতি',
       icon: Shield,
-      iconColorClass: 'text-[#0D9488] dark:text-[#2DD4BF]',
+      iconColorClass: 'text-[#059669] dark:text-[#34D399]',
+      iconBgClass: 'bg-[#E6FAF5] dark:bg-[#10B981]/20',
       to: '/privacy-policy',
     },
     {
       label: isEn ? 'Terms & Conditions' : 'ব্যবহারের শর্তাবলি',
       icon: FileText,
-      iconColorClass: 'text-[#64748B] dark:text-[#94A3B8]',
+      iconColorClass: 'text-[#475569] dark:text-[#CBD5E1]',
+      iconBgClass: 'bg-[#EEF2F6] dark:bg-white/10',
       to: '/terms-and-conditions',
     },
     {
       label: isEn ? 'Contact Us' : 'যোগাযোগ করুন',
       icon: Mail,
       iconColorClass: 'text-[#2563EB] dark:text-[#60A5FA]',
+      iconBgClass: 'bg-[#EBF3FF] dark:bg-[#3B82F6]/20',
       to: '/contact',
     },
   ];
@@ -560,14 +567,23 @@ export function Profile() {
 
       {/* C. Settings (Real working settings only) */}
       <section aria-label={isEn ? 'Settings' : 'সেটিংস'}>
-        <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
+        <h2 className="mb-2 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
           {isEn ? 'Settings' : 'সেটিংস'}
         </h2>
-        <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
+        <div className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-[#24395A] dark:bg-[#13223A]">
           <ProfileMenuRow
             label={isEn ? 'Appearance' : 'থিম পরিবর্তন'}
             icon={theme === 'dark' ? Sun : Moon}
-            iconColorClass={theme === 'dark' ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#64748B]'}
+            iconColorClass={
+              theme === 'dark'
+                ? 'text-[#D97706] dark:text-[#FBBF24]'
+                : 'text-[#334155] dark:text-[#CBD5E1]'
+            }
+            iconBgClass={
+              theme === 'dark'
+                ? 'bg-[#FEF3C7]/70 dark:bg-[#F59E0B]/20'
+                : 'bg-[#EBF2F8] dark:bg-white/10'
+            }
             meta={
               theme === 'dark'
                 ? isEn
@@ -578,13 +594,15 @@ export function Profile() {
                   : 'লাইট মোড'
             }
             onClick={toggleTheme}
+            showChevron
             isLast={false}
           />
 
           <ProfileMenuRow
             label={isEn ? 'Language' : 'ভাষা'}
             icon={Globe}
-            iconColorClass="text-[#6366F1] dark:text-[#818CF8]"
+            iconColorClass="text-[#6D28D9] dark:text-[#A78BFA]"
+            iconBgClass="bg-[#F3EEFF] dark:bg-[#7C3AED]/20"
             meta={
               <div
                 role="group"
@@ -622,13 +640,26 @@ export function Profile() {
 
           <PWAInstallButton variant="row" isLast={false} />
 
-          <PWAUpdateRow isLast />
+          <PWAUpdateRow isLast={false} />
+
+          <ProfileMenuRow
+            label={isEn ? 'App Version' : 'অ্যাপ ভার্সন'}
+            icon={Info}
+            iconColorClass="text-[#1E293B] dark:text-[#CBD5E1]"
+            iconBgClass="bg-[#EBF2F8] dark:bg-white/10"
+            meta={
+              <span className="mb-text-shimmer-gold font-semibold tabular-nums">
+                v{appVersion}
+              </span>
+            }
+            isLast
+          />
         </div>
       </section>
 
       {/* E. Info & Support (Accessible to both Guest and Registered users) */}
-      <section aria-label={isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'} className="mt-2.5 sm:mt-3.5">
-        <h2 className="mb-1 text-[14px] font-semibold leading-[1.3] text-[#0B192C] sm:text-[15.5px] dark:text-white">
+      <section aria-label={isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'} className="mt-4 sm:mt-5">
+        <h2 className="mb-2 text-[15px] font-bold leading-[1.3] text-[#0B192C] sm:text-[16px] dark:text-white">
           {isEn ? 'Info & Support' : 'তথ্য ও সহায়তা'}
         </h2>
         <div className="relative">
@@ -686,13 +717,14 @@ export function Profile() {
             </div>
           )}
 
-          <div className="overflow-hidden rounded-[10px] bg-white dark:bg-[#13223A]">
+          <div className="overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] dark:border-[#24395A] dark:bg-[#13223A]">
             {supportLinks.map((item) => (
               <ProfileMenuRow
                 key={item.to}
                 label={item.label}
                 icon={item.icon}
                 iconColorClass={item.iconColorClass}
+                iconBgClass={item.iconBgClass}
                 to={item.to}
                 showChevron
                 isLast={false}
@@ -701,19 +733,16 @@ export function Profile() {
 
             <ProfileMenuRow
               label={isEn ? 'Support Us' : 'সহযোগিতা করুন'}
-              icon={Heart}
-              iconColorClass="text-[#EF4444] dark:text-[#F87171]"
+              icon={Coffee}
+              iconColorClass="text-[#B45309] dark:text-[#FBBF24]"
+              iconBgClass="bg-[#FEF5E7] dark:bg-[#F59E0B]/20"
               onClick={() => void handleSupportCopy()}
               meta={
-                <span className="mb-coffee-shimmer inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-[#D9A738]/80 bg-[#10243B] px-2 py-[4px] text-[10.5px] font-semibold leading-none whitespace-nowrap text-[#FDE68A] dark:border-[#F5C563]/80 dark:bg-[#19304C]">
-                  <Coffee
-                    className="h-[11px] w-[11px] shrink-0 text-[#F5C563]"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                  <span>Buy Me a Coffee</span>
+                <span className="mb-text-shimmer-gold font-semibold whitespace-nowrap">
+                  Buy Me a Coffee
                 </span>
               }
+              showChevron
               isLast
             />
           </div>
@@ -721,15 +750,25 @@ export function Profile() {
       </section>
 
       {user && (
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#DC2626]/25 bg-white px-4 py-1.5 text-[13px] font-semibold text-[#DC2626] transition-colors duration-150 ease-out hover:bg-[#DC2626]/8 active:bg-[#DC2626]/12 dark:bg-[#13223A] dark:text-[#F87171] dark:hover:bg-[#DC2626]/15"
-        >
-          <LogOut className="h-[16px] w-[16px]" strokeWidth={1.9} />
-          <span>{isEn ? 'Log Out' : 'লগআউট করুন'}</span>
-        </button>
+        <div className="mt-3 overflow-hidden rounded-[16px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:mt-3.5 dark:border-[#24395A] dark:bg-[#13223A]">
+          <ProfileMenuRow
+            label={isEn ? 'Log Out' : 'লগআউট করুন'}
+            icon={LogOut}
+            iconColorClass="text-[#DC2626] dark:text-[#F87171]"
+            iconBgClass="bg-[#FDECEC] dark:bg-[#EF4444]/20"
+            labelClassName="font-semibold text-[#DC2626] dark:text-[#F87171]"
+            onClick={() => setShowLogoutModal(true)}
+            showChevron
+            isLast
+          />
+        </div>
       )}
+
+      <LogoutConfirmModal
+        open={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+        onLogoutCurrentDevice={logout}
+      />
     </div>
   );
 }

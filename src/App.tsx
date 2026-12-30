@@ -15,6 +15,8 @@ const loadAllBooks = () => import('./pages/AllBooks.tsx').then((m) => ({ default
 const loadCategories = () =>
   import('./pages/Categories.tsx').then((m) => ({ default: m.Categories }));
 const loadAuthors = () => import('./pages/Authors.tsx').then((m) => ({ default: m.Authors }));
+const loadAudiobooks = () =>
+  import('./pages/Audiobooks.tsx').then((m) => ({ default: m.Audiobooks }));
 const loadBookDetails = () =>
   import('./pages/BookDetails.tsx').then((m) => ({ default: m.BookDetails }));
 const loadLibrary = () => import('./pages/Library.tsx').then((m) => ({ default: m.Library }));
@@ -27,6 +29,7 @@ const AuthPage = lazy(() => import('./pages/AuthPage.tsx').then((m) => ({ defaul
 const AllBooks = lazy(loadAllBooks);
 const Categories = lazy(loadCategories);
 const Authors = lazy(loadAuthors);
+const Audiobooks = lazy(loadAudiobooks);
 const BookDetails = lazy(loadBookDetails);
 const Library = lazy(loadLibrary);
 const Downloads = lazy(loadDownloads);
@@ -181,6 +184,7 @@ function AppRouter() {
               <Route path="/explore" element={<AllBooks />} />
               <Route path="/categories" element={<Categories />} />
               <Route path="/authors" element={<Authors />} />
+              <Route path="/audiobooks" element={<Audiobooks />} />
               <Route path="/books" element={<AllBooks />} />
               <Route path="/book/:slug" element={<BookDetails />} />
               <Route path="/library" element={<Library />} />

@@ -2,6 +2,7 @@ import { CheckCircle2, Download, MoreVertical, Share, Smartphone, X } from 'luci
 import { useState } from 'react';
 import { useAppState } from '../../hooks/useAppState.tsx';
 import { usePWAInstall } from '../../hooks/usePWAInstall.ts';
+import { ProfileMenuRow } from '../profile/ProfileMenuRow.tsx';
 
 interface PWAInstallGuideModalProps {
   open: boolean;
@@ -246,57 +247,31 @@ export function PWAInstallButton({ variant = 'row', isLast = true }: PWAInstallB
   if (variant === 'row') {
     return (
       <>
-        <button
-          type="button"
-          onClick={handleClick}
-          disabled={isInstalled}
-          className={`flex w-full items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out ${
+        <ProfileMenuRow
+          label={
             isInstalled
-              ? 'cursor-default opacity-85'
-              : 'hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]'
-          }`}
-        >
-          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center">
-            {isInstalled ? (
-              <CheckCircle2 className="h-[18px] w-[18px] text-emerald-600 dark:text-emerald-400" strokeWidth={1.9} />
-            ) : (
-              <Smartphone className="h-[18px] w-[18px] text-[#0D9488] dark:text-[#2DD4BF]" strokeWidth={1.9} />
-            )}
-          </span>
-          <span
-            className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-2 py-1.5 sm:min-h-[42px] sm:py-2 ${
-              isLast ? '' : 'border-b border-[#E5E7EB] dark:border-[#24395A]'
-            }`}
-          >
-            <span className="truncate text-[13.5px] font-medium leading-[1.3] text-[#0B192C] sm:text-[14px] dark:text-white">
-              {isInstalled
-                ? isEn
-                  ? 'App Installed'
-                  : 'অ্যাপ ইনস্টল করা হয়েছে'
-                : isEn
-                  ? 'Install App'
-                  : 'অ্যাপ ইনস্টল করুন'}
-            </span>
-            {isInstalled ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+              ? isEn
+                ? 'App Installed'
+                : 'অ্যাপ ইনস্টল করা হয়েছে'
+              : isEn
+                ? 'Install App'
+                : 'অ্যাপ ইনস্টল করুন'
+          }
+          icon={isInstalled ? CheckCircle2 : Smartphone}
+          iconColorClass="text-[#059669] dark:text-[#34D399]"
+          iconBgClass="bg-[#E6FAF5] dark:bg-[#10B981]/20"
+          meta={
+            isInstalled ? (
+              <span className="text-[13px] font-medium text-[#059669] dark:text-[#34D399]">
                 {isEn ? 'Installed' : 'ইনস্টলড'}
               </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#112441] px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-[#C4A46B] dark:text-[#0B192C]">
-                <Download className="h-3 w-3" />
-                <span>
-                  {isInstallable
-                    ? isEn
-                      ? 'Install'
-                      : 'ইনস্টল'
-                    : isEn
-                      ? 'Guide'
-                      : 'গাইড'}
-                </span>
-              </span>
-            )}
-          </span>
-        </button>
+            ) : undefined
+          }
+          onClick={handleClick}
+          disabled={isInstalled}
+          showChevron={!isInstalled}
+          isLast={isLast}
+        />
 
         <PWAInstallGuideModal
           open={showGuide}

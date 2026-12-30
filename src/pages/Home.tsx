@@ -1,9 +1,7 @@
 import {
   ArrowRight,
   BookOpen,
-  BookPlus,
   CircleAlert,
-  Clock,
   LayoutGrid,
   RefreshCw,
   TrendingUp,
@@ -15,6 +13,8 @@ import { ComingSoonBookCard } from '../components/books/ComingSoonBookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { BannerCarousel } from '../components/home/BannerCarousel.tsx';
+import { TodaysBookBanner } from '../components/home/TodaysBookBanner.tsx';
+import { AUDIOBOOK_ICON_SRC, AUDIOBOOKS_ROUTE } from '../utils/audiobooks.ts';
 import { useAppState } from '../hooks/useAppState.tsx';
 import {
   fetchHomeData,
@@ -37,6 +37,14 @@ function hasValidCreatedAt(book: Book): boolean {
   if (!book.createdAt || typeof book.createdAt !== 'string') return false;
   const ts = new Date(book.createdAt).getTime();
   return Number.isFinite(ts) && ts > 0;
+}
+
+function getBookFreshnessTimestamp(book: Book): number {
+  const updatedTs = book.updatedAt ? new Date(book.updatedAt).getTime() : 0;
+  const createdTs = book.createdAt ? new Date(book.createdAt).getTime() : 0;
+  const safeUpdated = Number.isFinite(updatedTs) && updatedTs > 0 ? updatedTs : 0;
+  const safeCreated = Number.isFinite(createdTs) && createdTs > 0 ? createdTs : 0;
+  return Math.max(safeUpdated, safeCreated);
 }
 
 const HOME_SCROLL_STORAGE_KEY = 'mobileboi_home_scroll_y';
@@ -142,6 +150,15 @@ export function Home() {
     navigate('/authors');
   };
 
+  const navigateToAudiobooks = () => {
+    try {
+      sessionStorage.setItem(HOME_SCROLL_STORAGE_KEY, String(Math.round(window.scrollY)));
+    } catch {
+      // ignore storage errors
+    }
+    navigate(AUDIOBOOKS_ROUTE);
+  };
+
   const handleSearch = (query: string) => {
     const q = query.trim();
     navigate(q ? `/explore?q=${encodeURIComponent(q)}` : '/explore');
@@ -193,6 +210,32 @@ export function Home() {
       .filter(hasValidCreatedAt)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [homeData]);
+
+  // Automatically pick the most recently published or updated book for 'আজকের বই'
+  const todaysBook = useMemo<Book | null>(() => {
+    const merged = new Map<string, Book>();
+    for (const book of [...allPublishedBooks, ...uniqueBooks]) {
+      if (!book || book.published !== true) continue;
+      if (!book.slug || !book.title || !book.coverUrl) continue;
+      const existing = merged.get(book.slug);
+      if (!existing || getBookFreshnessTimestamp(book) >= getBookFreshnessTimestamp(existing)) {
+        merged.set(book.slug, book);
+      }
+    }
+    let latest: Book | null = null;
+    let latestTs = -1;
+    let latestId = -1;
+    for (const book of merged.values()) {
+      const ts = getBookFreshnessTimestamp(book);
+      const idNum = typeof book.id === 'number' && Number.isFinite(book.id) ? book.id : 0;
+      if (ts > latestTs || (ts === latestTs && idNum > latestId)) {
+        latest = book;
+        latestTs = ts;
+        latestId = idNum;
+      }
+    }
+    return latest;
+  }, [allPublishedBooks, uniqueBooks]);
 
   // Dynamic topic/category shelves sourced strictly from live active categories & published books
   const categoryTopicShelves = useMemo<Array<{ category: Category; books: Book[] }>>(() => {
@@ -293,31 +336,19 @@ export function Home() {
         to: '/explore?sort=popular',
       });
     }
-    if (datedNewBooks.length > 0) {
-      items.push({
-        key: 'new',
-        label: isEn ? 'New Books' : 'নতুন বই',
-        icon: BookPlus,
-        iconClass: 'text-[#EA580C] dark:text-[#FB923C]',
-        to: '/explore?sort=latest',
-      });
-    }
-    if (readingHistory.length > 0) {
-      items.push({
-        key: 'reading',
-        label: isEn ? 'Reading' : 'পড়া চলছে',
-        icon: Clock,
-        iconClass: 'text-[#047857] dark:text-[#34D399]',
-        to: '/library?tab=reading',
-      });
-    }
+    items.push({
+      key: 'audiobooks',
+      label: isEn ? 'Audiobook' : 'অডিওবুক',
+      iconSrc: AUDIOBOOK_ICON_SRC,
+      onClick: navigateToAudiobooks,
+    });
 
-    const visibleItems = items.slice(0, 4);
+    const visibleItems = items.slice(0, 5);
     if (visibleItems.length === 0) return null;
 
     return (
-      <nav aria-label={isEn ? 'Quick navigation' : 'দ্রুত নেভিগেশন'} className="px-1 py-1 sm:px-0 sm:py-1.5">
-        <div className="grid grid-cols-4 items-start gap-1 sm:gap-4">
+      <nav aria-label={isEn ? 'Quick navigation' : 'দ্রুত নেভিগেশন'} className="px-0.5 py-1 sm:px-0 sm:py-1.5">
+        <div className="grid grid-cols-5 items-start gap-0.5 min-[390px]:gap-1 sm:gap-4">
           {visibleItems.map((item) => {
             const FallbackIcon = item.icon;
             const inner = (
@@ -335,24 +366,24 @@ export function Home() {
                       decoding="async"
                       draggable={false}
                       referrerPolicy="no-referrer"
-                      className="h-[48px] w-[48px] shrink-0 object-contain select-none min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]"
+                      className="h-[42px] w-[42px] shrink-0 object-contain select-none min-[360px]:h-[46px] min-[360px]:w-[46px] min-[390px]:h-[50px] min-[390px]:w-[50px] sm:h-[56px] sm:w-[56px]"
                     />
                   </picture>
                 ) : FallbackIcon ? (
                   <span
-                    className={`flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px] ${item.iconClass ?? ''}`}
+                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full min-[360px]:h-[46px] min-[360px]:w-[46px] min-[390px]:h-[50px] min-[390px]:w-[50px] sm:h-[56px] sm:w-[56px] ${item.iconClass ?? ''}`}
                   >
-                    <FallbackIcon className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2} />
+                    <FallbackIcon className="h-6 w-6 sm:h-8 sm:w-8" strokeWidth={2} />
                   </span>
                 ) : null}
-                <span className="w-full text-center text-[11px] font-medium leading-[1.3] whitespace-nowrap text-[#101828] min-[360px]:text-[12px] min-[390px]:text-[12.5px] sm:text-[13px] sm:font-semibold dark:text-[#E2E8F0]">
+                <span className="w-full text-center text-[10px] font-medium leading-[1.3] tracking-[-0.01em] whitespace-nowrap text-[#101828] min-[360px]:text-[10.5px] min-[390px]:text-[11.5px] sm:text-[13px] sm:font-semibold sm:tracking-normal dark:text-[#E2E8F0]">
                   {item.label}
                 </span>
               </>
             );
 
             const cls =
-              'flex min-h-[44px] w-full min-w-0 flex-col items-center justify-start gap-[6px] rounded-xl transition-transform duration-150 ease-out active:scale-[0.95] sm:gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]';
+              'flex min-h-[44px] w-full min-w-0 flex-col items-center justify-start gap-[5px] rounded-xl transition-transform duration-150 ease-out active:scale-[0.95] sm:gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#112440] dark:focus-visible:outline-[#F4C542]';
 
             if (item.onClick) {
               return (
@@ -383,6 +414,7 @@ export function Home() {
             )}
             {homeData && <AdSlot ads={homeData.ads} placement="homeBelowBanner" />}
             {renderQuickNav()}
+            {todaysBook && <TodaysBookBanner book={todaysBook} isEn={isEn} />}
           </div>
         );
 
@@ -693,11 +725,11 @@ export function Home() {
               <div className="mb-skeleton aspect-[2.75/1] max-h-[138px] w-full rounded-[10px] sm:aspect-auto sm:h-[205px] sm:max-h-none sm:rounded-[12px] md:h-[235px] lg:h-[260px]" />
 
               {/* Quick Nav Skeleton */}
-              <div className="grid grid-cols-4 gap-1 px-1 py-1 sm:gap-4 sm:px-0 sm:py-1.5">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex flex-col items-center gap-[6px] sm:gap-2">
-                    <div className="mb-skeleton h-[48px] w-[48px] rounded-full min-[390px]:h-[52px] min-[390px]:w-[52px] sm:h-[56px] sm:w-[56px]" />
-                    <div className="mb-skeleton h-3 w-12 rounded sm:w-14" />
+              <div className="grid grid-cols-5 gap-0.5 px-0.5 py-1 min-[390px]:gap-1 sm:gap-4 sm:px-0 sm:py-1.5">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="flex flex-col items-center gap-[5px] sm:gap-2">
+                    <div className="mb-skeleton h-[42px] w-[42px] rounded-full min-[360px]:h-[46px] min-[360px]:w-[46px] min-[390px]:h-[50px] min-[390px]:w-[50px] sm:h-[56px] sm:w-[56px]" />
+                    <div className="mb-skeleton h-3 w-10 rounded sm:w-14" />
                   </div>
                 ))}
               </div>

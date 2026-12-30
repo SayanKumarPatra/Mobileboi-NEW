@@ -647,11 +647,13 @@ export function Profile() {
             icon={Info}
             iconColorClass="text-[#1E293B] dark:text-[#CBD5E1]"
             iconBgClass="bg-[#EBF2F8] dark:bg-white/10"
+            to="/app-version"
             meta={
               <span className="mb-text-shimmer-gold font-semibold tabular-nums">
                 v{appVersion}
               </span>
             }
+            showChevron
             isLast
           />
         </div>

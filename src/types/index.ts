@@ -44,6 +44,7 @@ export interface Book {
   published: boolean;
   isFeatured: boolean;
   isPopular?: boolean;
+  publishedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -220,3 +221,24 @@ export interface HomeDataResponse {
 
 export type SortOrder = 'latest' | 'oldest' | 'popular';
 export type ReaderTheme = 'light' | 'sepia' | 'dark';
+
+export interface LocalizedReleaseNote {
+  bn: string;
+  en: string;
+}
+
+export interface ReleaseNotesCategories {
+  features?: LocalizedReleaseNote[];
+  improvements?: LocalizedReleaseNote[];
+  bugFixes?: LocalizedReleaseNote[];
+  uiChanges?: LocalizedReleaseNote[];
+  securityUpdates?: LocalizedReleaseNote[];
+}
+
+export interface AppReleaseRecord {
+  id: string;
+  version: string;
+  releasedAt: string;
+  notes: ReleaseNotesCategories;
+  updatedAt?: string;
+}

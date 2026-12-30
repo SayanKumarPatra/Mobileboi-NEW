@@ -11,7 +11,7 @@ interface TodaysBookBannerProps {
 }
 
 export function TodaysBookBanner({ book, isEn }: TodaysBookBannerProps) {
-  const detailsHref = `/book/${encodeURIComponent(book.slug)}`;
+  const readingHref = `/read/${encodeURIComponent(book.slug)}`;
 
   return (
     <section
@@ -25,7 +25,8 @@ export function TodaysBookBanner({ book, isEn }: TodaysBookBannerProps) {
       </div>
 
       <Link
-        to={detailsHref}
+        to={readingHref}
+        data-book-id={book.id}
         aria-label={
           isEn
             ? `Read ${book.title} by ${book.author}`

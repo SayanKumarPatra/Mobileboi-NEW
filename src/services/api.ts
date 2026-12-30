@@ -57,6 +57,7 @@ import type {
   AdminUser,
   AdvertisementItem,
   AppNotification,
+  AppReleaseRecord,
   BannerItem,
   Book,
   BookChapter,
@@ -65,8 +66,10 @@ import type {
   DownloadRecord,
   HomeDataResponse,
   HomepageSectionConfig,
+  LocalizedReleaseNote,
   ReaderUser,
   ReadingProgressItem,
+  ReleaseNotesCategories,
   SiteSettings,
   SortOrder,
   UserReadingProgressSummary,
@@ -267,6 +270,10 @@ function normalizeBook(key: string, data: Record<string, unknown>): Book {
     published: data.published === true,
     isFeatured: data.isFeatured === true,
     isPopular: data.isPopular === true,
+    ...((typeof data.publishedAt === 'number' && Number.isFinite(data.publishedAt) && data.publishedAt > 0) ||
+    (typeof data.publishedAt === 'string' && data.publishedAt.trim())
+      ? { publishedAt: toIsoString(data.publishedAt) }
+      : {}),
     createdAt: toIsoString(data.createdAt),
     updatedAt: toIsoString(data.updatedAt),
   };
@@ -1916,6 +1923,7 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     published: payload.published,
     isFeatured: payload.isFeatured,
     isPopular: payload.isPopular,
+    ...(payload.published ? { publishedAt: serverTimestamp() } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -1936,6 +1944,7 @@ export async function createBookInFirestore(payload: BookInputPayload): Promise<
     invalidateHomeSnapshot();
     return normalizeBook(slug, {
       ...docData,
+      ...(payload.published ? { publishedAt: Date.now() } : {}),
       createdAt: Date.now(),
       updatedAt: Date.now(),
     });
@@ -1970,7 +1979,17 @@ export async function updateBookInFirestore(
   if (payload.copyrightNote !== undefined)
     updates.copyrightNote = payload.copyrightNote.trim().slice(0, 500);
   if (payload.pageCount !== undefined) updates.pageCount = payload.pageCount || null;
-  if (payload.published !== undefined) updates.published = payload.published;
+  const wasPublished = found.book.published === true;
+  if (payload.published !== undefined) {
+    updates.published = payload.published;
+    if (payload.published === true && !wasPublished) {
+      // Transition draft/unpublished -> published: assign real server timestamp
+      updates.publishedAt = serverTimestamp();
+    } else if (payload.published === false && wasPublished) {
+      // Transition published -> unpublished: clear publishedAt
+      updates.publishedAt = null;
+    }
+  }
   if (payload.isFeatured !== undefined) updates.isFeatured = payload.isFeatured;
   if (payload.isPopular !== undefined) updates.isPopular = payload.isPopular;
   if (payload.chapters !== undefined)
@@ -2770,5 +2789,152 @@ export async function updateAdminSettingsData(data: Partial<SiteSettings>): Prom
     return merged;
   } catch (err) {
     handleDatabaseError(err, OperationType.WRITE, 'settings/site');
+  }
+}
+
+// ---------------- App Version & Release History ----------------
+
+const RELEASE_NOTE_KEYS: Array<keyof ReleaseNotesCategories> = [
+  'features',
+  'improvements',
+  'bugFixes',
+  'uiChanges',
+  'securityUpdates',
+];
+
+function normalizeReleaseNotesList(raw: unknown): LocalizedReleaseNote[] {
+  const arr = toArray<unknown>(raw);
+  const out: LocalizedReleaseNote[] = [];
+  for (const entry of arr) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const bn = typeof rec.bn === 'string' ? rec.bn.trim().slice(0, 400) : '';
+    const en = typeof rec.en === 'string' ? rec.en.trim().slice(0, 400) : '';
+    if (!bn && !en) continue;
+    out.push({ bn, en });
+  }
+  return out;
+}
+
+function normalizeReleaseNotes(raw: unknown): ReleaseNotesCategories {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Record<string, unknown>;
+  const cleaned: ReleaseNotesCategories = {};
+  for (const key of RELEASE_NOTE_KEYS) {
+    const items = normalizeReleaseNotesList(obj[key]);
+    if (items.length > 0) {
+      cleaned[key] = items;
+    }
+  }
+  return cleaned;
+}
+
+function sanitizeReleaseNotesForWrite(notes: ReleaseNotesCategories): ReleaseNotesCategories {
+  return normalizeReleaseNotes(notes);
+}
+
+function normalizeAppRelease(id: string, data: Record<string, unknown>): AppReleaseRecord | null {
+  const version = typeof data.version === 'string' ? data.version.trim().replace(/^v/i, '') : '';
+  const rawReleasedAt = data.releasedAt;
+  const releasedMs =
+    typeof rawReleasedAt === 'number' && Number.isFinite(rawReleasedAt) && rawReleasedAt > 0
+      ? rawReleasedAt
+      : typeof rawReleasedAt === 'string'
+        ? new Date(rawReleasedAt).getTime()
+        : 0;
+  if (!version || !Number.isFinite(releasedMs) || releasedMs <= 0) return null;
+
+  const updatedRaw = data.updatedAt;
+  const updatedAt =
+    typeof updatedRaw === 'number' && Number.isFinite(updatedRaw) && updatedRaw > 0
+      ? new Date(updatedRaw).toISOString()
+      : undefined;
+
+  return {
+    id,
+    version,
+    releasedAt: new Date(releasedMs).toISOString(),
+    notes: normalizeReleaseNotes(data.notes),
+    ...(updatedAt ? { updatedAt } : {}),
+  };
+}
+
+export async function fetchAppReleases(): Promise<AppReleaseRecord[]> {
+  const snap = await get(ref(rtdb, 'appReleases'));
+  if (!snap.exists()) return [];
+  const entries = toEntries(snap.val());
+  const releases: AppReleaseRecord[] = [];
+  for (const [id, raw] of entries) {
+    const normalized = normalizeAppRelease(id, raw);
+    if (normalized) releases.push(normalized);
+  }
+  return releases.sort(
+    (a, b) => new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime()
+  );
+}
+
+export async function publishAppRelease(payload: {
+  version: string;
+  notes: ReleaseNotesCategories;
+}): Promise<AppReleaseRecord> {
+  const cleanVersion = payload.version.trim().replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(cleanVersion)) {
+    throw new Error('সঠিক ভার্সন নম্বর লিখুন (যেমন: 1.0.0 অথবা 1.2.0)।');
+  }
+  const cleanNotes = sanitizeReleaseNotesForWrite(payload.notes);
+  const key = sanitizeKey(`v-${cleanVersion}-${Date.now()}`);
+  const record: Record<string, unknown> = {
+    version: cleanVersion.slice(0, 40),
+    releasedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (Object.keys(cleanNotes).length > 0) {
+    record.notes = cleanNotes;
+  }
+
+  try {
+    await set(ref(rtdb, `appReleases/${key}`), record);
+    const saved = await get(ref(rtdb, `appReleases/${key}`));
+    const normalized = saved.exists()
+      ? normalizeAppRelease(key, (saved.val() as Record<string, unknown>) || {})
+      : null;
+    if (!normalized) {
+      throw new Error('রিলিজ রেকর্ড সংরক্ষণ যাচাই করা যায়নি।');
+    }
+    return normalized;
+  } catch (err) {
+    handleDatabaseError(err, OperationType.CREATE, `appReleases/${key}`);
+  }
+}
+
+export async function updateAppReleaseNotes(
+  releaseId: string,
+  notes: ReleaseNotesCategories
+): Promise<AppReleaseRecord> {
+  const cleanNotes = sanitizeReleaseNotesForWrite(notes);
+  const updates: Record<string, unknown> = {
+    notes: Object.keys(cleanNotes).length > 0 ? cleanNotes : null,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    await update(ref(rtdb, `appReleases/${releaseId}`), updates);
+    const saved = await get(ref(rtdb, `appReleases/${releaseId}`));
+    const normalized = saved.exists()
+      ? normalizeAppRelease(releaseId, (saved.val() as Record<string, unknown>) || {})
+      : null;
+    if (!normalized) {
+      throw new Error('রিলিজ রেকর্ড খুঁজে পাওয়া যায়নি।');
+    }
+    return normalized;
+  } catch (err) {
+    handleDatabaseError(err, OperationType.UPDATE, `appReleases/${releaseId}`);
+  }
+}
+
+export async function deleteAppRelease(releaseId: string): Promise<void> {
+  try {
+    await remove(ref(rtdb, `appReleases/${releaseId}`));
+  } catch (err) {
+    handleDatabaseError(err, OperationType.DELETE, `appReleases/${releaseId}`);
   }
 }

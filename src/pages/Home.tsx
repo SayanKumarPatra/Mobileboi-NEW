@@ -39,12 +39,12 @@ function hasValidCreatedAt(book: Book): boolean {
   return Number.isFinite(ts) && ts > 0;
 }
 
-function getBookFreshnessTimestamp(book: Book): number {
-  const updatedTs = book.updatedAt ? new Date(book.updatedAt).getTime() : 0;
+function getBookPublishTimestamp(book: Book): number {
+  const publishedTs = book.publishedAt ? new Date(book.publishedAt).getTime() : 0;
+  if (Number.isFinite(publishedTs) && publishedTs > 0) return publishedTs;
+  // Legacy fallback for books published before publishedAt existed; never use updatedAt
   const createdTs = book.createdAt ? new Date(book.createdAt).getTime() : 0;
-  const safeUpdated = Number.isFinite(updatedTs) && updatedTs > 0 ? updatedTs : 0;
-  const safeCreated = Number.isFinite(createdTs) && createdTs > 0 ? createdTs : 0;
-  return Math.max(safeUpdated, safeCreated);
+  return Number.isFinite(createdTs) && createdTs > 0 ? createdTs : 0;
 }
 
 const HOME_SCROLL_STORAGE_KEY = 'mobileboi_home_scroll_y';
@@ -211,14 +211,14 @@ export function Home() {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [homeData]);
 
-  // Automatically pick the most recently published or updated book for 'আজকের বই'
+  // Automatically pick strictly the most recently published book (by server publishedAt, never updatedAt)
   const todaysBook = useMemo<Book | null>(() => {
     const merged = new Map<string, Book>();
     for (const book of [...allPublishedBooks, ...uniqueBooks]) {
       if (!book || book.published !== true) continue;
       if (!book.slug || !book.title || !book.coverUrl) continue;
       const existing = merged.get(book.slug);
-      if (!existing || getBookFreshnessTimestamp(book) >= getBookFreshnessTimestamp(existing)) {
+      if (!existing || getBookPublishTimestamp(book) >= getBookPublishTimestamp(existing)) {
         merged.set(book.slug, book);
       }
     }
@@ -226,7 +226,7 @@ export function Home() {
     let latestTs = -1;
     let latestId = -1;
     for (const book of merged.values()) {
-      const ts = getBookFreshnessTimestamp(book);
+      const ts = getBookPublishTimestamp(book);
       const idNum = typeof book.id === 'number' && Number.isFinite(book.id) ? book.id : 0;
       if (ts > latestTs || (ts === latestTs && idNum > latestId)) {
         latest = book;

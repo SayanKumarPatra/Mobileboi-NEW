@@ -42,6 +42,9 @@ const TermsAndConditions = lazy(() =>
   import('./pages/TermsAndConditions.tsx').then((m) => ({ default: m.TermsAndConditions }))
 );
 const Contact = lazy(() => import('./pages/Contact.tsx').then((m) => ({ default: m.Contact })));
+const AppVersionHistory = lazy(() =>
+  import('./pages/AppVersionHistory.tsx').then((m) => ({ default: m.AppVersionHistory }))
+);
 const NotFound = lazy(() => import('./pages/NotFound.tsx').then((m) => ({ default: m.NotFound })));
 const ReaderPage = lazy(() =>
   import('./pages/ReaderPage.tsx').then((m) => ({ default: m.ReaderPage }))
@@ -100,6 +103,9 @@ const AdManagement = lazy(() =>
 );
 const NotificationManagement = lazy(() =>
   import('./admin/NotificationManagement.tsx').then((m) => ({ default: m.NotificationManagement }))
+);
+const ReleaseManagement = lazy(() =>
+  import('./admin/ReleaseManagement.tsx').then((m) => ({ default: m.ReleaseManagement }))
 );
 const Settings = lazy(() => import('./admin/Settings.tsx').then((m) => ({ default: m.Settings })));
 
@@ -194,6 +200,7 @@ function AppRouter() {
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/app-version" element={<AppVersionHistory />} />
               <Route path="*" element={<NotFound />} />
             </Route>
 
@@ -215,6 +222,7 @@ function AppRouter() {
               <Route path="users" element={<UserManagement />} />
               <Route path="ads" element={<AdManagement />} />
               <Route path="notifications" element={<NotificationManagement />} />
+              <Route path="releases" element={<ReleaseManagement />} />
               <Route path="settings" element={<Settings />} />
             </Route>
           </Routes>

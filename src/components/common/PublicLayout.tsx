@@ -85,47 +85,32 @@ export function PublicLayout() {
     <div className="relative isolate flex min-h-screen flex-col bg-[#F5F7FA] text-[#101828] dark:bg-[#0B1526] dark:text-[#F1F5F9]">
       <PublicHeader />
 
-      {/* Decorative faded books rising gently from behind the mobile bottom nav bar (Library, Downloads, Profile) */}
+      {/* Decorative faded books rising gently from behind the bottom nav bar (Library, Downloads, Profile) */}
       {showBottomBooksDecor && (
         <>
-          {/* Mobile: smaller left & right open books lifted clearly with only a delicate touch at the nav bar edge */}
+          {/* Mobile: full-width slightly zoomed panorama tucked behind the opaque bottom nav bar (line hidden at Home/Search icon height) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] flex items-end justify-between overflow-hidden select-none mix-blend-multiply md:hidden dark:mix-blend-screen"
+            className="pointer-events-none fixed inset-x-0 bottom-[calc(32px+env(safe-area-inset-bottom))] z-0 flex justify-center overflow-hidden select-none mix-blend-multiply md:hidden dark:mix-blend-screen"
           >
-            <div className="relative -ml-0.5 aspect-[586/268] w-[27vw] max-w-[112px] shrink-0 overflow-hidden">
-              <img
-                src={BOTTOM_BOOKS_ILLUSTRATION_SRC}
-                alt=""
-                aria-hidden="true"
-                width={2172}
-                height={724}
-                decoding="async"
-                draggable={false}
-                className="block -mt-[72.8%] -ml-[13%] h-auto w-[370%] max-w-none opacity-[0.26] brightness-[1.015] contrast-[1.02] select-none dark:opacity-[0.11] dark:invert dark:hue-rotate-180 dark:brightness-100 dark:contrast-100"
-              />
-            </div>
-
-            <div className="relative -mr-0.5 aspect-[413/268] w-[20vw] max-w-[86px] shrink-0 overflow-hidden">
-              <img
-                src={BOTTOM_BOOKS_ILLUSTRATION_SRC}
-                alt=""
-                aria-hidden="true"
-                width={2172}
-                height={724}
-                decoding="async"
-                draggable={false}
-                className="block -mt-[103.5%] -ml-[413%] h-auto w-[526%] max-w-none opacity-[0.26] brightness-[1.015] contrast-[1.02] select-none dark:opacity-[0.11] dark:invert dark:hue-rotate-180 dark:brightness-100 dark:contrast-100"
-              />
-            </div>
+            <img
+              src={BOTTOM_BOOKS_ILLUSTRATION_SRC}
+              alt=""
+              aria-hidden="true"
+              width={2172}
+              height={724}
+              decoding="async"
+              draggable={false}
+              className="block h-auto w-[110%] max-w-none shrink-0 opacity-[0.28] select-none sm:w-[104%] dark:opacity-[0.14] dark:invert dark:hue-rotate-180"
+            />
           </div>
 
-          {/* Tablet / Desktop: subtle compact panorama anchored flush to bottom */}
+          {/* Tablet / Desktop: subtle zoomed panorama anchored flush to bottom with baseline hidden */}
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 bottom-0 hidden justify-center overflow-hidden select-none mix-blend-multiply md:flex dark:mix-blend-screen"
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-0 hidden justify-center overflow-hidden select-none mix-blend-multiply md:flex dark:mix-blend-screen"
           >
-            <div className="w-full max-w-[760px] overflow-hidden">
+            <div className="w-full max-w-[780px] overflow-hidden">
               <img
                 src={BOTTOM_BOOKS_ILLUSTRATION_SRC}
                 alt=""
@@ -134,7 +119,7 @@ export function PublicLayout() {
                 height={724}
                 decoding="async"
                 draggable={false}
-                className="block -mt-[19.3%] -mb-[1.2%] h-auto w-full opacity-[0.26] brightness-[1.015] contrast-[1.02] select-none dark:opacity-[0.11] dark:invert dark:hue-rotate-180 dark:brightness-100 dark:contrast-100"
+                className="block -mt-[19.3%] -mb-[6%] h-auto w-full opacity-[0.28] select-none dark:opacity-[0.14] dark:invert dark:hue-rotate-180"
               />
             </div>
           </div>

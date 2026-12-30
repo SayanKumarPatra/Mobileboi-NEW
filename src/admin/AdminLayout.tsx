@@ -3,6 +3,7 @@ import {
   BookCopy,
   ExternalLink,
   FolderKanban,
+  History,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ const ADMIN_NAV = [
   { to: '/admin/users', label: 'ইউজার পরিচালনা', icon: Users },
   { to: '/admin/ads', label: 'বিজ্ঞাপন নিয়ন্ত্রণ', icon: Megaphone },
   { to: '/admin/notifications', label: 'নোটিফিকেশন', icon: Bell },
+  { to: '/admin/releases', label: 'অ্যাপ রিলিজ', icon: History },
   { to: '/admin/settings', label: 'সেটিংস ও ব্র্যান্ডিং', icon: Settings },
 ];
 
@@ -68,7 +70,8 @@ const ADMIN_MOBILE_NAV: FloatingNavItem[] = [
       pathname === '/admin/categories' ||
       pathname === '/admin/users' ||
       pathname === '/admin/ads' ||
-      pathname === '/admin/notifications',
+      pathname === '/admin/notifications' ||
+      pathname === '/admin/releases',
   },
 ];
 
@@ -190,6 +193,7 @@ export function AdminLayout() {
               { to: '/admin/users', label: 'ইউজার' },
               { to: '/admin/ads', label: 'বিজ্ঞাপন' },
               { to: '/admin/notifications', label: 'নোটিফিকেশন' },
+              { to: '/admin/releases', label: 'অ্যাপ রিলিজ' },
               { to: '/admin/settings', label: 'ব্র্যান্ডিং' },
               { to: '/', label: 'পাবলিক সাইট' },
             ].map((item) => (

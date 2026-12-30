@@ -155,6 +155,15 @@
           ".validate": false
         }
       }
+    },
+
+    "appReleases": {
+      ".indexOn": ["releasedAt", "version"],
+      ".read": true,
+      "$releaseId": {
+        ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('active').val() === true)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['version', 'releasedAt']) && newData.child('version').isString() && newData.child('version').val().length >= 1 && newData.child('version').val().length <= 40 && newData.child('releasedAt').isNumber() && newData.child('releasedAt').val() > 0 && (!newData.hasChild('updatedAt') || newData.child('updatedAt').isNumber()))"
+      }
     }
   }
 }

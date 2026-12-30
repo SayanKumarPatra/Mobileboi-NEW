@@ -15,6 +15,7 @@ import {
   loginReader,
   loginReaderWithGoogle,
   logoutReader,
+  markAllDevicesLoggedOut,
   registerReader,
   subscribeReaderLibrary,
   syncReaderLibrary,
@@ -28,6 +29,36 @@ const GUEST_KEY = 'mobileboi_guest_mode';
 const THEME_KEY = 'mobileboi_theme';
 const LANGUAGE_KEY = 'mobileboi_language';
 const LIBRARY_KEY = 'mobileboi_library_v1';
+const SESSION_LOGIN_KEY = 'mobileboi_session_login_v1';
+
+function recordSessionLoginTimestamp(uid: string): void {
+  try {
+    localStorage.setItem(SESSION_LOGIN_KEY, JSON.stringify({ uid, at: Date.now() }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getStoredSessionLoginTimestamp(uid: string): number {
+  try {
+    const raw = localStorage.getItem(SESSION_LOGIN_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { uid?: unknown; at?: unknown };
+    return parsed.uid === uid && typeof parsed.at === 'number' && Number.isFinite(parsed.at)
+      ? parsed.at
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function clearSessionLoginTimestamp(): void {
+  try {
+    localStorage.removeItem(SESSION_LOGIN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export type AppLanguage = 'bn' | 'en';
 
@@ -157,6 +188,7 @@ interface AppContextValue {
   loginWithGoogle: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAllDevices: () => Promise<void>;
   updateName: (name: string) => Promise<void>;
 
   // Personal Library & Downloads (works in both Guest Mode & Registered Account)
@@ -327,6 +359,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         // Attach live RTDB listener immediately (single initial + live read of userLibraries/{uid})
         unsubLibrary = subscribeReaderLibrary(fbUser.uid, (remoteLib) => {
           if (!active) return;
+
+          if (remoteLib.sessionRevokedAt && remoteLib.sessionRevokedAt > 0) {
+            const fbSignInMs = fbUser.metadata.lastSignInTime
+              ? Date.parse(fbUser.metadata.lastSignInTime) || 0
+              : 0;
+            const localLoginMs = getStoredSessionLoginTimestamp(fbUser.uid);
+            const effectiveSessionMs = Math.max(fbSignInMs, localLoginMs);
+            if (
+              effectiveSessionMs > 0 &&
+              remoteLib.sessionRevokedAt > effectiveSessionMs + 1000
+            ) {
+              clearSessionLoginTimestamp();
+              activeUidRef.current = null;
+              setUser(null);
+              setIsGuest(true);
+              try {
+                localStorage.setItem(GUEST_KEY, '1');
+              } catch {
+                // ignore
+              }
+              void logoutReader();
+              showToast('অন্য ডিভাইস থেকে সব সেশন লগআউট করা হয়েছে');
+              return;
+            }
+          }
+
           skipNextRemoteSyncRef.current = true;
           setLibrary((prev) => ({
             savedSlugs: Array.from(new Set([...remoteLib.savedSlugs, ...prev.savedSlugs])),
@@ -387,6 +445,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const logged = await loginReader(email, password);
+    if (auth.currentUser?.uid) {
+      recordSessionLoginTimestamp(auth.currentUser.uid);
+    }
     setUser(logged);
     setIsGuest(false);
     setHasCompletedOnboarding(true);
@@ -401,6 +462,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithGoogle = useCallback(async () => {
     const logged = await loginReaderWithGoogle();
+    if (auth.currentUser?.uid) {
+      recordSessionLoginTimestamp(auth.currentUser.uid);
+    }
     setUser(logged);
     setIsGuest(false);
     setHasCompletedOnboarding(true);
@@ -415,6 +479,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     const created = await registerReader(name, email, password);
+    if (auth.currentUser?.uid) {
+      recordSessionLoginTimestamp(auth.currentUser.uid);
+    }
     setUser(created);
     setIsGuest(false);
     setHasCompletedOnboarding(true);
@@ -429,6 +496,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     flushLibrarySync();
+    clearSessionLoginTimestamp();
     await logoutReader();
     activeUidRef.current = null;
     setUser(null);
@@ -439,6 +507,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     showToast('সফলভাবে লগআউট হয়েছে');
+  }, [flushLibrarySync, showToast]);
+
+  const logoutAllDevices = useCallback(async () => {
+    flushLibrarySync();
+    const uid = activeUidRef.current || auth.currentUser?.uid;
+    if (uid) {
+      await markAllDevicesLoggedOut(uid);
+    }
+    clearSessionLoginTimestamp();
+    await logoutReader();
+    activeUidRef.current = null;
+    setUser(null);
+    setIsGuest(true);
+    try {
+      localStorage.setItem(GUEST_KEY, '1');
+    } catch {
+      // ignore
+    }
+    showToast('সব ডিভাইস থেকে লগআউট করা হয়েছে');
   }, [flushLibrarySync, showToast]);
 
   const updateName = useCallback(async (name: string) => {
@@ -579,6 +666,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       loginWithGoogle,
       register,
       logout,
+      logoutAllDevices,
       updateName,
       savedSlugs: library.savedSlugs,
       readingHistory: library.readingHistory,
@@ -607,6 +695,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       loginWithGoogle,
       register,
       logout,
+      logoutAllDevices,
       updateName,
       library.savedSlugs,
       library.readingHistory,

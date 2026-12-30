@@ -1314,6 +1314,7 @@ export function subscribeReaderLibrary(
     savedSlugs: string[];
     readingHistory: ReadingProgressItem[];
     downloads: DownloadRecord[];
+    sessionRevokedAt?: number;
   }) => void
 ): () => void {
   const libRef = ref(rtdb, `userLibraries/${uid}`);
@@ -1325,10 +1326,15 @@ export function subscribeReaderLibrary(
         return;
       }
       const data = snap.val() as Record<string, unknown>;
+      const revokedAt =
+        typeof data.sessionRevokedAt === 'number' && Number.isFinite(data.sessionRevokedAt)
+          ? data.sessionRevokedAt
+          : undefined;
       onUpdate({
         savedSlugs: toArray<string>(data.savedSlugs),
         readingHistory: toArray<ReadingProgressItem>(data.readingHistory),
         downloads: toArray<DownloadRecord>(data.downloads),
+        sessionRevokedAt: revokedAt,
       });
     },
     () => {
@@ -1439,6 +1445,12 @@ export async function updateReaderProfile(name: string): Promise<ReaderUser> {
   return ensureUserDocument(current, trimmed);
 }
 
+export async function markAllDevicesLoggedOut(uid: string): Promise<void> {
+  await update(ref(rtdb, `userLibraries/${uid}`), {
+    sessionRevokedAt: serverTimestamp(),
+  });
+}
+
 export async function syncReaderLibrary(payload: {
   savedSlugs: string[];
   readingHistory: ReadingProgressItem[];
@@ -1447,7 +1459,7 @@ export async function syncReaderLibrary(payload: {
   const current = auth.currentUser;
   if (!current) return;
   try {
-    await set(ref(rtdb, `userLibraries/${current.uid}`), {
+    await update(ref(rtdb, `userLibraries/${current.uid}`), {
       savedSlugs: payload.savedSlugs.slice(0, 150),
       readingHistory: payload.readingHistory.slice(0, 60),
       downloads: payload.downloads.slice(0, 60),

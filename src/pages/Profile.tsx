@@ -64,6 +64,7 @@ export function Profile() {
     language,
     setLanguage,
     logout,
+    logoutAllDevices,
     updateName,
     readingHistory,
     downloads,
@@ -788,6 +789,7 @@ export function Profile() {
         open={showLogoutModal}
         onClose={() => setShowLogoutModal(false)}
         onLogoutCurrentDevice={logout}
+        onLogoutAllDevices={logoutAllDevices}
       />
     </div>
   );

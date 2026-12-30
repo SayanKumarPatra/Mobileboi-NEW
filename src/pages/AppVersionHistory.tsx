@@ -22,6 +22,7 @@ import {
   compareSemver,
   fetchAppReleases,
   getCurrentBuildVersion,
+  mergeAppReleases,
   subscribeAppReleases,
 } from '../services/api.ts';
 import type {
@@ -173,22 +174,23 @@ export function AppVersionHistory() {
 
   const currentVersion = getCurrentBuildVersion();
 
-  const [releases, setReleases] = useState<AppReleaseRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [releases, setReleases] = useState<AppReleaseRecord[]>(() => mergeAppReleases([]));
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const errorMessage = isEn
-    ? 'Could not load release history from the server. Please try again later.'
-    : 'সার্ভার থেকে আপডেট হিস্ট্রি লোড করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।';
+    ? 'Could not sync release history from the server. Showing built-in changelog.'
+    : 'সার্ভার থেকে আপডেট হিস্ট্রি সিঙ্ক করা যায়নি। বিল্ট-ইন আপডেট বিবরণ দেখানো হচ্ছে।';
 
   const loadReleases = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const list = await fetchAppReleases();
-      setReleases(list);
+      setReleases(mergeAppReleases(list));
     } catch {
+      setReleases(mergeAppReleases([]));
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -196,23 +198,21 @@ export function AppVersionHistory() {
   }, [errorMessage]);
 
   useEffect(() => {
-    setLoading(true);
-    setError('');
     const unsubscribe = subscribeAppReleases(
       (list) => {
-        setReleases(list);
+        setReleases(mergeAppReleases(list));
         setLoading(false);
         setError('');
       },
       () => {
-        setError(errorMessage);
+        setReleases(mergeAppReleases([]));
         setLoading(false);
       }
     );
     return () => {
       unsubscribe();
     };
-  }, [errorMessage]);
+  }, []);
 
   const handleBack = () => {
     if (window.history.length > 1) {

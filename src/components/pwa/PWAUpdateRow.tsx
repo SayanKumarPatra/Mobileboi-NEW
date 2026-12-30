@@ -6,6 +6,7 @@ import {
   compareSemver,
   fetchAppReleases,
   getCurrentBuildVersion,
+  mergeAppReleases,
   subscribeAppReleases,
 } from '../../services/api.ts';
 
@@ -28,7 +29,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
   useEffect(() => {
     const unsubscribe = subscribeAppReleases(
       (releases) => {
-        const latest = releases[0]?.version ?? null;
+        const latest = mergeAppReleases(releases)[0]?.version ?? null;
         if (latest && compareSemver(latest, buildVersion) > 0) {
           setServerVersion(latest);
           setStatus((prev) => (prev === 'idle' || prev === 'latest' ? 'server-available' : prev));
@@ -125,7 +126,7 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
   const checkServerRelease = async (): Promise<string | null> => {
     try {
       const releases = await fetchAppReleases();
-      const latest = releases[0]?.version ?? null;
+      const latest = mergeAppReleases(releases)[0]?.version ?? null;
       if (latest && compareSemver(latest, buildVersion) > 0) {
         return latest;
       }

@@ -1,5 +1,6 @@
-import { History, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { CloudUpload, History, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { BUNDLED_APP_RELEASES } from '../data/releaseHistory.ts';
 import {
   deleteAppRelease,
   fetchAppReleases,
@@ -118,6 +119,23 @@ export function ReleaseManagement() {
     setError('');
     setSuccess('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const [syncingVersion, setSyncingVersion] = useState<string | null>(null);
+
+  const handleSyncBundled = async (rel: AppReleaseRecord) => {
+    setError('');
+    setSuccess('');
+    setSyncingVersion(rel.version);
+    try {
+      const created = await publishAppRelease({ version: rel.version, notes: rel.notes });
+      setReleases((prev) => [created, ...prev]);
+      setSuccess(`বিল্ট-ইন ভার্সন v${created.version} সফলভাবে Firebase-এ সংরক্ষিত হয়েছে। এখন চাইলে এটি সম্পাদনা করতে পারবেন।`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Firebase-এ সংরক্ষণ করা যায়নি।');
+    } finally {
+      setSyncingVersion(null);
+    }
   };
 
   const handleDelete = async (rel: AppReleaseRecord) => {
@@ -342,6 +360,66 @@ export function ReleaseManagement() {
           </div>
         )}
       </section>
+
+      {(() => {
+        const remoteVersions = new Set(
+          releases.map((r) => r.version.trim().replace(/^v/i, '').toLowerCase())
+        );
+        const unsyncedBundled = BUNDLED_APP_RELEASES.filter(
+          (r) => !remoteVersions.has(r.version.trim().replace(/^v/i, '').toLowerCase())
+        );
+        if (unsyncedBundled.length === 0) return null;
+        return (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-[16px] font-bold text-[#0B192C] dark:text-white">
+                অ্যাপে স্বয়ংক্রিয়ভাবে যুক্ত রিলিজ নোট ({unsyncedBundled.length})
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                এই ভার্সনগুলোর বিস্তারিত আপডেট বিবরণ ব্যবহারকারীদের ‘অ্যাপ ভার্সন’ পেজে ইতিমধ্যেই স্বয়ংক্রিয়ভাবে
+                দেখানো হচ্ছে। চাইলে এক ক্লিকে Firebase-এ সংরক্ষণ করে নিজের মতো সম্পাদনা করতে পারেন।
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              {unsyncedBundled.map((rel) => {
+                const noteCount = CATEGORY_FIELDS.reduce(
+                  (sum, f) => sum + (rel.notes[f.key]?.length ?? 0),
+                  0
+                );
+                return (
+                  <div
+                    key={rel.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CBD5E1]/80 bg-[#F8FAFC] px-4 py-3.5 dark:border-[#2B4368] dark:bg-[#0F213D]/70"
+                  >
+                    <div>
+                      <p className="font-mono text-[15px] font-bold text-[#0B192C] dark:text-white">
+                        v{rel.version}
+                      </p>
+                      <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        মোট {noteCount}টি আপডেট বিবরণ স্বয়ংক্রিয়ভাবে যুক্ত ·{' '}
+                        {new Date(rel.releasedAt).toLocaleDateString('bn-BD')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={syncingVersion === rel.version}
+                      onClick={() => void handleSyncBundled(rel)}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#102447] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1C3A63] disabled:opacity-60 dark:bg-[#2563EB]"
+                    >
+                      <CloudUpload className="h-3.5 w-3.5" />
+                      <span>
+                        {syncingVersion === rel.version
+                          ? 'সংরক্ষণ হচ্ছে...'
+                          : 'Firebase-এ সংরক্ষণ করুন'}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 }

@@ -28,7 +28,7 @@ import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState, type AppLanguage } from '../hooks/useAppState.tsx';
-import { getCurrentBuildVersion, subscribeAppReleases } from '../services/api.ts';
+import { getCurrentBuildVersion, mergeAppReleases, subscribeAppReleases } from '../services/api.ts';
 import { copyDonationUpiId } from '../utils/donation.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
@@ -86,10 +86,12 @@ export function Profile() {
   useEffect(() => {
     const unsubscribe = subscribeAppReleases(
       (releases) => {
-        setLiveVersion(releases[0]?.version ?? null);
+        const merged = mergeAppReleases(releases);
+        setLiveVersion(merged[0]?.version ?? null);
       },
       () => {
-        // Keep build-time fallback silently if offline or restricted
+        const merged = mergeAppReleases([]);
+        setLiveVersion(merged[0]?.version ?? null);
       }
     );
     return () => {

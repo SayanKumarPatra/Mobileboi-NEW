@@ -30,6 +30,7 @@ import {
   sanitizeLinkUrl,
 } from '../lib/firebase.ts';
 import { isSafeHttpUrl } from '../utils/format.ts';
+import { BUNDLED_APP_RELEASES } from '../data/releaseHistory.ts';
 import {
   isRtdbPdfPointer,
   isValidImageSource,
@@ -2892,9 +2893,32 @@ function normalizeAndSortReleases(rawVal: unknown): AppReleaseRecord[] {
     const normalized = normalizeAppRelease(id, raw);
     if (normalized) releases.push(normalized);
   }
-  return releases.sort(
-    (a, b) => new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime()
-  );
+  return releases.sort((a, b) => {
+    const cmp = compareSemver(b.version, a.version);
+    if (cmp !== 0) return cmp;
+    return new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime();
+  });
+}
+
+/**
+ * Merges live Firebase RTDB releases with bundled changelog entries.
+ * Any version stored in Firebase overrides the bundled entry of the same version.
+ */
+export function mergeAppReleases(remote: AppReleaseRecord[]): AppReleaseRecord[] {
+  const byVersion = new Map<string, AppReleaseRecord>();
+  for (const rel of BUNDLED_APP_RELEASES) {
+    const key = rel.version.trim().replace(/^v/i, '').toLowerCase();
+    byVersion.set(key, rel);
+  }
+  for (const rel of remote) {
+    const key = rel.version.trim().replace(/^v/i, '').toLowerCase();
+    byVersion.set(key, rel);
+  }
+  return Array.from(byVersion.values()).sort((a, b) => {
+    const cmp = compareSemver(b.version, a.version);
+    if (cmp !== 0) return cmp;
+    return new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime();
+  });
 }
 
 export async function fetchAppReleases(): Promise<AppReleaseRecord[]> {

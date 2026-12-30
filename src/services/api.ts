@@ -2878,6 +2878,24 @@ export function getCurrentBuildVersion(): string {
   return raw.replace(/^v/i, '');
 }
 
+export function getCurrentBuildTime(): string {
+  return typeof __APP_BUILD_TIME__ === 'string' && __APP_BUILD_TIME__.trim()
+    ? __APP_BUILD_TIME__.trim()
+    : new Date().toISOString();
+}
+
+export function getCurrentBuildId(): string {
+  return typeof __APP_BUILD_ID__ === 'string' && __APP_BUILD_ID__.trim()
+    ? __APP_BUILD_ID__.trim()
+    : '';
+}
+
+function getAutoBuildNotes(): string[] {
+  return Array.isArray(__APP_AUTO_NOTES__)
+    ? __APP_AUTO_NOTES__.filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+    : [];
+}
+
 export function compareSemver(a: string, b: string): number {
   const cleanA = a
     .replace(/^v/i, '')
@@ -2914,18 +2932,50 @@ function normalizeAndSortReleases(rawVal: unknown): AppReleaseRecord[] {
 
 /**
  * Merges live Firebase RTDB releases with bundled changelog entries.
- * Any version stored in Firebase overrides the bundled entry of the same version.
+ * Automatically updates build date/time on every deploy and synthesizes an entry
+ * for any new build version that does not yet have manual notes in code or Firebase.
  */
 export function mergeAppReleases(remote: AppReleaseRecord[]): AppReleaseRecord[] {
   const byVersion = new Map<string, AppReleaseRecord>();
+  const currentVersion = getCurrentBuildVersion();
+  const currentKey = currentVersion.toLowerCase();
+  const buildTime = getCurrentBuildTime();
+  const buildMs = new Date(buildTime).getTime();
+
   for (const rel of BUNDLED_APP_RELEASES) {
     const key = rel.version.trim().replace(/^v/i, '').toLowerCase();
-    byVersion.set(key, rel);
+    const relMs = new Date(rel.releasedAt).getTime();
+    const autoRefreshed =
+      key === currentKey && Number.isFinite(buildMs) && buildMs > relMs
+        ? { ...rel, releasedAt: buildTime }
+        : rel;
+    byVersion.set(key, autoRefreshed);
   }
   for (const rel of remote) {
     const key = rel.version.trim().replace(/^v/i, '').toLowerCase();
     byVersion.set(key, rel);
   }
+
+  if (!byVersion.has(currentKey)) {
+    const autoNotes = getAutoBuildNotes();
+    byVersion.set(currentKey, {
+      id: `auto-v${currentVersion}`,
+      version: currentVersion,
+      releasedAt: buildTime,
+      notes: {
+        improvements:
+          autoNotes.length > 0
+            ? autoNotes.map((line) => ({ bn: line, en: line }))
+            : [
+                {
+                  bn: 'সর্বশেষ আপডেট, পারফরম্যান্স ও নিরাপত্তা উন্নতি স্বয়ংক্রিয়ভাবে যুক্ত করা হয়েছে।',
+                  en: 'Latest updates, performance, and stability improvements applied automatically.',
+                },
+              ],
+      },
+    });
+  }
+
   return Array.from(byVersion.values()).sort((a, b) => {
     const cmp = compareSemver(b.version, a.version);
     if (cmp !== 0) return cmp;

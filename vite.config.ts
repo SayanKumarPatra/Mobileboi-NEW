@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {execSync} from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
@@ -10,10 +11,46 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 
 };
 const appVersion = typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.0.0';
 
+const buildDate = new Date();
+const appBuildTime = buildDate.toISOString();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const fallbackBuildId = `${buildDate.getUTCFullYear()}${pad2(buildDate.getUTCMonth() + 1)}${pad2(buildDate.getUTCDate())}.${pad2(buildDate.getUTCHours())}${pad2(buildDate.getUTCMinutes())}`;
+
+let appBuildId = fallbackBuildId;
+let appAutoNotes: string[] = [];
+try {
+  const hash = execSync('git rev-parse --short HEAD', {
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 1500,
+  })
+    .toString()
+    .trim();
+  if (hash) {
+    appBuildId = `${hash}`;
+  }
+  const rawLog = execSync('git log -n 6 --no-merges --pretty=format:%s', {
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 1500,
+  })
+    .toString()
+    .trim();
+  if (rawLog) {
+    appAutoNotes = rawLog
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length >= 4 && line.length <= 160);
+  }
+} catch {
+  // No .git directory available; use UTC build timestamp ID cleanly
+}
+
 export default defineConfig(() => {
   return {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
+      __APP_BUILD_TIME__: JSON.stringify(appBuildTime),
+      __APP_BUILD_ID__: JSON.stringify(appBuildId),
+      __APP_AUTO_NOTES__: JSON.stringify(appAutoNotes),
     },
     plugins: [
       react(),

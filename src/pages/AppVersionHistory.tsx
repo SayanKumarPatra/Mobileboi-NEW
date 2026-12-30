@@ -19,6 +19,7 @@ import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
 import {
   compareSemver,
   fetchAppReleases,
+  getCurrentBuildId,
   getCurrentBuildVersion,
   mergeAppReleases,
   subscribeAppReleases,
@@ -171,6 +172,7 @@ export function AppVersionHistory() {
   const isEn = language === 'en';
 
   const currentVersion = getCurrentBuildVersion();
+  const buildId = getCurrentBuildId();
 
   const [releases, setReleases] = useState<AppReleaseRecord[]>(() => mergeAppReleases([]));
   const [loading, setLoading] = useState(false);
@@ -306,6 +308,11 @@ export function AppVersionHistory() {
                 </strong>
               </span>
             </span>
+            {buildId && (
+              <span className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#475569] dark:border-[#24395A] dark:bg-[#0F1E36] dark:text-[#CBD5E1]">
+                {isEn ? 'Build' : 'বিল্ড'}: #{buildId}
+              </span>
+            )}
           </div>
         )}
 

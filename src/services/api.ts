@@ -2859,10 +2859,34 @@ function normalizeAppRelease(id: string, data: Record<string, unknown>): AppRele
   };
 }
 
-export async function fetchAppReleases(): Promise<AppReleaseRecord[]> {
-  const snap = await get(ref(rtdb, 'appReleases'));
-  if (!snap.exists()) return [];
-  const entries = toEntries(snap.val());
+export function getCurrentBuildVersion(): string {
+  const raw =
+    typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim() ? __APP_VERSION__.trim() : '1.0.0';
+  return raw.replace(/^v/i, '');
+}
+
+export function compareSemver(a: string, b: string): number {
+  const cleanA = a
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const cleanB = b
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(cleanA.length, cleanB.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const va = cleanA[i] ?? 0;
+    const vb = cleanB[i] ?? 0;
+    if (va !== vb) return va - vb;
+  }
+  return 0;
+}
+
+function normalizeAndSortReleases(rawVal: unknown): AppReleaseRecord[] {
+  const entries = toEntries(rawVal);
   const releases: AppReleaseRecord[] = [];
   for (const [id, raw] of entries) {
     const normalized = normalizeAppRelease(id, raw);
@@ -2870,6 +2894,28 @@ export async function fetchAppReleases(): Promise<AppReleaseRecord[]> {
   }
   return releases.sort(
     (a, b) => new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime()
+  );
+}
+
+export async function fetchAppReleases(): Promise<AppReleaseRecord[]> {
+  const snap = await get(ref(rtdb, 'appReleases'));
+  if (!snap.exists()) return [];
+  return normalizeAndSortReleases(snap.val());
+}
+
+export function subscribeAppReleases(
+  onData: (releases: AppReleaseRecord[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const releasesRef = ref(rtdb, 'appReleases');
+  return onValue(
+    releasesRef,
+    (snap) => {
+      onData(snap.exists() ? normalizeAndSortReleases(snap.val()) : []);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
   );
 }
 

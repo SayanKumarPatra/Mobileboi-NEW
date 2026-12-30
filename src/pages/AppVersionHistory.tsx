@@ -18,7 +18,12 @@ import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { useSiteSettings } from '../hooks/useSiteSettings.tsx';
-import { fetchAppReleases } from '../services/api.ts';
+import {
+  compareSemver,
+  fetchAppReleases,
+  getCurrentBuildVersion,
+  subscribeAppReleases,
+} from '../services/api.ts';
 import type {
   AppReleaseRecord,
   LocalizedReleaseNote,
@@ -103,18 +108,6 @@ function formatServerTime(iso: string, isEn: boolean): string {
   }).format(d);
 }
 
-function compareSemver(a: string, b: string): number {
-  const cleanA = a.replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
-  const cleanB = b.replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
-  const len = Math.max(cleanA.length, cleanB.length, 3);
-  for (let i = 0; i < len; i += 1) {
-    const va = cleanA[i] ?? 0;
-    const vb = cleanB[i] ?? 0;
-    if (va !== vb) return va - vb;
-  }
-  return 0;
-}
-
 function ReleaseNotesView({
   notes,
   isEn,
@@ -178,14 +171,16 @@ export function AppVersionHistory() {
   const { settings } = useSiteSettings();
   const isEn = language === 'en';
 
-  const currentVersion = (
-    typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim() ? __APP_VERSION__.trim() : '0.0.0'
-  ).replace(/^v/i, '');
+  const currentVersion = getCurrentBuildVersion();
 
   const [releases, setReleases] = useState<AppReleaseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const errorMessage = isEn
+    ? 'Could not load release history from the server. Please try again later.'
+    : 'সার্ভার থেকে আপডেট হিস্ট্রি লোড করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।';
 
   const loadReleases = useCallback(async () => {
     setLoading(true);
@@ -194,19 +189,30 @@ export function AppVersionHistory() {
       const list = await fetchAppReleases();
       setReleases(list);
     } catch {
-      setError(
-        isEn
-          ? 'Could not load release history from the server. Please try again later.'
-          : 'সার্ভার থেকে আপডেট হিস্ট্রি লোড করা যায়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
-      );
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
-  }, [isEn]);
+  }, [errorMessage]);
 
   useEffect(() => {
-    void loadReleases();
-  }, [loadReleases]);
+    setLoading(true);
+    setError('');
+    const unsubscribe = subscribeAppReleases(
+      (list) => {
+        setReleases(list);
+        setLoading(false);
+        setError('');
+      },
+      () => {
+        setError(errorMessage);
+        setLoading(false);
+      }
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, [errorMessage]);
 
   const handleBack = () => {
     if (window.history.length > 1) {

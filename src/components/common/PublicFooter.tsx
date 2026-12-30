@@ -83,9 +83,226 @@ export function PublicFooter() {
     showSnackbar(copied ? 'copied' : 'error');
   };
 
+  const renderSnackbarPopover = (pointerClass: string) =>
+    snackbarState !== 'hidden' && (
+      <div
+        role="status"
+        aria-live="polite"
+        className={`animate-popover-up absolute inset-x-0 bottom-[calc(100%+10px)] z-50 flex w-full items-start gap-2.5 rounded-[12px] border px-3 py-2.5 text-white shadow-[0_12px_32px_rgba(6,16,32,0.55)] sm:left-auto sm:right-0 sm:w-[380px] ${
+          snackbarState === 'copied'
+            ? 'border-[#F5C563]/60 bg-[#0F223D]'
+            : 'border-[#DC2626]/60 bg-[#7F1D1D]'
+        }`}
+      >
+        {snackbarState === 'copied' ? (
+          <>
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5C563]/15 ring-1 ring-[#F5C563]/45">
+              <CheckCircle2
+                className="h-4 w-4 text-[#F5C563]"
+                strokeWidth={2.3}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0 flex-1 text-left">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-bold leading-[1.3] text-[#FDE68A]">
+                <span>{isEn ? 'UPI ID Copied!' : 'UPI ID কপি হয়েছে!'}</span>
+                <Coffee className="h-3.5 w-3.5 shrink-0 text-[#F5C563]" strokeWidth={2.2} aria-hidden="true" />
+              </p>
+              <p className="mt-1 text-[11px] leading-[1.48] text-[#E2E8F0]">
+                {isEn
+                  ? 'Sir/Madam, please paste the copied UPI ID into any UPI app on your phone to support us.'
+                  : 'স্যার/ম্যাডাম, আপনার মোবাইলে থাকা যেকোনো UPI অ্যাপে কপি করা UPI ID টি পেস্ট করে আমাদেরকে সহযোগিতা করুন।'}
+              </p>
+            </div>
+          </>
+        ) : (
+          <p className="flex-1 text-left text-[11.5px] font-medium leading-[1.45] text-white">
+            {isEn
+              ? 'Could not copy the UPI ID. Please try again.'
+              : 'UPI ID কপি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'}
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={hideSnackbar}
+          aria-label={isEn ? 'Close notification' : 'বার্তা বন্ধ করুন'}
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#CBD5E1] transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <X className="h-3.5 w-3.5" strokeWidth={2.2} />
+        </button>
+
+        {/* Small downward pointer aimed at the Buy Me a Coffee button */}
+        <span
+          aria-hidden="true"
+          className={`absolute -bottom-[6px] h-2.5 w-2.5 rotate-45 border-r border-b ${pointerClass} ${
+            snackbarState === 'copied'
+              ? 'border-[#F5C563]/60 bg-[#0F223D]'
+              : 'border-[#DC2626]/60 bg-[#7F1D1D]'
+          }`}
+        />
+      </div>
+    );
+
   return (
-    <footer className="w-full overflow-x-clip bg-[#10243B] pt-2.5 pb-[calc(78px+env(safe-area-inset-bottom))] text-white sm:pt-3.5 md:pb-3.5">
-      <div className="mx-auto max-w-[1040px] px-3 sm:px-5">
+    <footer className="w-full overflow-x-clip bg-[#10243B] pt-2 pb-[calc(80px+env(safe-area-inset-bottom))] text-white md:pt-3.5 md:pb-3.5">
+      {/* ==================== Mobile Footer (Ultra-Compact & Minimal) ==================== */}
+      <div className="mx-auto max-w-[1040px] px-3 md:hidden">
+        {/* Row 1: Logo + Tagline (left) & Compact Install Button (right) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <Link
+              to="/"
+              aria-label={isEn ? 'MobileBoi home page' : 'মোবাইল বই হোম পেজ'}
+              className="inline-flex shrink-0 items-center focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <picture className="block">
+                <source srcSet={WHITE_LOGO_WEBP} type="image/webp" />
+                <img
+                  src={WHITE_LOGO_SRC}
+                  alt={`${settings.siteName || 'MOBILE BOI'} — ${isEn ? 'MobileBoi' : 'মোবাইল বই'}`}
+                  width={580}
+                  height={156}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-auto w-[106px] object-contain min-[360px]:w-[116px]"
+                />
+              </picture>
+            </Link>
+            <p className="text-[9px] leading-[1.25] text-[#CBD5E1] min-[360px]:text-[9.5px]">
+              {isEn
+                ? 'Free digital library of Bengali books & e-books.'
+                : 'বিনামূল্যে বাংলা বই ও ই-বুকের ডিজিটাল পাঠাগার।'}
+            </p>
+          </div>
+
+          <div className="-my-1.5 shrink-0">
+            <FooterAppDownloadBadge />
+          </div>
+        </div>
+
+        {/* Row 2: Library & Info/Policies Side-by-Side 2x2 Divider Grids */}
+        <div className="relative mt-1.5 grid grid-cols-2 items-stretch">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 bottom-0.5 left-1/2 w-px -translate-x-1/2 bg-white/[0.15]"
+          />
+
+          {/* Left Column: পাঠাগার / Library */}
+          <nav aria-label={isEn ? 'Library' : 'পাঠাগার'} className="min-w-0 pr-2">
+            <h3 className="text-center text-[11px] font-bold leading-[1.2] text-white min-[360px]:text-[11.5px]">
+              {isEn ? 'Library' : 'পাঠাগার'}
+            </h3>
+            <ul className="mt-1 grid grid-cols-2">
+              {libraryLinks.map((item, idx) => (
+                <li
+                  key={item.to}
+                  className={`min-w-0 ${idx % 2 === 0 ? 'border-r border-white/[0.14]' : ''} ${
+                    idx < 2 ? 'border-b border-white/[0.14]' : ''
+                  }`}
+                >
+                  <Link
+                    to={item.to}
+                    className="flex min-h-[24px] items-center justify-center px-1 py-0.5 text-center text-[10px] leading-[1.2] whitespace-nowrap text-[#CBD5E1] transition-colors duration-150 hover:text-white active:text-white min-[360px]:text-[10.5px] focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Right Column: তথ্য ও নীতিমালা / Info & Policies */}
+          <nav aria-label={isEn ? 'Info & Policies' : 'তথ্য ও নীতিমালা'} className="min-w-0 pl-2">
+            <h3 className="text-center text-[11px] font-bold leading-[1.2] text-white min-[360px]:text-[11.5px]">
+              {isEn ? 'Info & Policies' : 'তথ্য ও নীতিমালা'}
+            </h3>
+            <ul className="mt-1 grid grid-cols-[1.16fr_0.84fr]">
+              {infoLinks.map((item, idx) => (
+                <li
+                  key={item.to}
+                  className={`min-w-0 ${idx % 2 === 0 ? 'border-r border-white/[0.14]' : ''} ${
+                    idx < 2 ? 'border-b border-white/[0.14]' : ''
+                  }`}
+                >
+                  <Link
+                    to={item.to}
+                    className="flex min-h-[24px] items-center justify-center px-1 py-0.5 text-center text-[8.6px] leading-[1.2] whitespace-nowrap text-[#CBD5E1] transition-colors duration-150 hover:text-white active:text-white min-[360px]:text-[9.5px] min-[390px]:text-[10px] focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        {/* Row 3: Support Section (Divider Top & Bottom, No Box) */}
+        <div className="relative mt-1.5 flex items-center justify-between gap-2 border-y border-white/[0.15] py-1">
+          {renderSnackbarPopover('right-10')}
+
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Heart
+              className="h-[14px] w-[14px] shrink-0 text-[#F87171]"
+              strokeWidth={2.1}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[10.8px] font-bold leading-[1.2] text-white min-[360px]:text-[11.2px]">
+                {isEn ? 'Support Us' : 'সহযোগিতা করুন'}
+              </p>
+              <p className="truncate text-[9px] leading-[1.2] text-[#CBD5E1] min-[360px]:text-[9.5px]">
+                {isEn ? 'Help keep this library running.' : 'পাঠাগারটি সচল রাখতে পাশে থাকুন।'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyUpi()}
+            aria-label={
+              isEn ? 'Buy Me a Coffee — Copy UPI ID' : 'Buy Me a Coffee — UPI ID কপি করুন'
+            }
+            className="inline-flex min-h-[28px] shrink-0 items-center gap-1.5 bg-transparent px-1 py-0.5 text-[10.8px] font-semibold leading-none whitespace-nowrap transition-opacity duration-150 hover:opacity-85 active:scale-[0.97] min-[360px]:text-[11.2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C563]"
+          >
+            <Coffee
+              className="h-[13.5px] w-[13.5px] shrink-0 text-[#F5C563]"
+              strokeWidth={2.1}
+              aria-hidden="true"
+            />
+            <span className="mb-text-shimmer-gold-on-dark">Buy Me a Coffee</span>
+          </button>
+        </div>
+
+        {/* Row 4: Centered Total Visits, Copyright & Single-Line Developer Info */}
+        <div className="mt-1.5 flex flex-col items-center text-center">
+          <VisitorCounter layout="footer-inline" />
+
+          <p className="mt-0.5 text-[9.5px] leading-[1.28] text-[#CBD5E1] min-[360px]:text-[10px]">
+            {isEn
+              ? `© ${currentYear} MobileBoi. All rights reserved.`
+              : `© ${currentYear} মোবাইল বই। সর্বস্বত্ব সংরক্ষিত।`}
+          </p>
+
+          <p className="mt-0.5 max-w-full whitespace-nowrap text-[8.8px] leading-[1.28] text-[#CBD5E1] min-[360px]:text-[9.4px] min-[390px]:text-[10px]">
+            {isEn ? 'Design & Development: ' : 'ডিজাইন ও ডেভেলপমেন্ট: '}
+            <a
+              href="https://sayankumarpatra.web.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-inherit underline decoration-dotted decoration-[#CBD5E1]/75 underline-offset-[2px] hover:text-white"
+            >
+              {isEn ? 'Sayan Kumar Patra' : 'সায়ান কুমার পাত্র'}
+            </a>
+            {isEn ? ' | Founder – Habajaba Tech' : ' | প্রতিষ্ঠাতা – হাবাজাবা টেক'}
+          </p>
+        </div>
+      </div>
+
+      {/* ==================== Desktop Footer (Unchanged) ==================== */}
+      <div className="mx-auto hidden max-w-[1040px] px-3 sm:px-5 md:block">
         {/* Row 1: Logo (left) & Install Button (right) + Short Tagline */}
         <div className="flex items-center justify-between gap-2.5">
           <Link

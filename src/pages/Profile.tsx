@@ -28,6 +28,7 @@ import { ProfileMenuRow } from '../components/profile/ProfileMenuRow.tsx';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton.tsx';
 import { PWAUpdateRow } from '../components/pwa/PWAUpdateRow.tsx';
 import { useAppState, type AppLanguage } from '../hooks/useAppState.tsx';
+import { getCurrentBuildVersion, subscribeAppReleases } from '../services/api.ts';
 import { copyDonationUpiId } from '../utils/donation.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
@@ -78,8 +79,23 @@ export function Profile() {
   const [supportNotice, setSupportNotice] = useState<'hidden' | 'copied' | 'error'>('hidden');
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const supportTimerRef = useRef<number | null>(null);
-  const appVersion =
-    typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim() ? __APP_VERSION__.trim() : '0.0.0';
+  const buildVersion = getCurrentBuildVersion();
+  const [liveVersion, setLiveVersion] = useState<string | null>(null);
+  const appVersion = liveVersion ?? buildVersion;
+
+  useEffect(() => {
+    const unsubscribe = subscribeAppReleases(
+      (releases) => {
+        setLiveVersion(releases[0]?.version ?? null);
+      },
+      () => {
+        // Keep build-time fallback silently if offline or restricted
+      }
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {

@@ -1,19 +1,50 @@
 import { CheckCircle2, ChevronRight, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
+import {
+  compareSemver,
+  fetchAppReleases,
+  getCurrentBuildVersion,
+  subscribeAppReleases,
+} from '../../services/api.ts';
 
 interface PWAUpdateRowProps {
   isLast?: boolean;
 }
 
-type UpdateStatus = 'idle' | 'checking' | 'available' | 'latest';
+type UpdateStatus = 'idle' | 'checking' | 'available' | 'server-available' | 'latest';
 
 export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
   const { showToast, language } = useAppState();
+  const navigate = useNavigate();
   const isEn = language === 'en';
   const [status, setStatus] = useState<UpdateStatus>('idle');
+  const [serverVersion, setServerVersion] = useState<string | null>(null);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const reloadingRef = useRef(false);
+  const buildVersion = getCurrentBuildVersion();
+
+  useEffect(() => {
+    const unsubscribe = subscribeAppReleases(
+      (releases) => {
+        const latest = releases[0]?.version ?? null;
+        if (latest && compareSemver(latest, buildVersion) > 0) {
+          setServerVersion(latest);
+          setStatus((prev) => (prev === 'idle' || prev === 'latest' ? 'server-available' : prev));
+        } else {
+          setServerVersion(null);
+          setStatus((prev) => (prev === 'server-available' ? 'idle' : prev));
+        }
+      },
+      () => {
+        // Ignore silently when offline or restricted
+      }
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, [buildVersion]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -91,6 +122,19 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
     }, 3000);
   };
 
+  const checkServerRelease = async (): Promise<string | null> => {
+    try {
+      const releases = await fetchAppReleases();
+      const latest = releases[0]?.version ?? null;
+      if (latest && compareSemver(latest, buildVersion) > 0) {
+        return latest;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleCheckUpdate = async () => {
     if (status === 'checking') return;
 
@@ -99,56 +143,69 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
       return;
     }
 
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-      showToast(isEn ? 'Your app is up to date' : 'আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
-      setStatus('latest');
+    if (status === 'server-available' && serverVersion) {
+      navigate('/app-version');
       return;
     }
 
     setStatus('checking');
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) {
-        setStatus('latest');
-        showToast(isEn ? 'Your app is up to date' : 'আপনার অ্যাপটি সর্বশেষ সংস্করণে রয়েছে');
-        return;
+      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+
+          if (reg.waiting) {
+            waitingWorkerRef.current = reg.waiting;
+            setStatus('available');
+            showToast(
+              isEn
+                ? 'New update available — tap again to update'
+                : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
+            );
+            return;
+          }
+
+          if (reg.installing) {
+            const worker = reg.installing;
+            await new Promise<void>((resolve) => {
+              const timeout = window.setTimeout(resolve, 6000);
+              worker.addEventListener('statechange', () => {
+                if (
+                  worker.state === 'installed' ||
+                  worker.state === 'activated' ||
+                  worker.state === 'redundant'
+                ) {
+                  window.clearTimeout(timeout);
+                  resolve();
+                }
+              });
+            });
+
+            if (reg.waiting) {
+              waitingWorkerRef.current = reg.waiting;
+              setStatus('available');
+              showToast(
+                isEn
+                  ? 'New update available — tap again to update'
+                  : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
+              );
+              return;
+            }
+          }
+        }
       }
 
-      await reg.update();
-
-      if (reg.waiting) {
-        waitingWorkerRef.current = reg.waiting;
-        setStatus('available');
+      const newerVersion = await checkServerRelease();
+      if (newerVersion) {
+        setServerVersion(newerVersion);
+        setStatus('server-available');
         showToast(
           isEn
-            ? 'New update available — tap again to update'
-            : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
+            ? `New version v${newerVersion} published — tap again to view details`
+            : `নতুন ভার্সন v${newerVersion} প্রকাশিত হয়েছে — বিস্তারিত দেখতে আবার ট্যাপ করুন`
         );
         return;
-      }
-
-      if (reg.installing) {
-        const worker = reg.installing;
-        await new Promise<void>((resolve) => {
-          const timeout = window.setTimeout(resolve, 6000);
-          worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') {
-              window.clearTimeout(timeout);
-              resolve();
-            }
-          });
-        });
-
-        if (reg.waiting) {
-          waitingWorkerRef.current = reg.waiting;
-          setStatus('available');
-          showToast(
-            isEn
-              ? 'New update available — tap again to update'
-              : 'নতুন আপডেট পাওয়া গেছে — আপডেট করতে আবার ট্যাপ করুন'
-          );
-          return;
-        }
       }
 
       setStatus('latest');
@@ -199,6 +256,10 @@ export function PWAUpdateRow({ isLast = true }: PWAUpdateRowProps) {
           {status === 'available' ? (
             <span className="mb-text-shimmer-gold font-semibold">
               {isEn ? 'Update Ready' : 'আপডেট আছে'}
+            </span>
+          ) : status === 'server-available' && serverVersion ? (
+            <span className="mb-text-shimmer-gold font-semibold tabular-nums">
+              {isEn ? `New v${serverVersion}` : `নতুন v${serverVersion}`}
             </span>
           ) : status === 'latest' ? (
             <span className="font-medium text-[#059669] dark:text-[#34D399]">

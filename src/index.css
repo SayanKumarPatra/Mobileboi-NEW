@@ -1648,6 +1648,27 @@ h4 {
   );
 }
 
+.mb-text-shimmer-gold-on-dark {
+  display: inline-block;
+  color: #f5c563;
+  background-image: linear-gradient(
+    110deg,
+    #d9ab44 0%,
+    #ecc25c 32%,
+    #fef08a 48%,
+    #ffffff 51%,
+    #f5c563 55%,
+    #ecc25c 68%,
+    #d9ab44 100%
+  );
+  background-size: 240% 100%;
+  background-position: 200% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: mb-text-shimmer-sweep 4.2s ease-in-out infinite;
+}
+
 .mb-text-shimmer-green {
   display: inline-block;
   color: #047857;
@@ -1684,6 +1705,7 @@ h4 {
 
 @media (prefers-reduced-motion: reduce) {
   .mb-text-shimmer-gold,
+  .mb-text-shimmer-gold-on-dark,
   .mb-text-shimmer-green {
     animation: none;
     background-image: none;

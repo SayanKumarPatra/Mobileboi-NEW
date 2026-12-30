@@ -7,8 +7,8 @@ import { fetchNotifications, getCachedNotifications } from '../../services/api.t
 import type { AppNotification } from '../../types/index.ts';
 import { formatBengaliDate } from '../../utils/format.ts';
 import {
-  GUEST_PROFILE_AVATAR_FIT_STYLE,
   getDefaultProfileAvatar,
+  getProfileAvatarFitStyle,
   getProfileAvatarSrc,
   getProfileAvatarWebpSrc,
 } from '../../utils/profileAvatar.ts';
@@ -201,7 +201,7 @@ export function PublicHeader() {
                           img.src = fallbackSrc;
                         }
                       }}
-                      style={!user ? GUEST_PROFILE_AVATAR_FIT_STYLE : undefined}
+                      style={getProfileAvatarFitStyle(user)}
                       className="h-full w-full bg-[#FDF7EA] object-cover object-center select-none"
                     />
                   </picture>

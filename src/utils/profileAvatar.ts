@@ -12,10 +12,16 @@ export const GUEST_PROFILE_AVATAR_FIT_STYLE: CSSProperties = {
   transformOrigin: '50% 50%',
 };
 
-/** Registered/logged-in user default profile avatar (waving character in dark green sweater). */
+/** Registered/logged-in user default profile avatar (illustrated bearded portrait on soft blue circle). */
 export const REGISTERED_PROFILE_AVATAR =
-  '/assets/aistudio/4b559af0-54a0-4469-9f18-7121b48d0f83_24fbf6ff.png';
-export const REGISTERED_PROFILE_AVATAR_WEBP = '/assets/aistudio/registered-avatar.webp';
+  '/assets/aistudio/file_00000000297892118eb05b047c5a9089_976fd302.png';
+export const REGISTERED_PROFILE_AVATAR_WEBP = '';
+
+/** Centers the attached registered avatar circle edge-to-edge inside circular avatar frames without white margin. */
+export const REGISTERED_PROFILE_AVATAR_FIT_STYLE: CSSProperties = {
+  transform: 'scale(1.1523) translate(0.16%, -4.70%)',
+  transformOrigin: '50% 50%',
+};
 
 type UserWithOptionalPhoto = ReaderUser & {
   photoUrl?: string | null;
@@ -59,5 +65,15 @@ export function getProfileAvatarWebpSrc(user: ReaderUser | null | undefined): st
   if (typeof candidate === 'string' && isSafeAvatarUrl(candidate)) {
     return null;
   }
-  return REGISTERED_PROFILE_AVATAR_WEBP;
+  return REGISTERED_PROFILE_AVATAR_WEBP || null;
+}
+
+/** Returns fit transform style for built-in circular avatars with white outer padding. */
+export function getProfileAvatarFitStyle(user: ReaderUser | null | undefined): CSSProperties | undefined {
+  if (!user) return GUEST_PROFILE_AVATAR_FIT_STYLE;
+  const candidate = (user as UserWithOptionalPhoto).photoUrl ?? (user as UserWithOptionalPhoto).avatarUrl;
+  if (typeof candidate === 'string' && isSafeAvatarUrl(candidate)) {
+    return undefined;
+  }
+  return REGISTERED_PROFILE_AVATAR_FIT_STYLE;
 }

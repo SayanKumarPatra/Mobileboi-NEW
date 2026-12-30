@@ -31,8 +31,8 @@ import { useAppState, type AppLanguage } from '../hooks/useAppState.tsx';
 import { copyDonationUpiId } from '../utils/donation.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import {
-  GUEST_PROFILE_AVATAR_FIT_STYLE,
   getDefaultProfileAvatar,
+  getProfileAvatarFitStyle,
   getProfileAvatarSrc,
   getProfileAvatarWebpSrc,
 } from '../utils/profileAvatar.ts';
@@ -220,7 +220,7 @@ export function Profile() {
                         img.src = fallbackSrc;
                       }
                     }}
-                    style={!user ? GUEST_PROFILE_AVATAR_FIT_STYLE : undefined}
+                    style={getProfileAvatarFitStyle(user)}
                     className="h-full w-full object-cover object-center select-none"
                   />
                 </picture>

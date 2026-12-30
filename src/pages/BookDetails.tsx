@@ -141,13 +141,63 @@ export function BookDetails() {
     }
   };
 
-  const handleDownload = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleDownload = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
     if (!user) {
       event.preventDefault();
       setShowAuthGate(true);
       return;
     }
+
+    const isBackendPdfEndpoint =
+      !book.pdfUrl.startsWith('data:') &&
+      (/^\/api\/books\/[^/?#]+\/(file|drive-pdf)(?:$|[?#])/.test(downloadHref));
+
+    if (isBackendPdfEndpoint) {
+      event.preventDefault();
+      try {
+        const resp = await fetch(
+          `/api/books/${encodeURIComponent(book.slug)}/download-token`,
+          {
+            method: 'POST',
+            headers: {
+              'X-Requested-With': 'MobileBoi',
+            },
+          }
+        );
+        if (!resp.ok) {
+          throw new Error('DOWNLOAD_TOKEN_FAILED');
+        }
+        const data = (await resp.json()) as { url?: string };
+        if (!data.url || !data.url.startsWith('/api/books/')) {
+          throw new Error('INVALID_DOWNLOAD_URL');
+        }
+        trackBookDownloadCount(book.slug);
+        recordDownload({
+          slug: book.slug,
+          title: book.title,
+          author: book.author,
+          coverUrl: book.coverUrl,
+          fileSizeBytes: book.fileSizeBytes,
+          status: 'completed',
+        });
+        const link = document.createElement('a');
+        link.href = data.url;
+        link.download = `${book.slug}.pdf`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch {
+        showToast(
+          isEn
+            ? 'Unable to start download. Please try again.'
+            : 'ডাউনলোড শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+        );
+      }
+      return;
+    }
+
     trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,

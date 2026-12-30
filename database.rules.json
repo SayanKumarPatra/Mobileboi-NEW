@@ -24,7 +24,19 @@
       "$slug": {
         ".read": "root.child('books').child($slug).child('published').val() === true || (auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('active').val() === true))",
         ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('active').val() === true)",
-        ".validate": "!newData.exists() || (newData.hasChildren(['dataUrl']) && newData.child('dataUrl').isString() && newData.child('dataUrl').val().beginsWith('data:application/pdf;base64,') && newData.child('dataUrl').val().length <= 7200000)"
+        ".validate": "!newData.exists() || (newData.hasChildren(['dataUrl']) && newData.child('dataUrl').isString() && newData.child('dataUrl').val().beginsWith('data:application/pdf;base64,') && newData.child('dataUrl').val().length <= 7200000)",
+        "dataUrl": {
+          ".validate": "newData.isString() && newData.val().beginsWith('data:application/pdf;base64,') && newData.val().length <= 7200000"
+        },
+        "sizeBytes": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 10485760"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() || newData.isString()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
 
@@ -122,6 +134,9 @@
       "totalDownloads": {
         ".read": true,
         ".write": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+      },
+      "$other": {
+        ".validate": false
       }
     },
 
@@ -135,6 +150,9 @@
         "downloads": {
           ".read": true,
           ".write": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

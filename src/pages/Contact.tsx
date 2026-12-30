@@ -185,6 +185,7 @@ export function Contact() {
         <div className="flex flex-wrap items-center gap-2.5">
           <a
             href={`mailto:${CONTACT_EMAIL}`}
+            data-allow-copy="true"
             className="break-all font-mono text-[15px] font-semibold text-[#10243B] underline decoration-[#CBD5E1] underline-offset-4 hover:decoration-current sm:text-[16px] dark:text-[#F4C542] dark:decoration-[#334E73]"
           >
             {CONTACT_EMAIL}

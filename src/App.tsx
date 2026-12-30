@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ContentProtection } from './components/common/ContentProtection.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { PublicLayout } from './components/common/PublicLayout.tsx';
 import { SplashScreen } from './components/onboarding/SplashScreen.tsx';
@@ -167,6 +168,7 @@ function AppRouter() {
       <PWAUpdateBanner />
       {showSplash && <SplashScreen onFinish={handleSplashFinish} isReady={splashReady} />}
       <BrowserRouter>
+        <ContentProtection />
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             {/* Onboarding & Unified Reader Auth */}

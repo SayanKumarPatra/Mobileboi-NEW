@@ -1377,3 +1377,39 @@ h4 {
     }
   }
 }
+
+/* ============================================================
+   Content Protection (public routes only via .mb-protected)
+   Does not alter touch-action, scrolling, or pinch-zoom.
+   ============================================================ */
+.mb-protected body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mb-protected img,
+.mb-protected picture,
+.mb-protected canvas,
+.mb-protected svg,
+.mb-protected video {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mb-protected input,
+.mb-protected textarea,
+.mb-protected select,
+.mb-protected [contenteditable="true"],
+.mb-protected [contenteditable=""],
+.mb-protected [role="textbox"],
+.mb-protected [data-allow-copy="true"],
+.mb-protected .allow-copy {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+

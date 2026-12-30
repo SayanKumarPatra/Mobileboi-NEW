@@ -155,7 +155,8 @@ function streamPdfWithRanges(
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Content-Disposition', disposition);
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Cache-Control', 'private, max-age=300, no-transform');
 
   const rangeHeader = req.headers.range;
   if (rangeHeader && rangeHeader.startsWith('bytes=')) {
@@ -231,6 +232,145 @@ async function startServer(): Promise<void> {
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
 
+  // Safe global security headers (keeps AI Studio iframe preview working — no X-Frame-Options: DENY)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
+  // Memory-bounded sliding-window rate limiter factory
+  const createRateLimiter = (maxRequests: number, windowMs: number) => {
+    const buckets = new Map<string, number[]>();
+    return (req: Request, res: Response, next: express.NextFunction): void => {
+      const now = Date.now();
+      const key = req.ip || req.socket.remoteAddress || 'unknown';
+      const existing = buckets.get(key) ?? [];
+      const recent = existing.filter((ts) => now - ts < windowMs);
+      if (recent.length >= maxRequests) {
+        const oldest = recent[0] ?? now;
+        const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+          error: 'অল্প সময়ে অতিরিক্ত অনুরোধ এসেছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
+        });
+        return;
+      }
+      recent.push(now);
+      buckets.set(key, recent);
+      if (buckets.size > 1000) {
+        for (const [k, list] of buckets.entries()) {
+          if (list.every((ts) => now - ts >= windowMs)) {
+            buckets.delete(k);
+          }
+        }
+      }
+      next();
+    };
+  };
+
+  const publicApiLimiter = createRateLimiter(120, 60_000);
+  const mediaLimiter = createRateLimiter(180, 60_000);
+  const pdfLimiter = createRateLimiter(45, 60_000);
+  const downloadTokenLimiter = createRateLimiter(30, 60_000);
+
+  const SCRAPER_UA_RE =
+    /(?:^|\b)(?:curl\/|wget\/|python-requests|scrapy|httrack|libwww-perl|go-http-client)/i;
+
+  const isLocalDevHost = (hostValue: string): boolean => {
+    const hostname = hostValue.split(':')[0].toLowerCase();
+    return hostname === 'localhost' || hostname === '127.0.0.1';
+  };
+
+  const enforceSameOriginMedia = (req: Request, res: Response, next: express.NextFunction): void => {
+    const ua = String(req.headers['user-agent'] || '');
+    if (ua && SCRAPER_UA_RE.test(ua)) {
+      res.status(403).json({ error: 'স্বয়ংক্রিয় ডাউনলোড বা স্ক্র্যাপিং অনুমোদিত নয়।' });
+      return;
+    }
+
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (fetchSite === 'cross-site') {
+      res.status(403).json({ error: 'বাহ্যিক সাইট থেকে সরাসরি কনটেন্ট অ্যাক্সেস নিষিদ্ধ।' });
+      return;
+    }
+
+    const requestHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+
+    const originOrReferer = String(req.headers.origin || req.headers.referer || '').trim();
+    if (originOrReferer && requestHost) {
+      try {
+        const sourceHost = new URL(originOrReferer).host.toLowerCase();
+        const allowedDevPair =
+          !IS_PROD && isLocalDevHost(sourceHost) && isLocalDevHost(requestHost);
+        if (sourceHost !== requestHost && !allowedDevPair) {
+          res.status(403).json({ error: 'অননুমোদিত উৎস থেকে কনটেন্ট অনুরোধ প্রত্যাখ্যান করা হয়েছে।' });
+          return;
+        }
+      } catch {
+        res.status(403).json({ error: 'অবৈধ অনুরোধ উৎস।' });
+        return;
+      }
+    }
+
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    next();
+  };
+
+  // Short-lived HMAC-SHA256 signed download URLs for Express PDF endpoints
+  const DOWNLOAD_TOKEN_TTL_MS = 5 * 60 * 1000;
+  const EPHEMERAL_DOWNLOAD_SECRET = crypto.randomBytes(32);
+  const getDownloadSigningSecret = (): Buffer => {
+    const configured = process.env.SESSION_SECRET?.trim();
+    if (configured && configured.length >= 16) {
+      return Buffer.from(configured, 'utf-8');
+    }
+    return EPHEMERAL_DOWNLOAD_SECRET;
+  };
+
+  const signDownloadPayload = (slug: string, kind: 'file' | 'drive', exp: number): string => {
+    return crypto
+      .createHmac('sha256', getDownloadSigningSecret())
+      .update(`${kind}:${slug}:${exp}`)
+      .digest('hex');
+  };
+
+  const createSignedDownloadUrl = (
+    slug: string,
+    kind: 'file' | 'drive'
+  ): { url: string; expiresAt: number } => {
+    const exp = Date.now() + DOWNLOAD_TOKEN_TTL_MS;
+    const sig = signDownloadPayload(slug, kind, exp);
+    const endpoint = kind === 'drive' ? 'drive-pdf' : 'file';
+    return {
+      url: `/api/books/${encodeURIComponent(slug)}/${endpoint}?download=1&exp=${exp}&sig=${sig}`,
+      expiresAt: exp,
+    };
+  };
+
+  const verifySignedDownloadRequest = (
+    req: Request,
+    slug: string,
+    kind: 'file' | 'drive'
+  ): boolean => {
+    const expRaw = typeof req.query.exp === 'string' ? req.query.exp.trim() : '';
+    const sigRaw = typeof req.query.sig === 'string' ? req.query.sig.trim() : '';
+    if (!/^\d{10,16}$/.test(expRaw) || !/^[a-f0-9]{64}$/i.test(sigRaw)) {
+      return false;
+    }
+    const exp = Number(expRaw);
+    if (!Number.isFinite(exp) || exp < Date.now() || exp > Date.now() + DOWNLOAD_TOKEN_TTL_MS + 60_000) {
+      return false;
+    }
+    const expected = signDownloadPayload(slug, kind, exp);
+    return safeEqualStrings(expected, sigRaw.toLowerCase());
+  };
+
   app.use('/api/admin', (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
@@ -244,12 +384,12 @@ async function startServer(): Promise<void> {
   // ------------------------------------------------------------------
   // Public Settings, Logo, Banners, Home Aggregation & Notifications
   // ------------------------------------------------------------------
-  app.get('/api/settings', (_req, res) => {
+  app.get('/api/settings', publicApiLimiter, (_req, res) => {
     const db = loadDb();
     res.json(toSiteSettings(db));
   });
 
-  app.get('/api/site-logo', (_req, res) => {
+  app.get('/api/site-logo', mediaLimiter, enforceSameOriginMedia, (_req, res) => {
     const db = loadDb();
     const row = db.site_settings.find((item) => item.setting_key === 'siteLogoKey');
     if (!row || !row.setting_value) {
@@ -263,11 +403,11 @@ async function startServer(): Promise<void> {
     }
     res.setHeader('Content-Type', detectMimeFromExt(filePath));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
     fs.createReadStream(filePath).pipe(res);
   });
 
-  app.get('/api/banners/:filename', (req, res) => {
+  app.get('/api/banners/:filename', mediaLimiter, enforceSameOriginMedia, (req, res) => {
     const filename = path.basename(req.params.filename);
     const filePath = resolveStoragePath(`banners/${filename}`);
     if (!filePath || !fs.existsSync(filePath)) {
@@ -276,11 +416,11 @@ async function startServer(): Promise<void> {
     }
     res.setHeader('Content-Type', detectMimeFromExt(filePath));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     fs.createReadStream(filePath).pipe(res);
   });
 
-  app.get('/api/notifications', (_req, res) => {
+  app.get('/api/notifications', publicApiLimiter, (_req, res) => {
     const db = loadDb();
     const active = db.notifications
       .filter((n) => n.active)
@@ -475,7 +615,7 @@ async function startServer(): Promise<void> {
     }
   });
 
-  app.get('/api/home', (_req, res) => {
+  app.get('/api/home', publicApiLimiter, (_req, res) => {
     const db = loadDb();
     const publishedBooks = db.books.filter((b) => b.published === 1);
 
@@ -523,7 +663,7 @@ async function startServer(): Promise<void> {
   // ------------------------------------------------------------------
   // Public Books API
   // ------------------------------------------------------------------
-  app.get('/api/books', (req, res) => {
+  app.get('/api/books', publicApiLimiter, (req, res) => {
     const db = loadDb();
     const search = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
     const sort =
@@ -574,7 +714,7 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.get('/api/books/:slug', (req, res) => {
+  app.get('/api/books/:slug', publicApiLimiter, (req, res) => {
     const db = loadDb();
     const slug = req.params.slug;
     const book = db.books.find((item) => item.slug === slug && item.published === 1);
@@ -596,7 +736,7 @@ async function startServer(): Promise<void> {
     res.json({ book: serializeBook(book, false), related });
   });
 
-  app.get('/api/books/:slug/cover', (req, res) => {
+  app.get('/api/books/:slug/cover', mediaLimiter, enforceSameOriginMedia, (req, res) => {
     const db = loadDb();
     const book = db.books.find((item) => item.slug === req.params.slug && item.published === 1);
     if (!book) {
@@ -610,13 +750,14 @@ async function startServer(): Promise<void> {
     }
     res.setHeader('Content-Type', detectMimeFromExt(filePath));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     fs.createReadStream(filePath).pipe(res);
   });
 
-  app.get('/api/books/:slug/file', (req, res) => {
+  app.get('/api/books/:slug/file', pdfLimiter, enforceSameOriginMedia, (req, res) => {
+    const slug = String(req.params.slug || '').trim();
     const db = loadDb();
-    const book = db.books.find((item) => item.slug === req.params.slug && item.published === 1);
+    const book = db.books.find((item) => item.slug === slug && item.published === 1);
     if (!book) {
       res.status(404).json({ error: 'বইটির PDF ফাইল পাওয়া যায়নি।' });
       return;
@@ -628,6 +769,12 @@ async function startServer(): Promise<void> {
     }
     const asAttachment = req.query.download === '1';
     if (asAttachment) {
+      if (!verifySignedDownloadRequest(req, slug, 'file')) {
+        res.status(403).json({
+          error: 'ডাউনলোড লিংকের মেয়াদ শেষ হয়েছে বা অবৈধ। অনুগ্রহ করে ডাউনলোড বাটন থেকে আবার চেষ্টা করুন।',
+        });
+        return;
+      }
       book.downloads_count = (book.downloads_count ?? 0) + 1;
       saveDb(db);
     }
@@ -725,10 +872,58 @@ async function startServer(): Promise<void> {
 
   const driveFileCache = new Map<string, { pdfUrl: string; expiresAt: number }>();
 
-  app.get('/api/books/:slug/drive-pdf', async (req, res) => {
+  app.post('/api/books/:slug/download-token', downloadTokenLimiter, async (req, res) => {
+    if (!verifyCsrf(req)) {
+      res.status(403).json({ error: 'নিরাপত্তা যাচাই ব্যর্থ হয়েছে।' });
+      return;
+    }
     const slug = String(req.params.slug || '').trim();
     if (!SAFE_SLUG_RE.test(slug)) {
       res.status(400).json({ error: 'Invalid book slug' });
+      return;
+    }
+    try {
+      const localDb = loadDb();
+      const localBook = localDb.books.find((item) => item.slug === slug && item.published === 1);
+      if (localBook) {
+        const isDrive = Boolean(
+          typeof localBook.pdf_key === 'string' && extractDriveFileInfo(localBook.pdf_key)
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(createSignedDownloadUrl(slug, isDrive ? 'drive' : 'file'));
+        return;
+      }
+
+      const metaResp = await fetch(`${FIREBASE_RTDB_URL}/books/${encodeURIComponent(slug)}.json`);
+      if (metaResp.ok) {
+        const meta = (await metaResp.json()) as { published?: boolean; pdfUrl?: string } | null;
+        if (meta && meta.published === true && typeof meta.pdfUrl === 'string') {
+          const isDrive = Boolean(extractDriveFileInfo(meta.pdfUrl));
+          if (isDrive) {
+            res.setHeader('Cache-Control', 'no-store');
+            res.json(createSignedDownloadUrl(slug, 'drive'));
+            return;
+          }
+        }
+      }
+
+      res.status(404).json({ error: 'Book not found' });
+    } catch {
+      res.status(500).json({ error: 'Could not issue download link' });
+    }
+  });
+
+  app.get('/api/books/:slug/drive-pdf', pdfLimiter, enforceSameOriginMedia, async (req, res) => {
+    const slug = String(req.params.slug || '').trim();
+    if (!SAFE_SLUG_RE.test(slug)) {
+      res.status(400).json({ error: 'Invalid book slug' });
+      return;
+    }
+    const asAttachment = req.query.download === '1';
+    if (asAttachment && !verifySignedDownloadRequest(req, slug, 'drive')) {
+      res.status(403).json({
+        error: 'ডাউনলোড লিংকের মেয়াদ শেষ হয়েছে বা অবৈধ। অনুগ্রহ করে ডাউনলোড বাটন থেকে আবার চেষ্টা করুন।',
+      });
       return;
     }
 
@@ -840,15 +1035,16 @@ async function startServer(): Promise<void> {
       res.status(upstream.status === 206 ? 206 : 200);
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       res.setHeader('Accept-Ranges', 'bytes');
-      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('Cache-Control', 'private, max-age=300, no-transform');
       const contentLength = upstream.headers.get('content-length');
       const contentRange = upstream.headers.get('content-range');
       if (contentLength) res.setHeader('Content-Length', contentLength);
       if (contentRange) res.setHeader('Content-Range', contentRange);
       res.setHeader(
         'Content-Disposition',
-        req.query.download === '1'
+        asAttachment
           ? `attachment; filename="${slug}.pdf"`
           : `inline; filename="${slug}.pdf"`
       );

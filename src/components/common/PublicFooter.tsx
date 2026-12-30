@@ -14,6 +14,8 @@ const BADGE_HABAJABA_SRC = '/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg';
 const BADGE_HABAJABA_WEBP = '/assets/aistudio/badge-habajaba.webp';
 const BADGE_SAYAN_SRC = '/assets/aistudio/IMG_20261228_135901_b0ef0151.png';
 const BADGE_SAYAN_WEBP = '/assets/aistudio/badge-sayan.webp';
+const UPTODOWN_URL = 'https://mobileboi.en.uptodown.com/android';
+const UPTODOWN_BADGE_SRC = 'https://stc.utdstc.com/img/mediakit/download-gio-small-b.png';
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
@@ -148,9 +150,9 @@ export function PublicFooter() {
     <footer className="w-full overflow-x-clip bg-[#10243B] pt-2 pb-[calc(80px+env(safe-area-inset-bottom))] text-white md:pt-3.5 md:pb-3.5">
       {/* ==================== Mobile Footer (Ultra-Compact & Minimal) ==================== */}
       <div className="mx-auto max-w-[1040px] px-3 md:hidden">
-        {/* Row 1: Logo + Tagline (left) & Compact Install Button (right) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        {/* Row 1: Logo (left) & Install + Uptodown Badges (right), Tagline below */}
+        <div>
+          <div className="flex items-center justify-between gap-2">
             <Link
               to="/"
               aria-label={isEn ? 'MobileBoi home page' : 'মোবাইল বই হোম পেজ'}
@@ -167,20 +169,38 @@ export function PublicFooter() {
                   decoding="async"
                   draggable={false}
                   referrerPolicy="no-referrer"
-                  className="h-auto w-[106px] object-contain min-[360px]:w-[116px]"
+                  className="h-auto w-[96px] object-contain min-[360px]:w-[106px] min-[390px]:w-[114px]"
                 />
               </picture>
             </Link>
-            <p className="text-[9px] leading-[1.25] text-[#CBD5E1] min-[360px]:text-[9.5px]">
-              {isEn
-                ? 'Free digital library of Bengali books & e-books.'
-                : 'বিনামূল্যে বাংলা বই ও ই-বুকের ডিজিটাল পাঠাগার।'}
-            </p>
+
+            <div className="-my-1 flex shrink-0 items-center gap-1">
+              <FooterAppDownloadBadge compact />
+              <a
+                href={UPTODOWN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Download MobileBoi"
+                className="inline-flex min-h-[32px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <img
+                  src={UPTODOWN_BADGE_SRC}
+                  alt="Download MobileBoi"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-[20px] w-auto max-w-[78px] rounded-[4px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] min-[360px]:h-[21px] min-[360px]:max-w-[84px]"
+                />
+              </a>
+            </div>
           </div>
 
-          <div className="-my-1.5 shrink-0">
-            <FooterAppDownloadBadge />
-          </div>
+          <p className="text-[9px] leading-[1.25] text-[#CBD5E1] min-[360px]:text-[9.5px]">
+            {isEn
+              ? 'Free digital library of Bengali books & e-books.'
+              : 'বিনামূল্যে বাংলা বই ও ই-বুকের ডিজিটাল পাঠাগার।'}
+          </p>
         </div>
 
         {/* Row 2: Library & Info/Policies Side-by-Side 2x2 Divider Grids */}
@@ -326,7 +346,26 @@ export function PublicFooter() {
             </picture>
           </Link>
 
-          <FooterAppDownloadBadge />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <FooterAppDownloadBadge />
+            <a
+              href={UPTODOWN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Download MobileBoi"
+              className="inline-flex min-h-[36px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <img
+                src={UPTODOWN_BADGE_SRC}
+                alt="Download MobileBoi"
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="h-[25px] w-auto rounded-[5px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97]"
+              />
+            </a>
+          </div>
         </div>
 
         <p className="mt-0.5 text-[11px] leading-[1.4] text-[#CBD5E1] sm:text-[12.5px]">

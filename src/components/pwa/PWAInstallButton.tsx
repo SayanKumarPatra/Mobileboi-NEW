@@ -1,7 +1,8 @@
-import { CheckCircle2, Download, MoreVertical, Share, Smartphone, X } from 'lucide-react';
+import { Download, MoreVertical, Share, Smartphone, X } from 'lucide-react';
 import { useState } from 'react';
 import { useAppState } from '../../hooks/useAppState.tsx';
 import { usePWAInstall } from '../../hooks/usePWAInstall.ts';
+import { UPTODOWN_APP_URL } from '../../utils/appDownload.ts';
 import { ProfileMenuRow } from '../profile/ProfileMenuRow.tsx';
 
 interface PWAInstallGuideModalProps {
@@ -235,8 +236,11 @@ export function PWAInstallButton({ variant = 'row', isLast = true }: PWAInstallB
   const isEn = language === 'en';
   const [showGuide, setShowGuide] = useState(false);
 
+  if (isInstalled) {
+    return null;
+  }
+
   const handleClick = () => {
-    if (isInstalled) return;
     if (isInstallable) {
       void install();
     } else {
@@ -246,64 +250,29 @@ export function PWAInstallButton({ variant = 'row', isLast = true }: PWAInstallB
 
   if (variant === 'row') {
     return (
-      <>
-        <ProfileMenuRow
-          label={
-            isInstalled
-              ? isEn
-                ? 'App Installed'
-                : 'অ্যাপ ইনস্টল করা হয়েছে'
-              : isEn
-                ? 'Install App'
-                : 'অ্যাপ ইনস্টল করুন'
-          }
-          icon={isInstalled ? CheckCircle2 : Smartphone}
-          iconColorClass="text-[#059669] dark:text-[#34D399]"
-          iconBgClass="bg-[#E6FAF5] dark:bg-[#10B981]/20"
-          meta={
-            isInstalled ? (
-              <span className="text-[13px] font-medium text-[#059669] dark:text-[#34D399]">
-                {isEn ? 'Installed' : 'ইনস্টলড'}
-              </span>
-            ) : undefined
-          }
-          onClick={handleClick}
-          disabled={isInstalled}
-          showChevron={!isInstalled}
-          isLast={isLast}
-        />
-
-        <PWAInstallGuideModal
-          open={showGuide}
-          isIOS={isIOS}
-          isAndroid={isAndroid}
-          onClose={() => setShowGuide(false)}
-        />
-      </>
+      <ProfileMenuRow
+        label={isEn ? 'Install App' : 'অ্যাপ ইনস্টল করুন'}
+        icon={Smartphone}
+        iconColorClass="text-[#059669] dark:text-[#34D399]"
+        iconBgClass="bg-[#E6FAF5] dark:bg-[#10B981]/20"
+        href={UPTODOWN_APP_URL}
+        showChevron
+        isLast={isLast}
+      />
     );
   }
 
   return (
     <>
-      {isInstalled ? (
-        <span
-          aria-label={isEn ? 'App installed' : 'অ্যাপ ইনস্টল করা হয়েছে'}
-          className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-[10px] border border-emerald-400/30 bg-emerald-500/15 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-100 sm:h-[38px] sm:rounded-full sm:px-3"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden sm:inline">{isEn ? 'Installed' : 'ইনস্টল করা হয়েছে'}</span>
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={handleClick}
-          className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-[10px] bg-white/15 px-2.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/25 active:scale-[0.97] sm:h-[38px] sm:rounded-full sm:px-3"
-          aria-label={isEn ? 'Install app' : 'অ্যাপ ইনস্টল করুন'}
-        >
-          <Download className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden sm:inline">{isEn ? 'Install App' : 'ইনস্টল করুন'}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={handleClick}
+        className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-[10px] bg-white/15 px-2.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/25 active:scale-[0.97] sm:h-[38px] sm:rounded-full sm:px-3"
+        aria-label={isEn ? 'Install app' : 'অ্যাপ ইনস্টল করুন'}
+      >
+        <Download className="h-3.5 w-3.5 shrink-0" />
+        <span className="hidden sm:inline">{isEn ? 'Install App' : 'ইনস্টল করুন'}</span>
+      </button>
 
       <PWAInstallGuideModal
         open={showGuide}

@@ -2,7 +2,9 @@ import { CheckCircle2, Coffee, Heart, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../../hooks/useAppState.tsx';
+import { usePWAInstall } from '../../hooks/usePWAInstall.ts';
 import { useSiteSettings } from '../../hooks/useSiteSettings.tsx';
+import { UPTODOWN_APP_URL, UPTODOWN_BADGE_SRC } from '../../utils/appDownload.ts';
 import { copyDonationUpiId } from '../../utils/donation.ts';
 import { formatNumberByLang } from '../../utils/format.ts';
 import { FooterAppDownloadBadge } from '../pwa/FooterAppDownloadBadge.tsx';
@@ -14,12 +16,11 @@ const BADGE_HABAJABA_SRC = '/assets/aistudio/FB_IMG_1798446512639_93ea9924.jpg';
 const BADGE_HABAJABA_WEBP = '/assets/aistudio/badge-habajaba.webp';
 const BADGE_SAYAN_SRC = '/assets/aistudio/IMG_20261228_135901_b0ef0151.png';
 const BADGE_SAYAN_WEBP = '/assets/aistudio/badge-sayan.webp';
-const UPTODOWN_URL = 'https://mobileboi.en.uptodown.com/android';
-const UPTODOWN_BADGE_SRC = 'https://stc.utdstc.com/img/mediakit/download-gio-small-b.png';
 
 export function PublicFooter() {
   const { settings } = useSiteSettings();
   const { language } = useAppState();
+  const { isInstalled } = usePWAInstall();
   const isEn = language === 'en';
   const [snackbarState, setSnackbarState] = useState<'hidden' | 'copied' | 'error'>('hidden');
   const snackbarTimerRef = useRef<number | null>(null);
@@ -174,26 +175,28 @@ export function PublicFooter() {
               </picture>
             </Link>
 
-            <div className="-my-1 flex shrink-0 items-center gap-1">
-              <FooterAppDownloadBadge compact />
-              <a
-                href={UPTODOWN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Download MobileBoi"
-                className="inline-flex min-h-[32px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <img
-                  src={UPTODOWN_BADGE_SRC}
-                  alt="Download MobileBoi"
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  referrerPolicy="no-referrer"
-                  className="h-[20px] w-auto max-w-[78px] rounded-[4px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] min-[360px]:h-[21px] min-[360px]:max-w-[84px]"
-                />
-              </a>
-            </div>
+            {!isInstalled && (
+              <div className="-my-1 flex shrink-0 items-center gap-1.5">
+                <FooterAppDownloadBadge compact />
+                <a
+                  href={UPTODOWN_APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Download MobileBoi"
+                  className="inline-flex min-h-[32px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <img
+                    src={UPTODOWN_BADGE_SRC}
+                    alt="Download MobileBoi"
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    className="h-[24px] w-auto max-w-[92px] rounded-[4px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] min-[360px]:h-[26px] min-[360px]:max-w-[100px]"
+                  />
+                </a>
+              </div>
+            )}
           </div>
 
           <p className="text-[9px] leading-[1.25] text-[#CBD5E1] min-[360px]:text-[9.5px]">
@@ -346,26 +349,28 @@ export function PublicFooter() {
             </picture>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <FooterAppDownloadBadge />
-            <a
-              href={UPTODOWN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Download MobileBoi"
-              className="inline-flex min-h-[36px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <img
-                src={UPTODOWN_BADGE_SRC}
-                alt="Download MobileBoi"
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className="h-[25px] w-auto rounded-[5px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97]"
-              />
-            </a>
-          </div>
+          {!isInstalled && (
+            <div className="flex shrink-0 items-center gap-2">
+              <FooterAppDownloadBadge />
+              <a
+                href={UPTODOWN_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Download MobileBoi"
+                className="inline-flex min-h-[36px] shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <img
+                  src={UPTODOWN_BADGE_SRC}
+                  alt="Download MobileBoi"
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-[29px] w-auto rounded-[5px] object-contain transition-opacity duration-150 hover:opacity-90 active:scale-[0.97]"
+                />
+              </a>
+            </div>
+          )}
         </div>
 
         <p className="mt-0.5 text-[11px] leading-[1.4] text-[#CBD5E1] sm:text-[12.5px]">

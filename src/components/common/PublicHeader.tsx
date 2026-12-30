@@ -12,7 +12,6 @@ import {
   getProfileAvatarSrc,
   getProfileAvatarWebpSrc,
 } from '../../utils/profileAvatar.ts';
-import { PWAInstallButton } from '../pwa/PWAInstallButton.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 
 const DESKTOP_NAV = [
@@ -143,7 +142,6 @@ export function PublicHeader() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <PWAInstallButton variant="pill" />
             <button
               type="button"
               onClick={() => setNotifOpen(true)}

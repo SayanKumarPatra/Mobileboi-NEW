@@ -12,14 +12,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
+import { DownloadAuthModal, type DownloadGateMode } from '../components/books/DownloadAuthModal.tsx';
 import { FlatPdfReader } from '../components/reader/FlatPdfReader.tsx';
 import { FlipbookReader } from '../components/reader/FlipbookReader.tsx';
 import { GoogleDrivePdfPreview } from '../components/reader/GoogleDrivePdfPreview.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { isInsideMobileBoiApp, usePWAInstall } from '../hooks/usePWAInstall.ts';
 import { recordBookView } from '../services/analytics.ts';
 import { fetchPublicBookBySlug, trackBookDownloadCount } from '../services/api.ts';
 import type { Book } from '../types/index.ts';
+import { requestAuthorizedDownloadUrl } from '../utils/appDownload.ts';
 import { toBengaliNumber } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
@@ -53,6 +55,7 @@ export function ReaderPage() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const { user, readingHistory, recordReadingProgress, recordDownload } = useAppState();
+  const { isInsideApp } = usePWAInstall();
 
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,7 +63,7 @@ export function ReaderPage() {
   const [readerStage, setReaderStage] = useState<'loading-pdf' | 'ready' | 'error'>('loading-pdf');
   const [viewMode, setViewMode] = useState<PdfViewMode>('flip');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showAuthGate, setShowAuthGate] = useState(false);
+  const [downloadGate, setDownloadGate] = useState<'closed' | DownloadGateMode>('closed');
 
   // Background native compatibility detection (never exposes technical errors to readers)
   const [driveGate, setDriveGate] = useState<DriveGateState>('idle');
@@ -354,17 +357,68 @@ export function ReaderPage() {
     [book, savedEntry?.totalPages, recordReadingProgress, showToast]
   );
 
-  const handleDownloadClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleBlockedDownloadClick = () => {
+    if (!isInsideMobileBoiApp()) {
+      setDownloadGate('install');
+      return;
+    }
+    setDownloadGate('auth');
+  };
+
+  const handleDownloadClick = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book || !book.pdfUrl) {
       event.preventDefault();
       showToast('এই মুহূর্তে ডাউনলোড করা যাচ্ছে না।', 'info');
       return;
     }
-    if (!user) {
+    if (!isInsideMobileBoiApp()) {
       event.preventDefault();
-      setShowAuthGate(true);
+      setDownloadGate('install');
       return;
     }
+    if (!user) {
+      event.preventDefault();
+      setDownloadGate('auth');
+      return;
+    }
+
+    const isBackendPdfEndpoint =
+      !book.pdfUrl.startsWith('data:') &&
+      /^\/api\/books\/[^/?#]+\/(file|drive-pdf)(?:$|[?#])/.test(downloadHref);
+
+    if (isBackendPdfEndpoint) {
+      event.preventDefault();
+      const result = await requestAuthorizedDownloadUrl(book.slug);
+      if (!result.ok) {
+        if (result.reason === 'app_required') {
+          setDownloadGate('install');
+        } else if (result.reason === 'auth_required') {
+          setDownloadGate('auth');
+        } else {
+          showToast('ডাউনলোড শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।', 'info');
+        }
+        return;
+      }
+
+      trackBookDownloadCount(book.slug);
+      recordDownload({
+        slug: book.slug,
+        title: book.title,
+        author: book.author,
+        coverUrl: book.coverUrl,
+        fileSizeBytes: book.fileSizeBytes,
+        status: 'completed',
+      });
+      const link = document.createElement('a');
+      link.href = result.url;
+      link.download = `${book.slug}.pdf`;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+
     trackBookDownloadCount(book.slug);
     recordDownload({
       slug: book.slug,
@@ -382,8 +436,10 @@ export function ReaderPage() {
   const handleUnavailableDownloadClick = () => {
     if (loading) {
       showToast('বইটি লোড হচ্ছে, একটু অপেক্ষা করুন।', 'info');
+    } else if (book && !isInsideMobileBoiApp()) {
+      setDownloadGate('install');
     } else if (book && !user) {
-      setShowAuthGate(true);
+      setDownloadGate('auth');
     } else {
       showToast('এই মুহূর্তে ডাউনলোড করা যাচ্ছে না।', 'info');
     }
@@ -507,7 +563,7 @@ export function ReaderPage() {
               <Download className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">ডাউনলোড</span>
             </button>
-          ) : user ? (
+          ) : isInsideApp && user ? (
             <a
               href={downloadHref}
               target={isExternalDownload ? '_blank' : undefined}
@@ -524,10 +580,18 @@ export function ReaderPage() {
           ) : (
             <button
               type="button"
-              onClick={() => setShowAuthGate(true)}
-              aria-label="ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন"
-              title="ডাউনলোড করতে লগইন করুন"
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#64748B]/45 px-2.5 text-xs font-semibold whitespace-nowrap text-[#E2E8F0] transition-colors hover:bg-[#64748B]/60 active:scale-95 sm:px-3"
+              onClick={handleBlockedDownloadClick}
+              aria-label={
+                !isInsideApp
+                  ? 'ডাউনলোড করতে MobileBoi অ্যাপ ইনস্টল করুন'
+                  : 'ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন'
+              }
+              title={
+                !isInsideApp
+                  ? 'ডাউনলোড করতে অ্যাপ ইনস্টল করুন'
+                  : 'ডাউনলোড করতে লগইন করুন'
+              }
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-semibold whitespace-nowrap text-[#112441] transition-colors hover:bg-[#F1F5F9] active:scale-95 sm:px-3"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">ডাউনলোড</span>
@@ -752,10 +816,11 @@ export function ReaderPage() {
       )}
 
       <DownloadAuthModal
-        open={showAuthGate}
+        open={downloadGate !== 'closed'}
+        mode={downloadGate === 'auth' ? 'auth' : 'install'}
         bookTitle={book?.title}
         aboveBottomNav={false}
-        onClose={() => setShowAuthGate(false)}
+        onClose={() => setDownloadGate('closed')}
       />
     </div>
   );

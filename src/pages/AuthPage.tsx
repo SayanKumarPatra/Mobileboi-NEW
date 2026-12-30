@@ -33,13 +33,14 @@ export function AuthPage() {
   const { language, login, loginWithGoogle, register, completeOnboardingAsGuest } = useAppState();
   const isEn = language === 'en';
 
-  const rawFrom = (location.state as { from?: unknown } | null)?.from;
+  const rawFrom = (location.state as { from?: unknown; mode?: unknown } | null)?.from;
+  const rawMode = (location.state as { from?: unknown; mode?: unknown } | null)?.mode;
   const redirectTo =
     typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
       ? rawFrom
       : '/';
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(rawMode === 'register' ? 'register' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

@@ -11,6 +11,7 @@ interface ProfileMenuRowProps {
   labelClassName?: string;
   meta?: ReactNode;
   to?: string;
+  href?: string;
   onClick?: () => void;
   disabled?: boolean;
   showChevron?: boolean;
@@ -26,12 +27,13 @@ export function ProfileMenuRow({
   labelClassName,
   meta,
   to,
+  href,
   onClick,
   disabled = false,
   showChevron = false,
   isLast = false,
 }: ProfileMenuRowProps) {
-  const isInteractive = Boolean((to || onClick) && !disabled);
+  const isInteractive = Boolean((to || href || onClick) && !disabled);
   const outerClass = `flex w-full items-center gap-2.5 px-3 text-left transition-colors duration-150 ease-out ${
     isInteractive
       ? 'cursor-pointer hover:bg-[#0B192C]/[0.03] active:bg-[#0B192C]/[0.06] dark:hover:bg-white/[0.04] dark:active:bg-white/[0.08]'
@@ -89,6 +91,14 @@ export function ProfileMenuRow({
       <Link to={to} className={outerClass}>
         {inner}
       </Link>
+    );
+  }
+
+  if (href && !disabled) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={outerClass}>
+        {inner}
+      </a>
     );
   }
 

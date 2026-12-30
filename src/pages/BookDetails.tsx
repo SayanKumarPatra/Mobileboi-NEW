@@ -3,11 +3,12 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
-import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
+import { DownloadAuthModal, type DownloadGateMode } from '../components/books/DownloadAuthModal.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
 import { AuthorAvatar } from '../components/common/AuthorAvatar.tsx';
 import { StarBorder } from '../components/common/StarBorder.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
+import { isInsideMobileBoiApp, usePWAInstall } from '../hooks/usePWAInstall.ts';
 import { recordBookView } from '../services/analytics.ts';
 import {
   fetchPublicAds,
@@ -18,6 +19,7 @@ import {
   trackBookDownloadCount,
 } from '../services/api.ts';
 import type { AdSlotConfig, Book } from '../types/index.ts';
+import { requestAuthorizedDownloadUrl } from '../utils/appDownload.ts';
 import { formatNumberByLang } from '../utils/format.ts';
 import { getPdfDownloadUrl, parseGoogleDrivePdfUrl } from '../utils/googleDrive.ts';
 import { triggerPdfDownload } from '../utils/mediaUpload.ts';
@@ -33,6 +35,7 @@ export function BookDetails() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, savedSlugs, toggleSaved, recordDownload, showToast, language } = useAppState();
+  const { isInsideApp } = usePWAInstall();
   const isEn = language === 'en';
 
   const initialBook = slug ? getCachedBookBySlug(slug) : null;
@@ -43,7 +46,7 @@ export function BookDetails() {
   const [ads, setAds] = useState<AdSlotConfig | null>(() => getCachedAds());
   const [loading, setLoading] = useState<boolean>(() => !initialBook);
   const [error, setError] = useState('');
-  const [showAuthGate, setShowAuthGate] = useState(false);
+  const [downloadGate, setDownloadGate] = useState<'closed' | DownloadGateMode>('closed');
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
   );
@@ -142,60 +145,65 @@ export function BookDetails() {
     }
   };
 
+  const handleBlockedDownloadClick = () => {
+    if (!isInsideMobileBoiApp()) {
+      setDownloadGate('install');
+      return;
+    }
+    setDownloadGate('auth');
+  };
+
   const handleDownload = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!book) return;
+    if (!isInsideMobileBoiApp()) {
+      event.preventDefault();
+      setDownloadGate('install');
+      return;
+    }
     if (!user) {
       event.preventDefault();
-      setShowAuthGate(true);
+      setDownloadGate('auth');
       return;
     }
 
     const isBackendPdfEndpoint =
       !book.pdfUrl.startsWith('data:') &&
-      (/^\/api\/books\/[^/?#]+\/(file|drive-pdf)(?:$|[?#])/.test(downloadHref));
+      /^\/api\/books\/[^/?#]+\/(file|drive-pdf)(?:$|[?#])/.test(downloadHref);
 
     if (isBackendPdfEndpoint) {
       event.preventDefault();
-      try {
-        const resp = await fetch(
-          `/api/books/${encodeURIComponent(book.slug)}/download-token`,
-          {
-            method: 'POST',
-            headers: {
-              'X-Requested-With': 'MobileBoi',
-            },
-          }
-        );
-        if (!resp.ok) {
-          throw new Error('DOWNLOAD_TOKEN_FAILED');
+      const result = await requestAuthorizedDownloadUrl(book.slug);
+      if (!result.ok) {
+        if (result.reason === 'app_required') {
+          setDownloadGate('install');
+        } else if (result.reason === 'auth_required') {
+          setDownloadGate('auth');
+        } else {
+          showToast(
+            isEn
+              ? 'Unable to start download. Please try again.'
+              : 'ডাউনলোড শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          );
         }
-        const data = (await resp.json()) as { url?: string };
-        if (!data.url || !data.url.startsWith('/api/books/')) {
-          throw new Error('INVALID_DOWNLOAD_URL');
-        }
-        trackBookDownloadCount(book.slug);
-        recordDownload({
-          slug: book.slug,
-          title: book.title,
-          author: book.author,
-          coverUrl: book.coverUrl,
-          fileSizeBytes: book.fileSizeBytes,
-          status: 'completed',
-        });
-        const link = document.createElement('a');
-        link.href = data.url;
-        link.download = `${book.slug}.pdf`;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } catch {
-        showToast(
-          isEn
-            ? 'Unable to start download. Please try again.'
-            : 'ডাউনলোড শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-        );
+        return;
       }
+
+      trackBookDownloadCount(book.slug);
+      recordDownload({
+        slug: book.slug,
+        title: book.title,
+        author: book.author,
+        coverUrl: book.coverUrl,
+        fileSizeBytes: book.fileSizeBytes,
+        status: 'completed',
+      });
+      const link = document.createElement('a');
+      link.href = result.url;
+      link.download = `${book.slug}.pdf`;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
       return;
     }
 
@@ -376,7 +384,7 @@ export function BookDetails() {
               <span className="truncate">{isEn ? 'Start Reading' : 'পড়া শুরু করুন'}</span>
             </StarBorder>
 
-            {user ? (
+            {isInsideApp && user ? (
               <StarBorder
                 as="a"
                 href={downloadHref}
@@ -407,11 +415,15 @@ export function BookDetails() {
               <StarBorder
                 as="button"
                 type="button"
-                onClick={() => setShowAuthGate(true)}
+                onClick={handleBlockedDownloadClick}
                 aria-label={
-                  isEn
-                    ? 'Login or register to download'
-                    : 'ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন'
+                  !isInsideApp
+                    ? isEn
+                      ? 'Install MobileBoi app to download'
+                      : 'ডাউনলোড করতে MobileBoi অ্যাপ ইনস্টল করুন'
+                    : isEn
+                      ? 'Login or register to download'
+                      : 'ডাউনলোড করতে লগইন বা রেজিস্ট্রেশন করুন'
                 }
                 duration={2}
                 direction="counterclockwise"
@@ -424,7 +436,7 @@ export function BookDetails() {
                 sparkle={false}
                 clickPulse
                 theme={isDark ? 'dark' : 'light'}
-                className="inline-flex h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-[#E2E8F0] px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1]/70 active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
+                className="inline-flex h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-[11px] border border-[#CBD5E1] bg-white px-1.5 text-[11px] font-semibold whitespace-nowrap text-[#101828] transition-all duration-150 hover:bg-[#F5F7FA] active:scale-[0.98] min-[360px]:px-2 min-[360px]:text-[11.5px] min-[390px]:gap-1.5 min-[390px]:px-2.5 min-[390px]:text-[12.5px] sm:h-[46px] sm:min-w-[126px] sm:flex-none sm:gap-1.5 sm:rounded-[12px] sm:px-4 sm:text-[14px] dark:border-[#334E73] dark:bg-transparent dark:text-[#F1F5F9] dark:hover:bg-white/5"
               >
                 <Download
                   className="h-[14px] w-[14px] shrink-0 min-[390px]:h-[15px] min-[390px]:w-[15px] sm:h-[17px] sm:w-[17px]"
@@ -572,9 +584,10 @@ export function BookDetails() {
       <AdSlot ads={ads} placement="bookDetailsBottom" className="mt-3.5 sm:mt-4" />
 
       <DownloadAuthModal
-        open={showAuthGate}
+        open={downloadGate !== 'closed'}
+        mode={downloadGate === 'auth' ? 'auth' : 'install'}
         bookTitle={book.title}
-        onClose={() => setShowAuthGate(false)}
+        onClose={() => setDownloadGate('closed')}
       />
     </div>
   );

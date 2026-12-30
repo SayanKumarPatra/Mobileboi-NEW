@@ -872,11 +872,102 @@ async function startServer(): Promise<void> {
 
   const driveFileCache = new Map<string, { pdfUrl: string; expiresAt: number }>();
 
+  const FIREBASE_PROJECT_ID = (
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.VITE_FIREBASE_PROJECT_ID ||
+    'mobileboi'
+  ).trim();
+  const GOOGLE_SECURETOKEN_CERTS_URL =
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+  let cachedFirebaseCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
+
+  const getFirebasePublicCerts = async (): Promise<Record<string, string>> => {
+    if (cachedFirebaseCerts && cachedFirebaseCerts.expiresAt > Date.now()) {
+      return cachedFirebaseCerts.certs;
+    }
+    const resp = await fetch(GOOGLE_SECURETOKEN_CERTS_URL);
+    if (!resp.ok) {
+      throw new Error('Could not fetch Firebase public certificates');
+    }
+    const certs = (await resp.json()) as Record<string, string>;
+    const cacheControl = resp.headers.get('cache-control') || '';
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+    const maxAgeMs = maxAgeMatch ? Math.max(60, parseInt(maxAgeMatch[1], 10)) * 1000 : 3600_000;
+    cachedFirebaseCerts = { certs, expiresAt: Date.now() + maxAgeMs };
+    return certs;
+  };
+
+  const verifyFirebaseIdToken = async (authHeader: string | undefined): Promise<{ uid: string } | null> => {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [headerB64, payloadB64, sigB64] = parts;
+    try {
+      const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as {
+        alg?: string;
+        kid?: string;
+      };
+      if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null;
+      const certs = await getFirebasePublicCerts();
+      const certPem = certs[header.kid];
+      if (!certPem) return null;
+
+      const signedInput = `${headerB64}.${payloadB64}`;
+      const signature = Buffer.from(sigB64, 'base64url');
+      const validSig = crypto.verify(
+        'RSA-SHA256',
+        Buffer.from(signedInput, 'utf8'),
+        certPem,
+        signature
+      );
+      if (!validSig) return null;
+
+      const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+        aud?: string;
+        iss?: string;
+        sub?: string;
+        exp?: number;
+        iat?: number;
+        auth_time?: number;
+      };
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (payload.aud !== FIREBASE_PROJECT_ID) return null;
+      if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
+      if (typeof payload.sub !== 'string' || payload.sub.length < 1 || payload.sub.length > 128) {
+        return null;
+      }
+      if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
+      if (typeof payload.iat !== 'number' || payload.iat > nowSec + 60) return null;
+      if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 60) return null;
+      return { uid: payload.sub };
+    } catch {
+      return null;
+    }
+  };
+
   app.post('/api/books/:slug/download-token', downloadTokenLimiter, async (req, res) => {
     if (!verifyCsrf(req)) {
       res.status(403).json({ error: 'নিরাপত্তা যাচাই ব্যর্থ হয়েছে।' });
       return;
     }
+    const clientHeader = String(req.get('x-mobileboi-client') || '').trim().toLowerCase();
+    if (clientHeader !== 'app') {
+      res.status(403).json({
+        code: 'APP_REQUIRED',
+        error: 'বই ডাউনলোড করতে প্রথমে MobileBoi অ্যাপটি ইনস্টল করুন।',
+      });
+      return;
+    }
+    const verifiedUser = await verifyFirebaseIdToken(req.get('authorization'));
+    if (!verifiedUser) {
+      res.status(401).json({
+        code: 'AUTH_REQUIRED',
+        error: 'বই ডাউনলোড করতে আপনার অ্যাকাউন্টে লগইন করুন।',
+      });
+      return;
+    }
+
     const slug = String(req.params.slug || '').trim();
     if (!SAFE_SLUG_RE.test(slug)) {
       res.status(400).json({ error: 'Invalid book slug' });

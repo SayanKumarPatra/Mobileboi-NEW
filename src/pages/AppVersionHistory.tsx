@@ -2,8 +2,6 @@ import {
   ArrowLeft,
   Bug,
   Calendar,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Info,
   Palette,
@@ -177,7 +175,6 @@ export function AppVersionHistory() {
   const [releases, setReleases] = useState<AppReleaseRecord[]>(() => mergeAppReleases([]));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const errorMessage = isEn
     ? 'Could not sync release history from the server. Showing built-in changelog.'
@@ -223,7 +220,6 @@ export function AppVersionHistory() {
   };
 
   const latestRelease = releases[0] ?? null;
-  const previousReleases = releases.slice(1);
   const hasNewerPublished =
     Boolean(latestRelease) && compareSemver(latestRelease!.version, currentVersion) > 0;
 
@@ -375,53 +371,6 @@ export function AppVersionHistory() {
           </h2>
           <div className="rounded-[16px] border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:p-5 dark:border-[#24395A] dark:bg-[#13223A]">
             <ReleaseNotesView notes={latestRelease.notes} isEn={isEn} />
-          </div>
-        </section>
-      )}
-
-      {/* Previous Versions History */}
-      {!loading && !error && previousReleases.length > 0 && (
-        <section className="mt-5">
-          <h2 className="mb-2 text-[14.5px] font-bold text-[#0F172A] sm:text-[15.5px] dark:text-white">
-            {isEn ? 'Previous Versions' : 'পুরোনো ভার্সনগুলোর আপডেট হিস্ট্রি'}
-          </h2>
-          <div className="space-y-2.5">
-            {previousReleases.map((rel) => {
-              const isOpen = expandedId === rel.id;
-              return (
-                <div
-                  key={rel.id}
-                  className="overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.02)] dark:border-[#24395A] dark:bg-[#13223A]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isOpen ? null : rel.id)}
-                    aria-expanded={isOpen}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F8FAFC] dark:hover:bg-white/[0.03]"
-                  >
-                    <div className="min-w-0">
-                      <span className="block text-[14.5px] font-bold tabular-nums text-[#0F172A] dark:text-white">
-                        v{rel.version}
-                      </span>
-                      <span className="mt-0.5 block text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                        {formatServerDate(rel.releasedAt, isEn)} ·{' '}
-                        {formatServerTime(rel.releasedAt, isEn)}
-                      </span>
-                    </div>
-                    {isOpen ? (
-                      <ChevronUp className="h-4 w-4 shrink-0 text-[#64748B]" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#64748B]" />
-                    )}
-                  </button>
-                  {isOpen && (
-                    <div className="border-t border-[#EEF2F6] px-4 py-3.5 dark:border-[#223552]">
-                      <ReleaseNotesView notes={rel.notes} isEn={isEn} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         </section>
       )}

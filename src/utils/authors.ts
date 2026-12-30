@@ -52,7 +52,10 @@ export function splitBookAuthors(rawAuthor: string): string[] {
   return unique;
 }
 
-function isValidAuthorImageUrl(raw: string | undefined): string | undefined {
+export const DEFAULT_AUTHOR_AVATAR_SRC =
+  '/assets/aistudio/file_0000000093c492118b45e11a73f2ce59_d9c5cfd8.png';
+
+export function isValidAuthorImageUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;

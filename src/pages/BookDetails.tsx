@@ -1,10 +1,11 @@
-import { ArrowLeft, Bookmark, BookOpen, Download, FileText, Share2, User } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpen, Download, FileText, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Book3DShowcase } from '../components/books/Book3DShowcase.tsx';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { DownloadAuthModal } from '../components/books/DownloadAuthModal.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
+import { AuthorAvatar } from '../components/common/AuthorAvatar.tsx';
 import { StarBorder } from '../components/common/StarBorder.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import { recordBookView } from '../services/analytics.ts';
@@ -324,7 +325,13 @@ export function BookDetails() {
           </h1>
 
           <p className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[14px] leading-[1.25] text-[#475569] sm:text-[15px] dark:text-[#94A3B8]">
-            <User className="h-[14px] w-[14px] shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+            <AuthorAvatar
+              name={book.author}
+              imageUrl={book.authorImage}
+              sizeClass="h-[20px] w-[20px]"
+              pxSize={20}
+              decorative
+            />
             <span className="min-w-0">{book.author}</span>
           </p>
 

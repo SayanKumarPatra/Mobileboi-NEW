@@ -1,6 +1,7 @@
-import { ArrowLeft, ChevronRight, Search, User, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthorAvatar } from '../components/common/AuthorAvatar.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
 import {
   getCachedActiveCategories,
@@ -19,35 +20,6 @@ import { formatNumberByLang } from '../utils/format.ts';
 
 const AUTHORS_SEARCH_STORAGE_KEY = 'mobileboi_authors_search';
 const AUTHORS_SCROLL_STORAGE_KEY = 'mobileboi_authors_scroll_y';
-
-function AuthorAvatar({ author }: { author: AuthorSummary }) {
-  const [failed, setFailed] = useState(false);
-
-  if (author.imageUrl && !failed) {
-    return (
-      <img
-        src={author.imageUrl}
-        alt={author.name}
-        width={40}
-        height={40}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        className="h-10 w-10 shrink-0 rounded-full bg-[#E8EEF5] object-cover object-top dark:bg-[#1E3352]"
-      />
-    );
-  }
-
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8EEF5] text-[#12263D] dark:bg-[#1E3352] dark:text-[#E2E8F0]"
-    >
-      <User className="h-5 w-5" strokeWidth={1.85} />
-    </span>
-  );
-}
 
 export function Authors() {
   const navigate = useNavigate();
@@ -271,7 +243,12 @@ export function Authors() {
                     onClick={handleAuthorNavigate}
                     className="flex min-h-[56px] w-full items-center gap-2.5 rounded-[11px] border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-2 transition-colors duration-150 hover:bg-[#F8FAFC] active:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#12263D] dark:border-[#24395A] dark:bg-[#13223A] dark:hover:bg-[#182B47] dark:active:bg-[#1E3352] dark:focus-visible:outline-[#F4C542]"
                   >
-                    <AuthorAvatar author={author} />
+                    <AuthorAvatar
+                      name={author.name}
+                      imageUrl={author.imageUrl}
+                      sizeClass="h-10 w-10"
+                      pxSize={40}
+                    />
 
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-1 block text-[14.5px] font-semibold leading-[1.25] text-[#12263D] sm:text-[15px] dark:text-[#F1F5F9]">

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { BookCard } from '../components/books/BookCard.tsx';
 import { AdSlot } from '../components/common/AdSlot.tsx';
+import { AuthorAvatar } from '../components/common/AuthorAvatar.tsx';
 import { LiquidTabs } from '../components/common/LiquidTabs.tsx';
 import { SearchBar, type SearchSuggestion } from '../components/common/SearchBar.tsx';
 import { useAppState } from '../hooks/useAppState.tsx';
@@ -296,15 +297,27 @@ export function AllBooks() {
     <div className="mx-auto max-w-[1280px] px-4 py-4 sm:px-6 sm:py-6">
       <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
-            {activeAuthor
-              ? activeAuthor
-              : activeCategoryDef
+          {activeAuthor ? (
+            <div className="flex items-center gap-2.5">
+              <AuthorAvatar
+                name={activeAuthor}
+                imageUrl={books.find((b) => Boolean(b.authorImage))?.authorImage}
+                sizeClass="h-9 w-9 sm:h-10 sm:w-10"
+                pxSize={40}
+              />
+              <h1 className="min-w-0 truncate text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
+                {activeAuthor}
+              </h1>
+            </div>
+          ) : (
+            <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-[#0B192C] sm:text-[26px] dark:text-white">
+              {activeCategoryDef
                 ? activeCategoryDef.name
                 : isEn
                   ? 'Explore Books'
                   : 'বই খুঁজুন'}
-          </h1>
+            </h1>
+          )}
           <p className="mt-0.5 text-[13px] text-[#64748B] tabular-nums sm:text-sm dark:text-[#94A3B8]">
             {loading
               ? isEn

@@ -7,6 +7,8 @@
     "ignore": [
       "firebase.json",
       "**/.*",
+      "!.well-known",
+      "!.well-known/**",
       "**/node_modules/**"
     ],
     "rewrites": [
@@ -52,6 +54,19 @@
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
           }
         ]
       },

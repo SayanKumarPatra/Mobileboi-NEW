@@ -62,7 +62,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: ['**/assets/aistudio/**', '**/storage/**'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
           runtimeCaching: [
             {
               urlPattern: ({url}) =>
@@ -98,7 +98,8 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: ({url}) => url.pathname.startsWith('/api/'),
+              urlPattern: ({url}) =>
+                url.pathname.startsWith('/api/') || url.pathname.startsWith('/.well-known/'),
               handler: 'NetworkOnly',
             },
             {

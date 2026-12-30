@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.app.mobileboi",
+      "sha256_cert_fingerprints": [
+        "48:99:F2:59:CB:73:F5:5A:93:56:F4:82:54:51:53:D0:00:99:16:FD:38:D0:00:E6:CE:4E:A5:96:B4:A8:88:20"
+      ]
+    }
+  }
+]

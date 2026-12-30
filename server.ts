@@ -2103,6 +2103,20 @@ async function startServer(): Promise<void> {
     next(err);
   });
 
+  // Serve Digital Asset Links directly with application/json before Vite/SPA fallback
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    const assetLinksPath = IS_PROD
+      ? path.resolve(process.cwd(), 'dist', '.well-known', 'assetlinks.json')
+      : path.resolve(process.cwd(), 'public', '.well-known', 'assetlinks.json');
+    if (!fs.existsSync(assetLinksPath)) {
+      res.status(404).type('application/json').send('[]');
+      return;
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).sendFile(assetLinksPath, { dotfiles: 'allow' });
+  });
+
   if (!IS_PROD) {
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false, watch: null },
